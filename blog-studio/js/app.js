@@ -1057,7 +1057,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const title = $('#eTitle').value || $('#dTitle').value;
     const body = $('#eBody').value;
     if (!body.trim()) { toast('원고를 먼저 작성해 주세요'); return; }
-    window.CS_STUDIO.setSource(title, body, typeTpl().topic);
+    window.CS_STUDIO.setSource(title, body, typeTpl().topic, $('#dKw').value.trim());
     goTab('studio');
     toast('카드 스튜디오로 원고를 넘겼어요');
   });
@@ -1065,7 +1065,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const title = $('#eTitle').value || $('#dTitle').value;
     const body = $('#eBody').value;
     if (!body.trim()) { toast('원고 탭이 비어 있어요'); return; }
-    window.CS_STUDIO.setSource(title, body, typeTpl().topic);
+    window.CS_STUDIO.setSource(title, body, typeTpl().topic, $('#dKw').value.trim());
     toast('원고를 가져왔어요');
   });
 

@@ -91,8 +91,8 @@ window.CS_STUDIO = (function () {
         c.strokeStyle = this.frame; c.lineWidth = 2; c.strokeRect(40, 40, SZ - 80, SZ - 80);
         c.fillStyle = this.accent;
         tracked(c, 'CHAN ARCHIVE / ' + String(s.kicker || this.topic).toUpperCase(), 96, 140, 4); c.font = font(700, 26, false); c.textAlign = 'left';
-        c.fillStyle = this.ink;
-        c.fillText(String(s.kicker || '').slice(0, 26), 96, 186);
+        c.fillStyle = this.ink; c.font = font(600, 30, false);
+        c.fillText(String(s.kicker || '').slice(0, 26), 96, 192);
         c.fillStyle = this.accent; c.fillRect(96, 300, 74, 8);
         const t = fit(c, s.title, SZ - 192, 3, 86, 54, 900, true);
         c.fillStyle = this.ink; c.font = font(900, t.size, true);
@@ -270,9 +270,12 @@ window.CS_STUDIO = (function () {
         c.shadowColor = 'rgba(46,107,230,0.16)'; c.shadowBlur = 50; c.shadowOffsetY = 18;
         c.fillStyle = '#FFFFFF'; rr(c, 64, 64, SZ - 128, SZ - 128, 40); c.fill();
         c.restore();
-        c.fillStyle = '#2E6BE6'; rr(c, 112, 132, 176, 52, 26); c.fill();
-        c.fillStyle = '#fff'; c.font = font(800, 24, false); c.textAlign = 'center';
-        c.fillText((s.kicker || this.topic).slice(0, 12), 200, 166);
+        const kk = (s.kicker || this.topic).slice(0, 14);
+        c.font = font(800, 24, false);
+        const pillW = Math.min(SZ - 260, c.measureText(kk).width + 56);
+        c.fillStyle = '#2E6BE6'; rr(c, 112, 132, pillW, 52, 26); c.fill();
+        c.fillStyle = '#fff'; c.textAlign = 'center';
+        c.fillText(kk, 112 + pillW / 2, 166);
         const t = fit(c, s.title, SZ - 240, 3, 80, 52, 800, false);
         c.fillStyle = this.ink; c.font = font(800, t.size, false); c.textAlign = 'left';
         drawLines(c, t.lines, 112, 300, t.size * 1.2);
@@ -394,7 +397,7 @@ window.CS_STUDIO = (function () {
 
     const titleTxt = cutSentence(title || '', 60) || '제목을 넣어 주세요';
     const introTxt = cutSentence(intro, 96);
-    const slides = [{ kind: 'cover', kicker: stripEmoji(state.topic), title: titleTxt, sub: introTxt && introTxt !== titleTxt ? introTxt : '' }];
+    const slides = [{ kind: 'cover', kicker: stripEmoji(state.kicker || state.topic), title: titleTxt, sub: introTxt && introTxt !== titleTxt ? introTxt : '' }];
     sections.slice(0, need).forEach(s => {
       slides.push({ kind: 'content', heading: stripEmoji(s.heading).slice(0, 30), body: cutSentence(s.body, 190) });
     });
@@ -466,6 +469,7 @@ window.CS_STUDIO = (function () {
     const count = parseInt($('#sCount').value, 10) || 5;
     state.title = $('#sTitle').value;
     state.body = $('#sBody').value;
+    if (!$('#sTitle').value.trim()) { /* 제목 비어 있으면 본문 첫 줄 */ }
     state.topic = ($('#sTopic').value || STYLES[state.style].topic || 'INFO').toUpperCase();
     state.slides = buildSlides(state.title, state.body, count);
     paint();
@@ -724,9 +728,10 @@ window.CS_STUDIO = (function () {
   }
 
   /* ── 소스 연동 ── */
-  function setSource(title, body, topic) {
+  function setSource(title, body, topic, keyword) {
     $('#sTitle').value = title || '';
     $('#sBody').value = body || '';
+    state.kicker = (keyword || '').trim();
     if (topic) { $('#sTopic').value = topic; state.topic = topic; }
     // 유형 추정으로 스타일 추천
     const guess = /러닝|운동|F45|하이록스|스트레칭/.test((title || '') + (body || '')) ? 'neon'
