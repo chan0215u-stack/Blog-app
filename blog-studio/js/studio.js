@@ -41,8 +41,13 @@ window.CS_STUDIO = (function () {
       for (const ch of par) {
         const test = cur + ch;
         if (ctx.measureText(test).width > maxW && cur) {
+          if (',.;:!?、。·)]}」』…~%'.indexOf(ch) >= 0 && out.length) {
+            out[out.length - 1] = out[out.length - 1] + ch;
+            continue;
+          }
+          if (ch === ' ') { out.push(cur.trim()); continue; }
           out.push(cur.trim());
-          cur = (ch === ' ' ? '' : ch);
+          cur = ch;
         } else cur = test;
       }
       if (cur.trim()) out.push(cur.trim());
@@ -51,11 +56,13 @@ window.CS_STUDIO = (function () {
   }
   function fit(ctx, text, maxW, maxLines, size, minSize, weight, serif, family) {
     let s = size;
+    const strong = size >= 60;
     while (s >= minSize) {
       ctx.font = font(weight, s, serif, family);
       const l = lines(ctx, text, maxW);
-      if (l.length <= maxLines) return { lines: l, size: s };
-      s -= 2;
+      const orphan = l.length > 1 && l[l.length - 1].replace(/\s/g, '').length <= 2;
+      if (l.length <= maxLines && (!strong || !orphan || s <= minSize + 4)) return { lines: l, size: s };
+      s -= 3;
     }
     ctx.font = font(weight, minSize, serif, family);
     const l = lines(ctx, text, maxW);

@@ -543,7 +543,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const d = draftInput();
     const kw = d.kw || '';
     const text = (title ? title + '\n' : '') + (body || '');
-    const bodyNoSpace = noSpace(body);
+    const bodyNoSpace = noSpace(body).length;
     const issues = [];
 
     // 제목
@@ -555,9 +555,9 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       if (idx > 14) issues.push({ t: 'warn', m: `메인 키워드가 ${idx + 1}번째 글자에서 시작해요 — 첫 15자 안으로` });
       else if (idx < 0) issues.push({ t: 'err', m: '제목에 메인 키워드가 없어요' });
     }
-    const hasNum = /[0-9]|원|유로|kcal|g\b|ml|kg/.test(title || '');
+    const hasNum = /(\d[\d,]*\s*원)|유로|(\d+(\.\d+)?\s*(g|kg|ml|mL|l|L|리터|그램))\b/.test(title || '');
     if (hasNum && !['info'].includes(d.type)) {
-      issues.push({ t: 'warn', m: '제목에 숫자·가격이 들어갔어요 — 맛집·후기·여행 제목엔 빼는 규칙' });
+      issues.push({ t: 'warn', m: '제목에 가격·용량 숫자가 들어갔어요 — 맛집·후기·여행 제목엔 빼는 규칙' });
     }
 
     // 본문 분량
