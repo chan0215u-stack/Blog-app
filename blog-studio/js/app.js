@@ -53,6 +53,11 @@
     $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (id === 'index') renderChart();
+    if (id === 'draft') {
+      if (!$('#eTitle').value.trim()) $('#eTitle').value = $('#dTitle').value;
+      updateTitleCount(); updateTitleIdeas(); updateDiag();
+    }
+    if (id === 'routine') renderRoutine();
   }
   $$('#nav button').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
 
@@ -255,40 +260,72 @@
     const name = d.name || PH('제품·장소 이름');
     const kw = d.kw || PH('메인 키워드');
     const S = t.sections;
-    const quote = (d.bad && /[.?!]$/.test(d.bad)) ? d.bad : (d.bad || '');
-    const head = d.type === 'info'
-      ? `${kw} 때문에 검색하다가, 결국 필요한 것만 추려서 적어 둡니다.\n${d.info ? d.info.split('\n')[0] : '이번 달 기준으로 바뀐 부분이 있어서 표로도 정리했어요.'}\n바쁜 분들은 아래 숫자만 봐도 돼요.`
-      : `${kw} 찾다가 ${name} 얘기가 자주 보여서 다녀왔어요.\n${d.info ? d.info.split('\n')[0] : PH('가게 된 계기 한 줄 (거리·시간·날씨 등)')}\n생각보다 괜찮아서 기록으로 남겨 둡니다.`;
-    const blocks = [];
-    S.forEach((sec, i) => {
-      let body = [];
-      if (i === 0) {
-        if (d.type === 'food' || d.type === 'cafe' || d.type === 'trip') body = infoLines(d.info);
-        else if (d.type === 'info') body = ['대상: ' + PH('누가 받을 수 있는지'), '기간: ' + PH('언제까지')];
-        else if (d.type === 'fit') body = ['기온 기준: ' + PH('몇 도부터'), '레이어: ' + PH('겹 수와 순서')];
-        else body = ['모델: ' + PH('정확한 제품명'), '가격: ' + PH('구매가·정가')];
-      } else if (i === 1) {
-        if (d.type === 'food' || d.type === 'cafe') body = [d.info ? d.info.split('\n').filter(Boolean).slice(1).join('\n') || PH('메뉴 이름과 가격을 한 줄씩') : PH('메뉴 이름과 가격을 한 줄씩')];
-        else if (d.type === 'info') body = ['혜택: ' + PH('금액·한도'), '신청: ' + PH('사이트·창구')];
-        else if (d.type === 'fit') body = ['입어본 조합: ' + PH('안쪽·가운데·겉옷')];
-        else body = ['스펙: ' + PH('용량·크기·소비전력'), '가격: ' + PH('구매가')];
-      } else if (i === 2) {
-        body = [d.good || PH('직접 보고 느낀 디테일 두세 줄')];
-        if (d.bad) body.push(d.bad);
-      } else if (i === 3) {
-        body = [PH('웨이팅·주차·포장·관리법 같은 실용 팁')];
-        if (d.q.length) body.push('Q. ' + d.q[0] + '\nA. ' + PH('짧은 답'));
-      } else {
-        body = [PH('한 줄 평')];
-        body.push(PH('A vs B 질문 — 예: 온수매트 vs 카본매트, 어느 쪽이세요?'));
-      }
-      blocks.push(sec + '\n' + body.filter(Boolean).join('\n'));
-    });
+    const info = d.info.split('\n').map(l => l.trim()).filter(Boolean);
+    const tips = PH('웨이팅·주차·포장·관리법 같은 실용 팁');
+    const qa = d.q.length ? 'Q. ' + d.q[0] + '\nA. ' + PH('짧은 답') : PH('자주 묻는 질문 하나와 답');
+
+    const intros = {
+      food: [`${kw} 찾다가 ${name} 얘기가 자주 보여서 다녀왔어요.`, PH('거리·시간·날씨 같은 계기 한 줄'), '생각보다 괜찮아서 기록으로 남겨 둡니다.'],
+      cafe: [`${kw} 찾다가 ${name}에서 쉬어 가기로 했어요.`, PH('들른 날·시간대 같은 계기 한 줄'), '자리랑 메뉴 위주로 적어 둡니다.'],
+      item: [`${kw} 찾다 보면 ${name}이 계속 눈에 밟혀서 결국 샀어요.`, PH('필요했던 상황·비교하다 고른 이유 한 줄'), '며칠 써 보고 느낀 것만 적어 둡니다.'],
+      fit: [`${kw} 때문에 옷장을 뒤적이다가 ${name}을 꺼내 입어봤어요.`, PH('뛴 날씨·거리처럼 계기가 된 상황 한 줄'), '입어본 느낌 위주로 적어 둡니다.'],
+      trip: [`${kw} 정리하다가 ${name} 사진을 다시 보게 됐어요.`, PH('가게 된 계기·함께 간 사람 한 줄'), '기억에 남는 것만 적어 둡니다.'],
+      info: [`${kw}, 12월에 챙길 것만 추려서 적어 둡니다.`, PH('확인한 기준일·자료 출처 한 줄'), '숫자만 봐도 되게 정리했어요.']
+    };
+
+    const bodies = {
+      food: [
+        info.length ? info : ['📍 주소: ' + PH('주소'), '🕒 영업시간: ' + PH('영업시간')],
+        [PH('메뉴 이름과 가격을 한 줄씩')],
+        [d.good || PH('먹어본 느낌·디테일 두세 줄')],
+        [tips, d.bad ? '아쉬운 점: ' + d.bad : '', qa],
+        [PH('한 줄 평'), PH('A vs B 질문 — 예: 국물 vs 볶음, 어느 쪽?')]
+      ],
+      cafe: [
+        info.length ? info : ['📍 주소: ' + PH('주소'), '🕒 영업시간: ' + PH('영업시간')],
+        [PH('마신 메뉴와 가격, 자리 배치 한 줄')],
+        [d.good || PH('마셔본 느낌·분위기 두세 줄')],
+        [tips, d.bad ? '아쉬운 점: ' + d.bad : '', qa],
+        [PH('한 줄 평'), PH('A vs B 질문 — 예: 창가 vs 구석, 어느 자리?')]
+      ],
+      item: [
+        [PH('왜 이걸 골랐는지 — 비교하다 남은 이유 두 줄')],
+        info.length ? info : ['모델: ' + PH('정확한 제품명'), '가격: ' + PH('구매가')],
+        [d.good || PH('써본 느낌·디테일 두세 줄')],
+        [d.bad ? '아쉬운 점: ' + d.bad : PH('아직 아쉬운 점 한 줄'), tips, qa],
+        [PH('한 줄 평'), PH('A vs B 질문 — 예: 이 모델 vs 저 모델, 어느 쪽?')]
+      ],
+      fit: [
+        [PH('기온·거리 같은 기준 한 줄'), PH('겹 수와 순서')],
+        info.length ? info : [PH('입어본 조합 — 안쪽·가운데·겉옷')],
+        [d.good || PH('입어보고 느낀 점 두세 줄')],
+        [d.bad ? '아쉬운 점: ' + d.bad : '', tips, qa],
+        [PH('한 줄 평'), PH('A vs B 질문 — 예: 반팔 vs 긴팔 레이어, 어느 쪽?')]
+      ],
+      trip: [
+        [PH('가게 된 계기·동행 한 줄')],
+        info.length ? info : [PH('가는 방법·동선')],
+        [d.good || PH('직접 보고 느낀 것 두세 줄')],
+        [tips, d.bad ? '아쉬운 점: ' + d.bad : '', qa],
+        [PH('한 줄 평'), PH('A vs B 질문 — 예: 오전 vs 오후, 언제 갈래요?')]
+      ],
+      info: [
+        ['대상: ' + PH('누가 받을 수 있는지'), '조건: ' + PH('소득·기간 같은 조건')],
+        info.length ? info : ['금액·혜택: ' + PH('숫자로'), '기간: ' + PH('언제까지')],
+        [PH('신청 사이트·창구와 순서 세 줄')],
+        [PH('놓치기 쉬운 점'), d.bad ? d.bad : '', qa],
+        [PH('한 줄 평'), PH('A vs B 질문 — 예: 지금 신청 vs 연초, 어느 쪽?')]
+      ]
+    };
+
+    const head = intros[d.type] || intros.item;
+    const body = bodies[d.type] || bodies.item;
+    const blocks = S.map((sec, i) => sec + '\n' + (body[i] || []).filter(Boolean).join('\n'));
 
     const tagBase = kw.replace(/\s/g, '');
     const tags = ['#' + tagBase, '#' + tagBase + '후기'].concat(d.type === 'fit' ? ['#겨울러닝', '#러닝복장'] : []).join(' ');
 
-    return [head, ''].concat(blocks.join('\n\n').split('\n')).concat(['', tags]).join('\n');
+    return head.join('\n') + '\n\n' + blocks.join('\n\n') + '\n\n' + tags;
   }
 
   function buildPrompt(d) {
