@@ -837,8 +837,14 @@ window.CS_STUDIO = (function () {
     });
     const fin = [];
     out.forEach(p => {
-      while (p.length > 22) { fin.push(p.slice(0, 20)); p = p.slice(20); }
-      if (p) fin.push(p);
+      let rest = p;
+      while (rest.length > 22) {
+        const cut = rest.lastIndexOf(' ', 20);
+        const at = cut > 8 ? cut : 20;
+        fin.push(rest.slice(0, at).trim());
+        rest = rest.slice(at).trim();
+      }
+      if (rest) fin.push(rest);
     });
     return fin.slice(0, 8);
   }
