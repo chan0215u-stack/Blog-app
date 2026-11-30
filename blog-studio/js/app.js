@@ -274,8 +274,14 @@
   }
 
   /* ══════════ 원고 생성 ══════════ */
-  const PH = s => '{{' + s + '}}';
+  /* 예전에는 빈칸을 머스태시(중괄호 두 겹)로 남겨서, 복사해 붙이면 템플릿 문법이 그대로 노출됐어요.
+     2026-12-01 수정: 머스태시를 없애고 [대괄호 안내] 또는 실제 입력값으로만 채웁니다. */
+  const TODO = s => '[' + s + ']';
   const typeTpl = () => D.templates[$('#dType').value] || D.templates.item;
+  const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const hasNum = s => /[0-9]/.test(s);
+  const uniq = arr => arr.filter((v, i) => arr.indexOf(v) === i);
 
   function draftInput() {
     return {
@@ -290,71 +296,210 @@
     };
   }
 
+  function editorBody() {
+    const el = $('#eBody');
+    return el ? String(el.value || '').trim() : '';
+  }
+
+  /* 메모·에디터 본문에서 '실제 문장'만 뽑기 — 소제목·표 행·Q/A·태그·이모지 항목 줄은 뺍니다 */
+  function realLines() {
+    return uniq(arguments.length
+      ? Array.from(arguments).filter(Boolean).join('\n')
+        .replace(/([.!?])\s+/g, '$1\n').split('\n')
+        .map(l => clean(l))
+        .filter(l => l.length >= 6 && l.length <= 90)
+        .filter(l => l.indexOf('|') < 0)
+        .filter(l => !/^[0-9]+[.)]\s/.test(l))
+        .filter(l => !/^(Q|A)\s*[.)]/.test(l))
+        .filter(l => !/^[#\-·•*>]/.test(l))
+        .filter(l => !/^[📍🕒📞💰⭐]/.test(l))
+        .filter(l => !/[{}]/.test(l))
+      : []);
+  }
+
+  /* 키워드·제목으로 대기 원고(19편) 찾기 */
+  function queueHit(d) {
+    const list = queueAll();
+    const nk = norm(d.kw), nt = norm(d.title);
+    let hit = null;
+    if (nk) hit = list.find(q => norm(q.kw) === nk);
+    if (!hit && nk) hit = list.find(q => norm(q.kw) && (norm(q.kw).indexOf(nk) >= 0 || nk.indexOf(norm(q.kw)) >= 0));
+    if (!hit && nt) hit = list.find(q => norm(q.title) === nt);
+    if (!hit && nt && nt.length >= 12) hit = list.find(q => norm(q.title).indexOf(nt.slice(0, 12)) >= 0);
+    return hit || null;
+  }
+
+  function firstCommentOf(q) {
+    return [q.comment, q.title, D.blogUrl].filter(Boolean).join('\n');
+  }
+
+  function defaultAsk(d) {
+    const who = d.name || d.kw;
+    const byType = {
+      food: who + ' 가보신 분 있나요?',
+      cafe: who + ' 자리 어디가 좋으셨어요?',
+      item: who + ' 써보신 분 계세요?',
+      fit: d.kw + ', 어떻게들 하고 계세요?',
+      trip: who + ' 다녀오실 계획 있나요?',
+      info: d.kw + ' 챙기실 분 있나요?'
+    };
+    return byType[d.type] || who + ' 어떻게 생각하세요?';
+  }
+
+  function shorten(s, n) {
+    s = clean(s);
+    if (s.length <= n) return s;
+    const cut = s.slice(0, n);
+    const i = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf(','), cut.lastIndexOf(' '));
+    return (i > n * 0.5 ? cut.slice(0, i) : cut).trim() + '…';
+  }
+
+  /* 실제 문장으로 스레드 2종 짜기 (a: 어그로·반전형 / b: 공감·수다형) */
+  function composeThread(d, text, opts) {
+    opts = opts || {};
+    const kw = d.kw || '';
+    const name = d.name || '';
+    const pool = realLines(text);
+    const nums = pool.filter(hasNum);
+    const soft = pool.filter(l => !hasNum(l));
+    const caveat = pool.filter(l => /(다만|아쉽|단점|주의|조심|번거|불편|걱정|대신|놓치)/.test(l));
+    const asks = pool.filter(l => /\?\s*$/.test(l));
+    const ask = asks[0] || (d.q && d.q[0]) || defaultAsk(d);
+    const link = '자세한 건 첫 댓글 링크에 있어요.';
+
+    if (!pool.length) {
+      /* 아직 아무것도 안 적힌 상태 — 자리표시자 대신 자연스러운 안내 */
+      const a = [
+        kw ? kw + ', 지금은 소재 메모가 비어 있어요.' : '소재 메모가 아직 비어 있어요.',
+        '한 줄만 적어 주시면 바로 스레드로 바꿔 드릴게요. (얼마였는지, 어디서 봤는지, 아쉬웠던 것 하나)',
+        '자세한 내용은 첫 댓글 링크에 달아두는 방식이에요.',
+        ask
+      ].join('\n');
+      const b = [
+        '요즘 ' + (kw || '이 주제') + ' 찾아보시는 분들 많죠.',
+        '저는 이번엔 ' + (typeTpl().label || '정보') + ' 쪽으로 정리해 보려고요.',
+        '숫자랑 조건부터 확인하고, 확인한 것만 적을게요.',
+        '올리고 나면 첫 댓글에 링크 달아둘게요.',
+        ask
+      ].join('\n');
+      return { a, b, c: [d.title || kw, D.blogUrl].filter(Boolean).join('\n') };
+    }
+
+    const hook = nums[0] || soft[0];
+    /* 경험 기록이 있으면 1인칭으로, 없으면 '정리했다' 톤으로 — 안 가본 곳을 다녀온 것처럼 쓰지 않습니다 */
+    const visited = opts.visited != null ? opts.visited : !!(d.good || d.bad || d.info || editorBody());
+
+    const aLines = [
+      shorten(hook, 68),
+      (function () {
+        const l = (nums[0] ? soft[0] : soft[1]) || soft[0];
+        return l && l !== hook ? shorten(l, 68) : '';
+      })(),
+      caveat[0] ? shorten(caveat[0], 68) : '',
+      link,
+      ask
+    ].filter(Boolean);
+
+    const bHead = visited
+      ? [kw ? '요즘 ' + kw + ' 찾는 분들 많더라고요.' : '요즘 이것저것 찾아보고 있어요.',
+         name ? '저도 그중 하나였는데 ' + name + ' 쪽으로 정리했어요.' : '저도 그중 하나였어요.']
+      : [kw ? '요즘 ' + kw + ' 검색하시는 분들 많죠.' : '요즘 이것저것 찾아보고 있어요.',
+         '저도 필요해서 이번에 정리해 봤어요.'];
+    const bMid = (soft[0] && soft[0] !== hook ? [shorten(soft[0], 68)] : [])
+      .concat(nums[0] ? [shorten(nums[0], 68)] : [])
+      .filter((v, i, arr) => arr.indexOf(v) === i)
+      .slice(0, 2);
+    const bLines = bHead.concat(bMid, [
+      caveat[0] ? shorten(caveat[0], 68) : '',
+      visited ? '사진이랑 숫자는 블로그에 다 적어뒀어요.' : '정리한 내용은 첫 댓글 링크에 모아뒀어요.',
+      ask
+    ].filter(Boolean)).filter(Boolean);
+
+    return {
+      a: uniq(aLines).slice(0, 6).join('\n'),
+      b: uniq(bLines).slice(0, 7).join('\n'),
+      c: [d.title || kw, D.blogUrl].filter(Boolean).join('\n')
+    };
+  }
+
+  function buildThread(d) {
+    /* 1) 대기 원고 19편과 매칭되면 이미 써 둔 스레드 본문 + 첫 댓글 틀을 그대로 */
+    const q = queueHit(d);
+    if (q && q.thread) {
+      const alt = composeThread({ kw: q.kw, name: '', type: q.type, q: [] }, q.body, { visited: true });
+      return { a: q.thread, b: alt.a, c: firstCommentOf(q) };
+    }
+    /* 2) 새 키워드·메모 — 입력한 문장/숫자로 채움 */
+    let text = [d.info, d.good, d.bad, editorBody()].filter(Boolean).join('\n');
+    if (!text && q && q.body) text = q.body;
+    return composeThread(d, text);
+  }
+
   function infoLines(info) {
-    if (!info) return ['📍 주소: ' + PH('주소'), '🕒 영업시간: ' + PH('영업시간')];
-    return info.split('\n').map(l => l.trim()).filter(Boolean).map(l => (/^[📍🕒📞⭐💰]/.test(l) ? l : l));
+    if (!info) return ['📍 주소: ' + TODO('주소'), '🕒 영업시간: ' + TODO('영업시간')];
+    return info.split('\n').map(l => l.trim()).filter(Boolean);
   }
 
   function buildSkeleton(d) {
     const t = typeTpl();
-    const name = d.name || PH('제품·장소 이름');
-    const kw = d.kw || PH('메인 키워드');
+    const name = d.name || TODO('제품·장소 이름');
+    const kw = d.kw || TODO('메인 키워드');
     const S = t.sections;
     const info = d.info.split('\n').map(l => l.trim()).filter(Boolean);
-    const tips = PH('웨이팅·주차·포장·관리법 같은 실용 팁');
-    const qa = d.q.length ? 'Q. ' + d.q[0] + '\nA. ' + PH('짧은 답') : PH('자주 묻는 질문 하나와 답');
+    const tips = TODO('웨이팅·주차·포장·관리법 같은 실용 팁');
+    const qa = d.q.length ? 'Q. ' + d.q[0] + '\nA. ' + TODO('짧은 답') : TODO('자주 묻는 질문 하나와 답');
 
     const intros = {
-      food: [`${kw} 찾다가 ${name} 얘기가 자주 보여서 다녀왔어요.`, PH('거리·시간·날씨 같은 계기 한 줄'), '생각보다 괜찮아서 기록으로 남겨 둡니다.'],
-      cafe: [`${kw} 찾다가 ${name}에서 쉬어 가기로 했어요.`, PH('들른 날·시간대 같은 계기 한 줄'), '자리랑 메뉴 위주로 적어 둡니다.'],
-      item: [`${kw} 찾다 보면 ${name}이 계속 눈에 밟혀서 결국 샀어요.`, PH('필요했던 상황·비교하다 고른 이유 한 줄'), '며칠 써 보고 느낀 것만 적어 둡니다.'],
-      fit: [`${kw} 때문에 옷장을 뒤적이다가 ${name}을 꺼내 입어봤어요.`, PH('뛴 날씨·거리처럼 계기가 된 상황 한 줄'), '입어본 느낌 위주로 적어 둡니다.'],
-      trip: [`${kw} 정리하다가 ${name} 사진을 다시 보게 됐어요.`, PH('가게 된 계기·함께 간 사람 한 줄'), '기억에 남는 것만 적어 둡니다.'],
-      info: [`${kw}, 12월에 챙길 것만 추려서 적어 둡니다.`, PH('확인한 기준일·자료 출처 한 줄'), '숫자만 봐도 되게 정리했어요.']
+      food: [`${kw} 찾다가 ${name} 얘기가 자주 보여서 다녀왔어요.`, TODO('거리·시간·날씨 같은 계기 한 줄'), '생각보다 괜찮아서 기록으로 남겨 둡니다.'],
+      cafe: [`${kw} 찾다가 ${name}에서 쉬어 가기로 했어요.`, TODO('들른 날·시간대 같은 계기 한 줄'), '자리랑 메뉴 위주로 적어 둡니다.'],
+      item: [`${kw} 찾다 보면 ${name}이 계속 눈에 밟혀서 결국 샀어요.`, TODO('필요했던 상황·비교하다 고른 이유 한 줄'), '며칠 써 보고 느낀 것만 적어 둡니다.'],
+      fit: [`${kw} 때문에 옷장을 뒤적이다가 ${name}을 꺼내 입어봤어요.`, TODO('뛴 날씨·거리처럼 계기가 된 상황 한 줄'), '입어본 느낌 위주로 적어 둡니다.'],
+      trip: [`${kw} 정리하다가 ${name} 사진을 다시 보게 됐어요.`, TODO('가게 된 계기·함께 간 사람 한 줄'), '기억에 남는 것만 적어 둡니다.'],
+      info: [`${kw}, 12월에 챙길 것만 추려서 적어 둡니다.`, TODO('확인한 기준일·자료 출처 한 줄'), '숫자만 봐도 되게 정리했어요.']
     };
 
     const bodies = {
       food: [
-        info.length ? info : ['📍 주소: ' + PH('주소'), '🕒 영업시간: ' + PH('영업시간')],
-        [PH('메뉴 이름과 가격을 한 줄씩')],
-        [d.good || PH('먹어본 느낌·디테일 두세 줄')],
+        info.length ? info : ['📍 주소: ' + TODO('주소'), '🕒 영업시간: ' + TODO('영업시간')],
+        [TODO('메뉴 이름과 가격을 한 줄씩')],
+        [d.good || TODO('먹어본 느낌·디테일 두세 줄')],
         [tips, d.bad ? '아쉬운 점: ' + d.bad : '', qa],
-        [PH('한 줄 평'), PH('A vs B 질문 — 예: 국물 vs 볶음, 어느 쪽?')]
+        [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 국물 vs 볶음, 어느 쪽?')]
       ],
       cafe: [
-        info.length ? info : ['📍 주소: ' + PH('주소'), '🕒 영업시간: ' + PH('영업시간')],
-        [PH('마신 메뉴와 가격, 자리 배치 한 줄')],
-        [d.good || PH('마셔본 느낌·분위기 두세 줄')],
+        info.length ? info : ['📍 주소: ' + TODO('주소'), '🕒 영업시간: ' + TODO('영업시간')],
+        [TODO('마신 메뉴와 가격, 자리 배치 한 줄')],
+        [d.good || TODO('마셔본 느낌·분위기 두세 줄')],
         [tips, d.bad ? '아쉬운 점: ' + d.bad : '', qa],
-        [PH('한 줄 평'), PH('A vs B 질문 — 예: 창가 vs 구석, 어느 자리?')]
+        [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 창가 vs 구석, 어느 자리?')]
       ],
       item: [
-        [PH('왜 이걸 골랐는지 — 비교하다 남은 이유 두 줄')],
-        info.length ? info : ['모델: ' + PH('정확한 제품명'), '가격: ' + PH('구매가')],
-        [d.good || PH('써본 느낌·디테일 두세 줄')],
-        [d.bad ? '아쉬운 점: ' + d.bad : PH('아직 아쉬운 점 한 줄'), tips, qa],
-        [PH('한 줄 평'), PH('A vs B 질문 — 예: 이 모델 vs 저 모델, 어느 쪽?')]
+        [TODO('왜 이걸 골랐는지 — 비교하다 남은 이유 두 줄')],
+        info.length ? info : ['모델: ' + TODO('정확한 제품명'), '가격: ' + TODO('구매가')],
+        [d.good || TODO('써본 느낌·디테일 두세 줄')],
+        [d.bad ? '아쉬운 점: ' + d.bad : TODO('아직 아쉬운 점 한 줄'), tips, qa],
+        [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 이 모델 vs 저 모델, 어느 쪽?')]
       ],
       fit: [
-        [PH('기온·거리 같은 기준 한 줄'), PH('겹 수와 순서')],
-        info.length ? info : [PH('입어본 조합 — 안쪽·가운데·겉옷')],
-        [d.good || PH('입어보고 느낀 점 두세 줄')],
+        [TODO('기온·거리 같은 기준 한 줄'), TODO('겹 수와 순서')],
+        info.length ? info : [TODO('입어본 조합 — 안쪽·가운데·겉옷')],
+        [d.good || TODO('입어보고 느낀 점 두세 줄')],
         [d.bad ? '아쉬운 점: ' + d.bad : '', tips, qa],
-        [PH('한 줄 평'), PH('A vs B 질문 — 예: 반팔 vs 긴팔 레이어, 어느 쪽?')]
+        [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 반팔 vs 긴팔 레이어, 어느 쪽?')]
       ],
       trip: [
-        [PH('가게 된 계기·동행 한 줄')],
-        info.length ? info : [PH('가는 방법·동선')],
-        [d.good || PH('직접 보고 느낀 것 두세 줄')],
+        [TODO('가게 된 계기·동행 한 줄')],
+        info.length ? info : [TODO('가는 방법·동선')],
+        [d.good || TODO('직접 보고 느낀 것 두세 줄')],
         [tips, d.bad ? '아쉬운 점: ' + d.bad : '', qa],
-        [PH('한 줄 평'), PH('A vs B 질문 — 예: 오전 vs 오후, 언제 갈래요?')]
+        [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 오전 vs 오후, 언제 갈래요?')]
       ],
       info: [
-        ['대상: ' + PH('누가 받을 수 있는지'), '조건: ' + PH('소득·기간 같은 조건')],
-        info.length ? info : ['금액·혜택: ' + PH('숫자로'), '기간: ' + PH('언제까지')],
-        [PH('신청 사이트·창구와 순서 세 줄')],
-        [PH('놓치기 쉬운 점'), d.bad ? d.bad : '', qa],
-        [PH('한 줄 평'), PH('A vs B 질문 — 예: 지금 신청 vs 연초, 어느 쪽?')]
+        ['대상: ' + TODO('누가 받을 수 있는지'), '조건: ' + TODO('소득·기간 같은 조건')],
+        info.length ? info : ['금액·혜택: ' + TODO('숫자로'), '기간: ' + TODO('언제까지')],
+        [TODO('신청 사이트·창구와 순서 세 줄')],
+        [TODO('놓치기 쉬운 점'), d.bad ? d.bad : '', qa],
+        [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 지금 신청 vs 연초, 어느 쪽?')]
       ]
     };
 
@@ -362,7 +507,7 @@
     const body = bodies[d.type] || bodies.item;
     const blocks = S.map((sec, i) => sec + '\n' + (body[i] || []).filter(Boolean).join('\n'));
 
-    const tagBase = kw.replace(/\s/g, '');
+    const tagBase = kw.replace(/[\s\[\]]/g, '');
     const tags = ['#' + tagBase, '#' + tagBase + '후기'].concat(d.type === 'fit' ? ['#겨울러닝', '#러닝복장'] : []).join(' ');
 
     return head.join('\n') + '\n\n' + blocks.join('\n\n') + '\n\n' + tags;
@@ -378,13 +523,13 @@
     return `챈카이브(chan0_0u) 블로그 원고를 아래 조건으로 써 주세요. 기록에 없는 사실은 절대 지어내지 말고, 모르면 [확인 필요]로 남겨 주세요.
 
 [키워드]
-${d.kw || PH('메인 키워드')}
+${d.kw || TODO('메인 키워드')}
 ${kwInfo}
 - 서브 키워드: ${d.name ? d.name + ', ' : ''}${d.kw} 후기, ${d.kw} 추천
 
 [글 유형] ${t.label}
-[확정 제목] ${d.title || PH('30~35자 제목')}
-[제품·장소] ${d.name || PH('이름')}
+[확정 제목] ${d.title || TODO('30~35자 제목')}
+[제품·장소] ${d.name || TODO('이름')}
 
 [실제 경험 메모 — 이 내용만 사실로 씁니다]
 기본 정보:
@@ -412,7 +557,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
 
 [말투]
 - 기본은 ~요 체 (~했어요, ~더라고요, ~네요, ~죠?!). 임팩트 줄 때만 짧은 ~습니다/~다 변주.
-- 괄호 속마음: (칼로리는 우리 보지 말아요..), (이 정도면 가성비죠?!), (체감상..?)
+- 괄호 속마음: (칼로리는 우리 보지 말아요..), (이 정도면 가성비죠?!), (체감상..?).
 - 설명문(~입니다) 3문장 연속 금지 — 정보 1~2문장 뒤엔 내 반응으로 리듬을 꺾기.
 - 금지 표현: ${forbid}.
 
@@ -428,28 +573,8 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
 ④ 11대 체크리스트 O/X와 수치 (제목 글자수, 공백 제외 글자수, 키워드 반복 횟수)`;
   }
 
-  function buildThread(d) {
-    const kw = d.kw || PH('키워드');
-    const name = d.name || PH('제품·장소');
-    const a = `솔직히 ${kw} 이거 검색해 본 사람만 아는 함정이 있어요.
-${name}, ${PH('의외의 숫자·손해·반전 팩트 한 줄')}
-${PH('디테일 1 — 숫자나 조건으로 끊기')}
-${PH('디테일 2 — 내가 겪은 장면')}
-${PH('아쉬운 점 한 줄')}
-자세한 건 첫 댓글 링크 👇
-${PH('가벼운 질문 1줄')}`;
-    const b = `요즘 ${kw} 찾고 있는 분들 많죠..
-저도 그중 하나였는데 ${name} 다녀왔어요.
-${d.good ? d.good.split('\n')[0] : PH('가장 기억에 남은 장면 한 줄')}
-${d.bad ? d.bad.split('\n')[0] : PH('살짝 아쉬웠던 점 (있으면)')}
-${PH('같이 가면 좋을 사람·상황')}
-사진이랑 가격은 블로그에 다 적어뒀어요.
-${PH('질문 1줄')}`;
-    const c = `${d.title || PH('확정 제목')}
-${D.blogUrl}
-${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
-    return { a, b, c };
-  }
+  /* 출력 어디에도 미치환 템플릿 문법이 남지 않게 하는 마지막 안전망 */
+  const scrub = s => String(s == null ? '' : s).replace(/\{\{\s*([^{}]*?)\s*\}\}/g, '[$1]');
 
   let genMode = 'skeleton';
   let genCache = null;
@@ -467,14 +592,14 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     renderGen();
     // 자료를 에디터/스레드에도 반영
     if (!$('#eTitle').value.trim() && d.title) $('#eTitle').value = d.title;
-    $('#threadOut').value = buildThread(d).a;
+    $('#threadOut').value = scrub(genCache.thread.a);
     toast('뼈대·프롬프트·스레드까지 만들었어요');
   });
 
   function renderGen() {
     if (!genCache) return;
     const v = genMode === 'skeleton' ? genCache.skel : genMode === 'prompt' ? genCache.prompt : Object.values(genCache.thread).slice(0, 2).join('\n\n────────\n\n') + (genCache.thread.c ? '\n\n[첫 댓글]\n' + genCache.thread.c : '');
-    $('#genOut').value = v;
+    $('#genOut').value = scrub(v);
   }
   $('#genTabs').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1128,15 +1253,15 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const b = e.target.closest('button'); if (!b) return;
     threadMode = b.dataset.th;
     $$('#threadTabs button').forEach(x => x.classList.toggle('on', x === b));
-    if (genCache) $('#threadOut').value = genCache.thread[threadMode];
+    if (genCache) $('#threadOut').value = scrub(genCache.thread[threadMode] || '');
   });
   $('#btnGenThread').addEventListener('click', () => {
     const d = draftInput();
     if (!d.kw) { toast('원고 탭에서 키워드를 먼저 넣어 주세요'); return; }
-    if (!genCache || genCache.d.kw !== d.kw) {
+    if (!genCache || genCache.d.kw !== d.kw || genCache.d.title !== d.title || genCache.d.q.join() !== d.q.join()) {
       genCache = { d, skel: buildSkeleton(d), prompt: buildPrompt(d), thread: buildThread(d) };
     }
-    $('#threadOut').value = genCache.thread[threadMode];
+    $('#threadOut').value = scrub(genCache.thread[threadMode] || '');
     toast('스레드 문구를 만들었어요');
   });
   $('#btnCopyThread').addEventListener('click', async () => {

@@ -92,11 +92,330 @@ window.CS_STUDIO = (function () {
     catch (e) { ctx.fillText(text, x, y); }
   }
 
+  /* ══════════ 카드 성격별 레이아웃 ══════════
+     모든 카드를 같은 흰 글줄 박스로 그리지 않고, 내용에 맞춰 그립니다.
+     - vs    : | 비교표 좌·우 2단 + 가운데 VS 뱃지
+     - table : | 마크다운 표를 실제 행/열 표로
+     - note  : 주의·함정·아쉬운 점 → 포인트 컬러 강조 박스 + ! 배지 + 핵심 문장 하이라이트
+     - check : 번호/체크 뱃지가 붙은 한 줄 항목 리스트
+     - plain : 기존 문단 */
+  const LAYOUTS = [
+    { id: 'auto', name: '자동' },
+    { id: 'plain', name: '일반' },
+    { id: 'vs', name: 'VS 비교' },
+    { id: 'note', name: '주의·강조' },
+    { id: 'check', name: '체크리스트' },
+    { id: 'table', name: '표' }
+  ];
+  const LAYOUT_NAME = { auto: '자동', plain: '일반', vs: 'VS 비교', note: '주의·강조', check: '체크리스트', table: '표' };
+  const WARN_STRONG = /(주의|함정|꼭 확인|확인 필요|놓치|조심|까먹|위험|단점|주의할)/;
+  const WARN_START = /^(다만|아쉽|아쉬|단점|불편|걱정|주의|조심|놓치|꼭)/;
+  const WARN_RE = WARN_STRONG;
+
+  function rgba(hex, a) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+    if (!m) return 'rgba(0,0,0,' + a + ')';
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function lum(hex) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+    if (!m) return 0;
+    const n = parseInt(m[1], 16);
+    return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+  }
+  const onColor = hex => (lum(hex) > 0.62 ? '#17181C' : '#FFFFFF');
+
+  function splitCells(line) {
+    return String(line || '').split('|').map(s => s.trim());
+  }
+  function tableRows(body, minParts) {
+    const need = minParts || 3;
+    return String(body || '').split('\n').map(l => l.trim()).filter(Boolean)
+      .filter(l => l.split('|').length >= need)
+      .map(splitCells)
+      .filter(r => r.some(c => c));
+  }
+  function hasTable(body) { return tableRows(body).length >= 2; }
+  function proseOnly(body) {
+    return String(body || '').split('\n').map(l => l.trim()).filter(Boolean)
+      .filter(l => l.split('|').length < 3).join(' ');
+  }
+  function detectLayout(heading, body) {
+    const rows = tableRows(body);
+    if (rows.length >= 2) {
+      const cols = rows[0].length;
+      if (cols >= 3) {
+        const cells = rows.slice(1).reduce((acc, r) => acc.concat(r.slice(1)), []);
+        const short = cells.length > 0 && cells.every(x => x.length <= 14);
+        if (short && rows[0][1] && rows[0][2]) return 'vs';
+      }
+      return 'table';
+    }
+    const h = String(heading || '');
+    const ls = String(body || '').split('\n').map(l => l.trim()).filter(Boolean);
+    const bullets = ls.filter(l => /^([0-9]+[.)]|[-•·✓✔□]|[①-⑩])/.test(l));
+    if (bullets.length >= 2 && bullets.length >= ls.length - 1) return 'check';
+    const sents = sentenceSplit(proseOnly(body)).filter(Boolean);
+    const strong = sents.filter(t => WARN_STRONG.test(t)).length;
+    const opensWithWarn = sents.some(t => WARN_START.test(t.trim()));
+    const closing = /(마무리|총평|추천 대상|한 줄 평)/.test(h);
+    if (!closing && sents.length && (opensWithWarn || strong >= 2)) return 'note';
+    if (ls.length >= 3 && ls.every(l => l.length <= 44) && /(순서|방법|체크|준비|단계|리스트|기준|세 가지|네 가지)/.test(h)) return 'check';
+    return 'plain';
+  }
+  function prepSlide(s) {
+    if (!s || s.kind !== 'content') return s;
+    const want = s.layout || 'auto';
+    s.lt = want === 'auto' ? detectLayout(s.heading, s.body) : want;
+    if (s.lt === 'table' || s.lt === 'vs') {
+      s.rows = tableRows(s.body, want === 'auto' ? 3 : 2);
+      if (!s.rows || s.rows.length < 2) { s.lt = 'plain'; s.rows = null; }
+      else if (s.lt === 'vs' && s.rows[0].length < 3) s.lt = 'table';
+    } else s.rows = null;
+    return s;
+  }
+  function fitOne(c, text, maxW, size, minSize, weight, serif) {
+    let sz = size;
+    while (sz > minSize) {
+      c.font = font(weight, sz, serif);
+      if (c.measureText(text).width <= maxW) break;
+      sz -= 2;
+    }
+    c.font = font(weight, sz, serif);
+    return sz;
+  }
+  function ellipsis(c, text, maxW, weight, size, serif) {
+    c.font = font(weight, size, serif);
+    if (c.measureText(text).width <= maxW) return text;
+    let t = text;
+    while (t.length > 2 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+    return t + '…';
+  }
+  function panelBox(c, st, x, y, w, h, r, fill, border) {
+    c.save();
+    c.shadowColor = st.dark ? 'rgba(0,0,0,.42)' : 'rgba(18,20,24,.10)';
+    c.shadowBlur = 26; c.shadowOffsetY = 9;
+    c.fillStyle = fill || (st.dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.72)');
+    rr(c, x, y, w, h, r); c.fill();
+    c.restore();
+    if (border) {
+      c.strokeStyle = border; c.lineWidth = 2.5;
+      rr(c, x + 1, y + 1, w - 2, h - 2, r); c.stroke();
+    }
+  }
+  function badgeDot(c, x, y, r, fill, label, size, color) {
+    c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    if (label) {
+      c.fillStyle = color || onColor(fill); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = font(900, size || Math.round(r * 0.95), false);
+      c.fillText(label, x, y + 1);
+      c.textBaseline = 'alphabetic';
+    }
+  }
+
+  /* VS 비교 — 좌·우 2단 + 가운데 VS */
+  function drawVs(c, st, s, area) {
+    const rows = (s.rows || []).filter(r => r.length >= 2);
+    if (rows.length < 2) return drawNote(c, st, s, area);
+    const accent = st.accent || '#17181C';
+    const head = rows[0];
+    const body = rows.slice(1).slice(0, 5);
+    const x = area.x, w = area.w, y = area.y, h = area.h;
+    panelBox(c, st, x, y, w, h, 26);
+    const pad = 26;
+    const gap = 70;
+    const colW = (w - pad * 2 - gap) / 2;
+    const cx1 = x + pad + colW / 2;
+    const cx2 = x + w - pad - colW / 2;
+    const headH = 74;
+    [[cx1, head[1] || 'A', 0.13], [cx2, head[2] || 'B', 0.26]].forEach(function (it) {
+      const cxp = it[0], label = it[1], a = it[2];
+      c.fillStyle = rgba(accent, a);
+      rr(c, cxp - colW / 2, y + pad, colW, headH, headH / 2); c.fill();
+      const fs = fitOne(c, label, colW - 40, 38, 20, 800);
+      c.fillStyle = it[0] === cx2 ? accent : st.ink;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(label, cxp, y + pad + headH / 2 + 1);
+      c.textBaseline = 'alphabetic';
+    });
+    badgeDot(c, x + w / 2, y + pad + headH / 2, 31, accent, 'VS', 20, onColor(accent));
+
+    const top = y + pad + headH + 14;
+    const avail = (y + h - pad) - top;
+    const rowH = Math.max(70, Math.min(138, avail / Math.max(body.length, 1)));
+    body.forEach(function (r, k) {
+      const ry = top + k * rowH;
+      if (k) {
+        c.strokeStyle = rgba(st.ink, 0.13); c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(x + pad, ry); c.lineTo(x + w - pad, ry); c.stroke();
+      }
+      const lSize = Math.max(15, Math.min(27, Math.round(rowH * 0.23)));
+      const vSize = Math.max(20, Math.min(42, Math.round(rowH * 0.34)));
+      c.fillStyle = st.sub; c.textAlign = 'left';
+      c.font = font(700, lSize, false);
+      c.fillText(ellipsis(c, r[0] || '', colW * 1.7, 700, lSize), x + pad, ry + lSize + 8);
+      const vy = ry + rowH - Math.max(12, rowH * 0.14);
+      [[cx1, r[1], st.ink], [cx2, r[2], accent]].forEach(function (v) {
+        const txt = String(v[1] || '');
+        const fs2 = fitOne(c, txt, colW - 8, vSize, 16, 800);
+        c.fillStyle = v[2]; c.textAlign = 'center'; c.font = font(800, fs2, false);
+        c.fillText(txt, v[0], vy);
+      });
+    });
+    c.textAlign = 'left';
+  }
+
+  /* 표 — 실제 행/열 구분 */
+  function drawTable(c, st, s, area) {
+    const rows = (s.rows || []);
+    if (rows.length < 2) return drawNote(c, st, s, area);
+    const accent = st.accent || '#17181C';
+    const cols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    const norm = rows.map(function (r) { const o = r.slice(0, cols); while (o.length < cols) o.push(''); return o; });
+    const head = norm[0];
+    const body = norm.slice(1).slice(0, 7);
+    const x = area.x, w = area.w, y = area.y, h = area.h;
+    panelBox(c, st, x, y, w, h, 24);
+    const headH = 80;
+    c.save();
+    c.beginPath(); rr(c, x, y, w, h, 24); c.clip();
+    c.fillStyle = accent; c.fillRect(x, y, w, headH);
+    c.restore();
+    const padX = 26;
+    const usable = w - padX * 2;
+    let widths;
+    if (cols <= 2) widths = [usable * 0.42, usable * 0.58];
+    else if (cols === 3) widths = [usable * 0.34, usable * 0.33, usable * 0.33];
+    else {
+      const first = usable * 0.3;
+      const rest = (usable - first) / (cols - 1);
+      widths = [first].concat(new Array(cols - 1).fill(rest));
+    }
+    const colX = [];
+    let acc = x + padX;
+    widths.forEach(function (cw) { colX.push(acc); acc += cw; });
+    const headColor = onColor(accent);
+    c.fillStyle = headColor; c.textAlign = 'left';
+    head.forEach(function (cell, k) {
+      const fs = fitOne(c, cell, widths[k] - 14, 30, 17, 800);
+      c.fillStyle = headColor; c.font = font(800, fs, false);
+      c.fillText(ellipsis(c, cell, widths[k] - 14, 800, fs), colX[k], y + headH / 2 + fs * 0.35);
+    });
+    const top = y + headH;
+    const rowH = Math.max(52, Math.min(112, (h - headH - 12) / Math.max(body.length, 1)));
+    body.forEach(function (r, k) {
+      const ry = top + k * rowH;
+      if (k) {
+        c.strokeStyle = rgba(st.ink, 0.12); c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(x + padX, ry); c.lineTo(x + w - padX, ry); c.stroke();
+      }
+      const isKey = k === body.length - 1 && body.length > 2;
+      const fs = Math.max(18, Math.min(34, Math.round(rowH * 0.42)));
+      r.forEach(function (cell, j) {
+        let color = j === 0 ? st.sub : st.ink;
+        if (isKey) color = j === 0 ? st.ink : accent;
+        c.fillStyle = color; c.textAlign = 'left';
+        const weight = (j === 0 || isKey) ? 800 : 700;
+        const useFs = fitOne(c, cell, widths[j] - 14, fs, 15, weight);
+        c.font = font(weight, useFs, false);
+        c.fillText(ellipsis(c, cell, widths[j] - 14, weight, useFs), colX[j], ry + rowH / 2 + useFs * 0.35);
+      });
+    });
+    c.textAlign = 'left';
+  }
+
+  /* 주의·강조 — 포인트 컬러 박스 + ! 배지 + 핵심 문장 하이라이트 */
+  function drawNote(c, st, s, area) {
+    const accent = st.accent || '#17181C';
+    const sents = sentenceSplit(proseOnly(s.body)).map(function (t) { return t.trim(); }).filter(Boolean);
+    if (!sents.length) return drawCheck(c, st, s, area);
+    let keyIdx = sents.findIndex(function (t) { return WARN_RE.test(t); });
+    if (keyIdx < 0) keyIdx = 0;
+    const key = sents[keyIdx];
+    const rest = sents.filter(function (_, i) { return i !== keyIdx; });
+    const x = area.x, w = area.w, y = area.y, h = area.h;
+    const fill = st.dark ? rgba(accent, 0.18) : rgba(accent, 0.10);
+    panelBox(c, st, x, y, w, h, 26, fill, rgba(accent, 0.55));
+    /* 왼쪽 강조 바 */
+    c.fillStyle = accent;
+    rr(c, x + 2, y + 22, 10, h - 44, 5); c.fill();
+    /* ! 배지 */
+    badgeDot(c, x + 54, y + 50, 27, accent, '!', 34, onColor(accent));
+
+    const padX = 96, padR = 46;
+    const maxW = w - padX - padR;
+    const top = y + 96;
+    const keyFit = fit(c, key, maxW, 4, 46, 26, 800, false);
+    /* 핵심 문장 하이라이트 */
+    const lh = keyFit.size * 1.42;
+    const hlH = keyFit.lines.length * lh + 16;
+    c.fillStyle = rgba(accent, 0.16);
+    rr(c, x + padX - 14, top - keyFit.size * 0.95, maxW + 20, hlH + 8, 14); c.fill();
+    c.fillStyle = st.ink;
+    c.font = font(800, keyFit.size, false);
+    drawLines(c, keyFit.lines, x + padX, top + keyFit.size * 0.15, lh);
+    if (rest.length) {
+      const bodyText = rest.join(' ');
+      const restTop = top + lh * keyFit.lines.length + 34;
+      const room = (y + h - 44) - restTop;
+      const linesMax = Math.max(1, Math.floor(room / 50));
+      if (linesMax >= 1) {
+        const b = fit(c, bodyText, maxW, Math.min(6, linesMax), 32, 22, 500, false);
+        c.fillStyle = st.sub; c.font = font(500, b.size, false);
+        drawLines(c, b.lines, x + padX, restTop, b.size * 1.6);
+      }
+    }
+  }
+
+  /* 체크리스트 — 번호·체크 뱃지 한 줄 리스트 */
+  function drawCheck(c, st, s, area) {
+    const accent = st.accent || '#17181C';
+    let items = String(s.body || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (items.length < 2) items = sentenceSplit(proseOnly(s.body));
+    items = items.map(function (t) {
+      return t.replace(/^([0-9]+[.)]|[-•·✓✔□]|[①-⑩])\s*/, '').trim();
+    }).filter(Boolean).slice(0, 6);
+    if (!items.length) return drawNote(c, st, s, area);
+    const x = area.x, w = area.w, y = area.y, h = area.h;
+    panelBox(c, st, x, y, w, h, 26);
+    const pad = 26;
+    const rowH = Math.max(64, Math.min(126, (h - pad * 2) / items.length));
+    const r = Math.min(24, Math.round(rowH * 0.28));
+    items.forEach(function (t, k) {
+      const ry = y + pad + k * rowH + rowH / 2;
+      if (k) {
+        c.strokeStyle = rgba(st.ink, 0.10); c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(x + pad + r * 2 + 26, ry - rowH / 2); c.lineTo(x + w - pad, ry - rowH / 2); c.stroke();
+      }
+      badgeDot(c, x + pad + r, ry, r, rgba(accent, 0.16), String(k + 1), Math.round(r * 1.05), accent);
+      const tx = x + pad + r * 2 + 26;
+      const maxW = w - (tx - x) - pad;
+      const fs = Math.max(19, Math.min(36, Math.round(rowH * 0.40)));
+      const useFs = fitOne(c, t, maxW, fs, 16, 700);
+      c.fillStyle = st.ink; c.textAlign = 'left';
+      c.font = font(700, useFs, false);
+      c.fillText(ellipsis(c, t, maxW, 700, useFs), tx, ry + useFs * 0.35);
+    });
+    c.textAlign = 'left';
+  }
+
+  function drawBlock(c, st, s, area) {
+    if (!s.lt || s.lt === 'plain') return false;
+    if (area.h < 120) return false;
+    if (s.lt === 'vs') drawVs(c, st, s, area);
+    else if (s.lt === 'table') drawTable(c, st, s, area);
+    else if (s.lt === 'note') drawNote(c, st, s, area);
+    else if (s.lt === 'check') drawCheck(c, st, s, area);
+    else return false;
+    return true;
+  }
+
   /* ── 스타일 정의 ── */
   const STYLES = {
     cream: {
       name: '크림 페이퍼 매거진', desc: '맛집 · 카페 · 푸드', topic: 'FOOD',
-      bg: '#F7F2E8', ink: '#241F19', sub: '#6B6154', accent: '#C0603A', frame: '#E4D8C4', serif: true,
+      bg: '#F7F2E8', ink: '#241F19', sub: '#6B6154', accent: '#C0603A', frame: '#E4D8C4', serif: true, dark: false,
       cover(c, s) {
         c.fillStyle = this.bg; c.fillRect(0, 0, SZ, SZ);
         c.strokeStyle = this.frame; c.lineWidth = 2; c.strokeRect(40, 40, SZ - 80, SZ - 80);
@@ -127,9 +446,11 @@ window.CS_STUDIO = (function () {
         c.fillStyle = '#8A5A3B'; c.font = font(700, h.size, true);
         drawLines(c, h.lines, 96, 268, h.size * 1.25);
         const top = 268 + h.lines.length * h.size * 1.25 + 40;
-        const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
-        c.fillStyle = '#3F3931'; c.font = font(500, b.size, false);
-        drawLines(c, b.lines, 96, top, b.size * 1.78);
+        if (!drawBlock(c, this, s, { x: 96, y: top - 20, w: SZ - 200, h: 950 - (top - 20) })) {
+          const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
+          c.fillStyle = '#3F3931'; c.font = font(500, b.size, false);
+          drawLines(c, b.lines, 96, top, b.size * 1.78);
+        }
         c.fillStyle = this.accent; c.font = font(700, 28, true); c.textAlign = 'left';
         c.fillText('챈카이브', 96, SZ - 96);
         c.fillStyle = this.sub; c.font = font(600, 24, false); c.textAlign = 'right';
@@ -138,7 +459,7 @@ window.CS_STUDIO = (function () {
     },
     espresso: {
       name: '에스프레소 다크 보드', desc: '베이커리 · 감성', topic: 'BAKERY',
-      bg: '#1B110D', ink: '#F4E7D4', sub: '#C4A886', accent: '#D9A05B', frame: '#4A3226', serif: true,
+      bg: '#1B110D', ink: '#F4E7D4', sub: '#C4A886', accent: '#D9A05B', frame: '#4A3226', serif: true, dark: true,
       cover(c, s) {
         const g = c.createRadialGradient(SZ * .3, SZ * .2, 80, SZ * .5, SZ * .5, SZ * .8);
         g.addColorStop(0, '#2C1B15'); g.addColorStop(1, '#150D0A');
@@ -172,9 +493,11 @@ window.CS_STUDIO = (function () {
         c.fillStyle = this.accent; c.font = font(800, h.size, true); c.textAlign = 'left';
         drawLines(c, h.lines, 96, 262, h.size * 1.24);
         const top = 262 + h.lines.length * h.size * 1.24 + 42;
-        const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
-        c.fillStyle = '#EBDFCD'; c.font = font(500, b.size, false);
-        drawLines(c, b.lines, 96, top, b.size * 1.78);
+        if (!drawBlock(c, this, s, { x: 96, y: top - 20, w: SZ - 200, h: 950 - (top - 20) })) {
+          const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
+          c.fillStyle = '#EBDFCD'; c.font = font(500, b.size, false);
+          drawLines(c, b.lines, 96, top, b.size * 1.78);
+        }
         c.fillStyle = this.sub; c.font = font(600, 24, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 96, SZ - 96);
         c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 96, SZ - 96);
@@ -182,7 +505,7 @@ window.CS_STUDIO = (function () {
     },
     neon: {
       name: '러닝 네온 스포츠', desc: '운동 · 러닝 · F45', topic: 'RUN',
-      bg: '#080B0E', ink: '#FFFFFF', sub: '#A8B3BE', accent: '#C8FF3D', frame: '#1B2229', serif: false,
+      bg: '#080B0E', ink: '#FFFFFF', sub: '#A8B3BE', accent: '#C8FF3D', frame: '#1B2229', serif: false, dark: true,
       cover(c, s) {
         c.fillStyle = this.bg; c.fillRect(0, 0, SZ, SZ);
         c.save();
@@ -216,9 +539,11 @@ window.CS_STUDIO = (function () {
         drawLines(c, h.lines, 96, 320, h.size * 1.2);
         c.fillStyle = '#2A3138'; c.fillRect(96, 320 + h.lines.length * h.size * 1.2 + 2, 84, 6);
         const top = 320 + h.lines.length * h.size * 1.2 + 50;
-        const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
-        c.fillStyle = '#DCE3EA'; c.font = font(500, b.size, false);
-        drawLines(c, b.lines, 96, top, b.size * 1.76);
+        if (!drawBlock(c, this, s, { x: 96, y: top - 20, w: SZ - 200, h: 950 - (top - 20) })) {
+          const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
+          c.fillStyle = '#DCE3EA'; c.font = font(500, b.size, false);
+          drawLines(c, b.lines, 96, top, b.size * 1.76);
+        }
         c.fillStyle = this.sub; c.font = font(700, 24, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 96, SZ - 96);
         c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 96, SZ - 96);
@@ -226,7 +551,7 @@ window.CS_STUDIO = (function () {
     },
     white: {
       name: '스튜디오 미니멀 화이트', desc: '가전 · 생활템 · 비교', topic: 'HOME',
-      bg: '#FFFFFF', ink: '#101216', sub: '#6A7077', accent: '#101216', frame: '#E9EBEF', serif: false,
+      bg: '#FFFFFF', ink: '#101216', sub: '#6A7077', accent: '#101216', frame: '#E9EBEF', serif: false, dark: false,
       cover(c, s) {
         c.fillStyle = this.bg; c.fillRect(0, 0, SZ, SZ);
         c.strokeStyle = '#F1F2F5'; c.lineWidth = 1;
@@ -262,9 +587,11 @@ window.CS_STUDIO = (function () {
         c.strokeStyle = '#E9EBEF'; c.lineWidth = 1.5; c.beginPath();
         c.moveTo(108, 292 + h.lines.length * h.size * 1.22 + 2); c.lineTo(SZ - 108, 292 + h.lines.length * h.size * 1.22 + 2); c.stroke();
         const top = 292 + h.lines.length * h.size * 1.22 + 56;
-        const b = fit(c, s.body, SZ - 216, 9, 39, 29, 500, false);
-        c.fillStyle = '#4B5058'; c.font = font(500, b.size, false);
-        drawLines(c, b.lines, 108, top, b.size * 1.8);
+        if (!drawBlock(c, this, s, { x: 108, y: top - 20, w: SZ - 216, h: 938 - (top - 20) })) {
+          const b = fit(c, s.body, SZ - 216, 9, 39, 29, 500, false);
+          c.fillStyle = '#4B5058'; c.font = font(500, b.size, false);
+          drawLines(c, b.lines, 108, top, b.size * 1.8);
+        }
         c.fillStyle = '#9AA0A8'; c.font = font(600, 23, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 108, SZ - 108);
         c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 108, SZ - 108);
@@ -272,7 +599,7 @@ window.CS_STUDIO = (function () {
     },
     fintech: {
       name: '핀테크 클린 블루', desc: '생활정보 · 절약 · 지원금', topic: 'INFO',
-      bg: '#EEF4FF', ink: '#0F172A', sub: '#5A6B85', accent: '#2E6BE6', frame: '#DCE7FB', serif: false,
+      bg: '#EEF4FF', ink: '#0F172A', sub: '#5A6B85', accent: '#2E6BE6', frame: '#DCE7FB', serif: false, dark: false,
       cover(c, s) {
         const g = c.createLinearGradient(0, 0, SZ, SZ);
         g.addColorStop(0, '#EAF1FF'); g.addColorStop(1, '#F7FAFF');
@@ -316,9 +643,11 @@ window.CS_STUDIO = (function () {
         c.fillStyle = this.ink; c.font = font(800, h.size, false); c.textAlign = 'left';
         drawLines(c, h.lines, 112, 300, h.size * 1.22);
         const top = 300 + h.lines.length * h.size * 1.22 + 44;
-        const b = fit(c, s.body, SZ - 236, 9, 39, 29, 500, false);
-        c.fillStyle = '#41536E'; c.font = font(500, b.size, false);
-        drawLines(c, b.lines, 112, top, b.size * 1.8);
+        if (!drawBlock(c, this, s, { x: 112, y: top - 20, w: SZ - 236, h: 924 - (top - 20) })) {
+          const b = fit(c, s.body, SZ - 236, 9, 39, 29, 500, false);
+          c.fillStyle = '#41536E'; c.font = font(500, b.size, false);
+          drawLines(c, b.lines, 112, top, b.size * 1.8);
+        }
         c.fillStyle = '#8397B4'; c.font = font(600, 23, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 112, SZ - 124);
         c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 112, SZ - 124);
@@ -326,7 +655,7 @@ window.CS_STUDIO = (function () {
     },
     label: {
       name: '파스텔 라벨 박스', desc: '감성 · 일상 · 정보', topic: 'DAILY',
-      bg: '#FCE7ED', ink: '#3A2A30', sub: '#6B5560', accent: '#E06A8B', frame: '#F3CBD6', serif: false,
+      bg: '#FCE7ED', ink: '#3A2A30', sub: '#6B5560', accent: '#E06A8B', frame: '#F3CBD6', serif: false, dark: false,
       cover(c, s) {
         const g = c.createLinearGradient(0, 0, SZ, SZ);
         g.addColorStop(0, '#FDE9EF'); g.addColorStop(1, '#F8D9E4');
@@ -394,9 +723,11 @@ window.CS_STUDIO = (function () {
         h.lines.forEach((l, k) => c.fillText(l, 96 + hBoxW / 2, hY + 40 + h.size * 0.8 + k * h.size * 1.3));
 
         const top = hY + hBoxH + 52;
-        const b = fit(c, s.body, SZ - 200, 9, 39, 29, 500, false);
-        c.fillStyle = '#4A3740'; c.font = font(500, b.size, false); c.textAlign = 'left';
-        drawLines(c, b.lines, 100, top, b.size * 1.8);
+        if (!drawBlock(c, this, s, { x: 100, y: top - 20, w: SZ - 200, h: 946 - (top - 20) })) {
+          const b = fit(c, s.body, SZ - 200, 9, 39, 29, 500, false);
+          c.fillStyle = '#4A3740'; c.font = font(500, b.size, false); c.textAlign = 'left';
+          drawLines(c, b.lines, 100, top, b.size * 1.8);
+        }
         c.fillStyle = this.sub; c.font = font(600, 23, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 100, SZ - 82);
         c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 100, SZ - 82);
@@ -410,11 +741,13 @@ window.CS_STUDIO = (function () {
   }
   function looksHeading(line, blockLen) {
     if (!line || line.length > 24) return false;
+    if (line.indexOf('|') >= 0) return false;           /* 표 행은 소제목이 아니에요 */
     if (/^[#•\-📍🕒📞💰⭐]/.test(line)) return false;
     if (/[.?!]$/.test(line)) return false;
     if (/(요|다|죠|네|까|군요)$/.test(line) && !/(·|기준|후기|정보|정리)$/.test(line)) return false;
+    if (/^[0-9]{1,2}[.)]\s*\S/.test(line)) return true;   /* '1. 제도 한 줄 정리' 같은 번호 소제목 */
     if (blockLen > 1 && line.length <= 20) return true;
-    return /(·|위치|메뉴|가격|후기|정리|정보|비교|기준|방법|혜택|신청|주의|마무리|팁|코스|동선|스펙|관리|세탁|전기|대상|금액|조건|추천|준비)/.test(line);
+    return /(·|위치|메뉴|가격|후기|정리|정보|비교|기준|방법|혜택|신청|주의|마무리|팁|코스|동선|스펙|관리|세탁|전기|대상|금액|조건|추천|준비|계산|마감|공제)/.test(line);
   }
 
   function cutSentence(s, max) {
@@ -425,6 +758,16 @@ window.CS_STUDIO = (function () {
     if (i > max * 0.45) return slice.slice(0, i + 1);
     return slice.replace(/\s+\S*$/, '') + '…';
   }
+  function cleanHeading(t) {
+    return stripEmoji(String(t || '')).replace(/^[0-9]+[.)]\s*/, '').replace(/^[①-⑩]\s*/, '').slice(0, 30);
+  }
+  function cleanLines(lines) {
+    return (lines || []).map(l => stripEmoji(l).replace(/https?:\/\/\S+/g, '').replace(/#\S+/g, '').trim())
+      .filter(Boolean)
+      .filter(l => l.split('|').length >= 3 || !/[|]/.test(l));
+  }
+  function isTableLine(l) { return String(l || '').split('|').length >= 3; }
+
   function buildSlides(title, body, count) {
     const raw = String(body || '').replace(/\r/g, '').split('\n');
     const blocks = []; let cur = [];
@@ -437,12 +780,15 @@ window.CS_STUDIO = (function () {
 
     let intro = '', sections = [];
     blocks.forEach(b => {
-      if (b.length >= 2 && looksHeading(b[0], b.length)) {
-        sections.push({ heading: stripEmoji(b[0]).slice(0, 30), body: b.slice(1).join(' ') });
-      } else if (!intro) {
+      if (b.length >= 1 && looksHeading(b[0], b.length)) {
+        sections.push({ heading: cleanHeading(b[0]), lines: b.slice(1) });
+      } else if (!sections.length && hasTable(b.join('\n'))) {
+        sections.push({ heading: '한눈에 보기', lines: b });        /* 표가 먼저 오면 그 자체로 카드 */
+      } else if (!intro && !sections.length) {
         intro = b.join(' ');
       } else if (sections.length) {
-        sections[sections.length - 1].body += ' ' + b.join(' ');
+        const last = sections[sections.length - 1];
+        last.lines = last.lines.concat(b);
       } else {
         intro += ' ' + b.join(' ');
       }
@@ -451,45 +797,86 @@ window.CS_STUDIO = (function () {
     if (!sections.length) {
       const sents = sentenceSplit(intro || body || '');
       const n = Math.max(1, count - 1);
-      const per = Math.ceil(sents.length / n);
+      const per = Math.ceil(sents.length / n) || 1;
       for (let i = 0; i < n; i++) {
         const chunk = sents.slice(i * per, (i + 1) * per);
         if (!chunk.length) break;
-        sections.push({ heading: i === 0 ? '핵심' : '이어서', body: chunk.join(' ') });
+        sections.push({ heading: i === 0 ? '핵심' : '이어서', lines: chunk });
       }
       intro = sents.slice(0, 1).join(' ') || intro;
     }
 
     const need = Math.max(1, count - 1);
+    const hasTableLines = sec => (sec.lines || []).filter(isTableLine).length >= 2;
+
+    /* 표가 든 카드는 합치지 않아요 (표가 뭉개지니까) */
     while (sections.length > need) {
-      let idx = 1;
-      for (let i = 1; i < sections.length - 1; i++) {
-        if (sections[i].body.length < sections[idx].body.length) idx = i;
+      let idx = -1;
+      for (let i = 1; i < sections.length; i++) {
+        if (hasTableLines(sections[i])) continue;
+        if (idx < 0 || sections[i].lines.join(' ').length < sections[idx].lines.join(' ').length) idx = i;
       }
-      if (sections.length < 3) idx = sections.length - 1;
+      if (idx < 0) break;
+      if (idx === 0 && sections.length > 1) idx = 1;
       const sec = sections[idx];
-      const prev = sections[Math.max(0, idx - 1)];
-      if (prev && prev !== sec) {
-        prev.body += '\n' + sec.heading + ' — ' + sec.body;
-        sections.splice(idx, 1);
-      } else break;
+      const prev = sections[idx - 1];
+      if (!prev) break;
+      const first = sec.lines[0] || '';
+      prev.lines = prev.lines.concat([sec.heading + (first ? ' — ' + first : '')]).concat(sec.lines.slice(1));
+      sections.splice(idx, 1);
     }
     while (sections.length < need && sections.length < 6) {
-      let bi = 0, max = 0;
-      sections.forEach((s, i) => { if (s.body.length > max) { max = s.body.length; bi = i; } });
-      const s = sections[bi];
-      const parts = sentenceSplit(s.body);
+      let bi = -1, max = 0;
+      sections.forEach((s, i) => {
+        if (hasTableLines(s)) return;
+        const len = s.lines.join(' ').length;
+        if (len > max) { max = len; bi = i; }
+      });
+      if (bi < 0) break;
+      const sec = sections[bi];
+      const parts = sentenceSplit(sec.lines.join(' '));
       if (parts.length < 2) break;
       const half = Math.ceil(parts.length / 2);
-      sections.splice(bi, 1, { heading: s.heading, body: parts.slice(0, half).join(' ') }, { heading: s.heading + ' 이어서', body: parts.slice(half).join(' ') });
+      sections.splice(bi, 1,
+        { heading: sec.heading, lines: parts.slice(0, half) },
+        { heading: sec.heading + ' 이어서', lines: parts.slice(half) });
     }
+
+    /* 카드 만들기 — 표는 표 카드로, 나머지 설명은 따로. 카드 한 장은 240자 안쪽으로 */
+    const budget = (arr, max) => {
+      const out = []; let n = 0;
+      arr.forEach(l => { if (out.length && n + l.length > max) return; out.push(l); n += l.length; });
+      /* 경고 문장(다만·주의·아쉬운 점)은 잘리지 않게 마지막 줄과 바꿔 넣어요 */
+      const warned = arr.filter(l => WARN_STRONG.test(l) || WARN_START.test(l.trim()));
+      if (warned.length && out.length && !out.some(l => warned.indexOf(l) >= 0)) {
+        out[out.length - 1] = warned[warned.length - 1];
+      }
+      return out;
+    };
+    const cards = [];
+    sections.forEach(sec => {
+      const lines = cleanLines(sec.lines);
+      const table = lines.filter(isTableLine);
+      const prose = budget(lines.filter(l => !isTableLine(l)), 300);
+      if (table.length >= 2) {
+        cards.push({ heading: sec.heading, body: table.join('\n'), table: true });
+        const ptext = prose.join(' ');
+        if (ptext.replace(/\s/g, '').length >= 40) {
+          const warnHead = detectLayout(sec.heading, prose.join('\n')) === 'note';
+          cards.push({ heading: warnHead ? '놓치기 쉬운 점' : sec.heading + ' 이어서', body: prose.join('\n') });
+        }
+      } else if (prose.length) {
+        cards.push({ heading: sec.heading, body: prose.join('\n') });
+      }
+    });
+    while (cards.length > need + 2) cards.pop();
 
     const titleTxt = cutSentence(title || '', 60) || '제목을 넣어 주세요';
     const introTxt = cutSentence(intro, 96);
     const slides = [{ kind: 'cover', kicker: stripEmoji(state.kicker || state.topic), title: titleTxt, sub: introTxt && introTxt !== titleTxt ? introTxt : '' }];
-    sections.slice(0, need).forEach(s => {
-      const cleanBody = s.body.replace(/https?:\/\/\S+/g, '').replace(/#\S+/g, '').replace(/\s{2,}/g, ' ').trim();
-      slides.push({ kind: 'content', heading: stripEmoji(s.heading).slice(0, 30), body: cutSentence(cleanBody, 190) });
+    (cards.length ? cards : [{ heading: '핵심', body: intro }]).forEach(c => {
+      const text = c.table ? c.body : c.body.split('\n').map(l => cutSentence(l, 170)).join('\n');
+      slides.push({ kind: 'content', heading: String(c.heading || '').slice(0, 30) || '내용', body: text });
     });
     return slides;
   }
@@ -515,6 +902,7 @@ window.CS_STUDIO = (function () {
     }
   }
   function renderSlide(slide, i, total) {
+    prepSlide(slide);
     const base = STYLES[state.style] || STYLES.cream;
     const bg = state.bg || { kind: 'theme' };
     let st = base;
@@ -523,6 +911,7 @@ window.CS_STUDIO = (function () {
       st = Object.create(base);
       st.bg = 'rgba(0,0,0,0)';
       st.frame = bg.dark || bg.kind === 'photo' ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.08)';
+      st.dark = !!(bg.dark || bg.kind === 'photo');
       if (bg.dark || bg.kind === 'photo') { st.ink = '#FFFFFF'; st.sub = 'rgba(255,255,255,.78)'; }
     }
     const cv = document.createElement('canvas');
@@ -603,41 +992,81 @@ window.CS_STUDIO = (function () {
   }
   function dataCount() { return (parseInt(window.CS_APP.LS.get('cardsMade', 0), 10) || 0) + 1; }
 
+  /* 카드 한 장 다시 그리기 — 입력한 즉시 캔버스(미리보기·PNG 공통)에 반영 */
+  function repaintCard(cv, s, i) {
+    const ncv = renderSlide(s, i, state.slides.length);
+    const c2 = cv.getContext('2d');
+    c2.clearRect(0, 0, SZ, SZ);
+    c2.drawImage(ncv, 0, 0);
+    cv.dataset.edited = '1';
+  }
+  function currentCanvas(i) {
+    const s = state.slides[i];
+    return s ? renderSlide(s, i, state.slides.length) : null;
+  }
+  function layLabel(s) {
+    const now = LAYOUT_NAME[s.lt] || '일반';
+    return (s.layout && s.layout !== 'auto' ? '레이아웃 · ' : '자동 · ') + now;
+  }
   function paint() {
     const box = $('#slides');
     box.innerHTML = '';
     state.slides.forEach((s, i) => {
+      prepSlide(s);
       const cv = renderSlide(s, i, state.slides.length);
       const card = document.createElement('div');
       card.className = 'slide-card';
+      card.dataset.i = String(i);
       card.appendChild(cv);
+
       const info = document.createElement('div');
       info.className = 'slide-info';
       info.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')} / ${state.slides.length}</span>`;
       const dl = document.createElement('button');
       dl.className = 'btn xs ghost'; dl.textContent = 'PNG';
-      dl.addEventListener('click', () => downloadCanvas(cv, i));
+      dl.addEventListener('click', () => downloadCanvas(currentCanvas(i) || cv, i));
       info.appendChild(dl);
       card.appendChild(info);
 
       const edit = document.createElement('div');
       edit.className = 'slide-edit';
       if (s.kind === 'cover') {
-        edit.innerHTML = `<input data-f="title" value="${escAttr(s.title)}" placeholder="표지 제목">
-          <textarea data-f="sub" placeholder="표지 부제">${escHtml(s.sub)}</textarea>`;
+        edit.innerHTML = `<input data-f="title" value="${escAttr(s.title)}" placeholder="표지 제목" autocomplete="off" spellcheck="false">
+          <textarea data-f="sub" placeholder="표지 부제" autocomplete="off" spellcheck="false">${escHtml(s.sub)}</textarea>`;
       } else {
-        edit.innerHTML = `<input data-f="heading" value="${escAttr(s.heading)}" placeholder="소제목">
-          <textarea data-f="body" placeholder="내용">${escHtml(s.body)}</textarea>`;
+        edit.innerHTML = `<input data-f="heading" value="${escAttr(s.heading)}" placeholder="소제목" autocomplete="off" spellcheck="false">
+          <textarea data-f="body" placeholder="내용" autocomplete="off" spellcheck="false">${escHtml(s.body)}</textarea>`;
       }
-      edit.addEventListener('input', e => {
-        const f = e.target.dataset.f; if (!f) return;
-        s[f] = e.target.value;
-        const ncv = renderSlide(s, i, state.slides.length);
-        const ctx2 = cv.getContext('2d');
-        ctx2.clearRect(0, 0, SZ, SZ);
-        ctx2.drawImage(ncv, 0, 0);
-      });
       card.appendChild(edit);
+
+      const readEdit = e => {
+        const f = e.target && e.target.dataset ? e.target.dataset.f : '';
+        if (!f) return;
+        s[f] = e.target.value;
+        prepSlide(s);
+        repaintCard(cv, s, i);
+        const lab = card.querySelector('.lay-now');
+        if (lab) lab.textContent = layLabel(s);
+      };
+      ['input', 'change', 'compositionend', 'keyup'].forEach(ev => card.addEventListener(ev, readEdit));
+
+      if (s.kind === 'content') {
+        const bar = document.createElement('div');
+        bar.className = 'slide-lay';
+        bar.innerHTML = '<span class="lay-now">' + layLabel(s) + '</span>' +
+          LAYOUTS.map(l => `<button class="chip${(s.layout || 'auto') === l.id ? ' on' : ''}" data-lay="${l.id}">${l.name}</button>`).join('');
+        bar.addEventListener('click', e => {
+          const b = e.target.closest('[data-lay]'); if (!b) return;
+          s.layout = b.dataset.lay;
+          prepSlide(s);
+          repaintCard(cv, s, i);
+          Array.from(bar.querySelectorAll('[data-lay]')).forEach(x => x.classList.toggle('on', x === b));
+          const lab = bar.querySelector('.lay-now');
+          if (lab) lab.textContent = layLabel(s);
+        });
+        card.appendChild(bar);
+      }
+
       box.appendChild(card);
     });
   }
@@ -1122,7 +1551,7 @@ window.CS_STUDIO = (function () {
       });
     });
     $('#btnSaveAll').addEventListener('click', () => {
-      const canvases = $$('#slides canvas');
+      const canvases = state.slides.map((_, i) => currentCanvas(i)).filter(Boolean);
       if (!canvases.length) { window.CS_APP.toast('먼저 카드뉴스를 만들어 주세요'); return; }
       canvases.forEach((cv, i) => setTimeout(() => downloadCanvas(cv, i), i * 420));
       window.CS_APP.toast('PNG ' + canvases.length + '장을 저장할게요');
