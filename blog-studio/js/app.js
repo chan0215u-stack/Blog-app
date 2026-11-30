@@ -1468,7 +1468,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
         <button class="btn point" data-clipcopy="1" data-q="${q.id}">대본 복사</button>
         <button class="btn ghost" data-clipto="1" data-q="${q.id}">클립 제작기로 →</button>
       </div>
-      <p class="help">클립 제작기로 넘기면 컷 자막이 한 줄씩 들어가요. 사진만 고르고 생성하면 돼요.</p>`);
+      <p class="help">클립 제작기로 넘기면 컷 자막이 한 줄씩 들어가요. 사진을 고르고 컷 길이를 3초로 두면 15초, 4초면 20초가 돼요.</p>`);
   }
   function clipScriptText(q) {
     if (!q.clip) return '';
