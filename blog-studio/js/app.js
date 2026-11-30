@@ -984,8 +984,12 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
   }
   function rankBadge(p) {
     const s = rankSeries(p), cur = s.cur, prev = s.prev;
-    if (cur.blog == null) return { cls: 'none', txt: '권외' };
-    if (cur.blog === 1) return { cls: 'first', txt: '1위' };
+    if (cur.blog == null) return { cls: '', txt: '' };
+    if (cur.blog === 1) {
+      if (!prev) return { cls: '', txt: '' };
+      if (prev.blog === 1) return { cls: 'stay', txt: '유지' };
+      return { cls: 'first', txt: '1위' };
+    }
     if (!prev) return p.isNew ? { cls: 'new', txt: 'NEW' } : { cls: 'stay', txt: '첫 기록' };
     if (prev.blog == null) return { cls: 'new', txt: 'NEW' };
     const d = prev.blog - cur.blog;
@@ -1012,7 +1016,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       return `<div class="rank">
         ${rk}
         <div class="body">
-          <div class="kw2">${esc(p.kw)}<span class="mv ${b.cls}">${esc(b.txt)}</span></div>
+          <div class="kw2">${esc(p.kw)}${b.txt ? `<span class="mv ${b.cls}">${esc(b.txt)}</span>` : ''}</div>
           <div class="meta">${esc(cur.lbl || p.date)} · ${prevTxt}${totalTxt ? totalTxt + ' · ' : ''}${esc(p.note || '')}</div>
         </div>
         ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">글</a>` : '<span class="go" style="color:var(--ink-3)">메모</span>'}
@@ -1038,7 +1042,8 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       rankLog.push({ kw: exist.kw, ts: Date.now(), lbl, blog, total });
       LS.set('rankLog', rankLog);
       renderRank();
-      toast('순위 기록 · ' + exist.kw + ' ' + rankBadge(exist).txt, 2400);
+      const bt = rankBadge(exist).txt;
+      toast('순위 기록 · ' + exist.kw + ' ' + (bt || '권외'), 2400);
     } else {
       customPosts.unshift({
         kw, date: lbl, blog, total,
