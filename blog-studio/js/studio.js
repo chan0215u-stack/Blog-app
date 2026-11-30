@@ -580,13 +580,15 @@ window.CS_STUDIO = (function () {
     c.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   }
 
-  function paintFrame(c, frame, W, H, local, showSub) {
-    const zoom = 1 + 0.09 * local;
+  /* 한 컷을 9:16 캔버스 한 장으로 미리 합성 (매 프레임 재계산 방지) */
+  function composeFrame(frame, W, H, showSub) {
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
     c.fillStyle = frame.bg || '#0B0C0E'; c.fillRect(0, 0, W, H);
     if (frame.canvas) {
-      // 배경: 카드 톤을 어둡게 깔고 가운데 카드를 크게
       c.save(); c.globalAlpha = .55;
-      drawCover(c, frame.canvas, 0, 0, W, H, zoom);
+      drawCover(c, frame.canvas, 0, 0, W, H, 1.06);
       c.restore();
       c.fillStyle = 'rgba(6,7,9,0.62)'; c.fillRect(0, 0, W, H);
       const cw = W * 0.9, chh = cw;
@@ -596,12 +598,10 @@ window.CS_STUDIO = (function () {
       c.fillStyle = '#fff'; rr(c, (W - cw) / 2, cy, cw, chh, W * 0.02); c.fill();
       c.restore();
       c.save(); rr(c, (W - cw) / 2, cy, cw, chh, W * 0.02); c.clip();
-      const z = 1 + 0.045 * local;
-      const dw = cw * z, dh = chh * z;
-      c.drawImage(frame.canvas, (W - cw) / 2 - (dw - cw) / 2, cy - (dh - chh) / 2, dw, dh);
+      c.drawImage(frame.canvas, (W - cw) / 2, cy, cw, chh);
       c.restore();
     } else {
-      drawCover(c, frame.img, 0, 0, W, H, zoom);
+      drawCover(c, frame.img, 0, 0, W, H, 1.06);
       const g = c.createLinearGradient(0, H * 0.55, 0, H);
       g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.72)');
       c.fillStyle = g; c.fillRect(0, H * 0.55, W, H * 0.45);
@@ -619,6 +619,23 @@ window.CS_STUDIO = (function () {
       rr(c, W * 0.06, by, W * 0.88, bh, W * 0.03); c.fill();
       c.fillStyle = '#fff'; c.textAlign = 'left';
       l.forEach((t, i) => c.fillText(t, W * 0.09, by + fs * 1.1 + i * lh));
+    }
+    return cv;
+  }
+
+  function drawZoom(c, img, W, H, zoom) {
+    const dw = W * zoom, dh = H * zoom;
+    c.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+
+  function paintFrame(c, composed, W, H, local, next) {
+    const zoom = 1 + 0.06 * local;
+    c.fillStyle = '#0B0C0E'; c.fillRect(0, 0, W, H);
+    drawZoom(c, composed, W, H, zoom);
+    if (next && local > 0.8) {
+      c.save(); c.globalAlpha = (local - 0.8) / 0.2;
+      drawZoom(c, next, W, H, 1);
+      c.restore();
     }
   }
 
@@ -689,27 +706,21 @@ window.CS_STUDIO = (function () {
     rec.start(120);
     state.rec = rec;
     state.startedAt = performance.now();
+    const composed = frames.map(f => composeFrame(f, W, H, showSub));
     const t0 = performance.now();
     const total = frames.length * per;
     function step() {
       if (!state.recording) return;
       const t = performance.now() - t0;
       if (t >= total) {
-        paintFrame(c, frames[frames.length - 1], W, H, 1, showSub);
+        paintFrame(c, composed[composed.length - 1], W, H, 1, null);
         try { rec.stop(); } catch (e) {}
         stream.getTracks().forEach(tr => { try { tr.stop(); } catch (e) {} });
         return;
       }
       const idx = Math.min(frames.length - 1, Math.floor(t / per));
       const local = (t - idx * per) / per;
-      c.clearRect(0, 0, W, H);
-      paintFrame(c, frames[idx], W, H, local, showSub);
-      // 다음 컷 크로스페이드
-      if (idx + 1 < frames.length && local > 0.8) {
-        c.save(); c.globalAlpha = (local - 0.8) / 0.2;
-        paintFrame(c, frames[idx + 1], W, H, 0, showSub);
-        c.restore();
-      }
+      paintFrame(c, composed[idx], W, H, local, idx + 1 < composed.length ? composed[idx + 1] : null);
       bar.style.width = Math.min(99, t / total * 100) + '%';
       requestAnimationFrame(step);
     }
