@@ -1,0 +1,1117 @@
+/* 챈카이브 블로그 스튜디오 — 메인 로직 */
+(function () {
+  'use strict';
+  const D = window.CS_DATA;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem('cs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('cs_' + k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { try { localStorage.removeItem('cs_' + k); } catch (e) {} }
+  };
+  const now = () => new Date();
+  const dateKey = () => {
+    const d = now(), p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+  const num = n => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('ko-KR');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const noSpace = t => (t || '').replace(/\s/g, '');
+
+  function toast(msg, ms) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms || 1900);
+  }
+  async function copyText(text) {
+    if (!text) { toast('복사할 내용이 없어요'); return false; }
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+        return ok;
+      } catch (e2) { toast('복사가 막혔어요. 길게 눌러 복사해 주세요'); return false; }
+    }
+  }
+  async function copyHtml(html, text) {
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        })]);
+        return true;
+      }
+      throw new Error('no clipboardItem');
+    } catch (e) { return copyText(text); }
+  }
+
+  /* ══════════ 탭 ══════════ */
+  function goTab(id) {
+    $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + id));
+    $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (id === 'index') renderChart();
+  }
+  $$('#nav button').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
+
+  const appHead = $('#appHead');
+  window.addEventListener('scroll', () => appHead.classList.toggle('stuck', window.scrollY > 4), { passive: true });
+
+  /* ══════════ 키워드 ══════════ */
+  const customKw = LS.get('customKw', []);
+  let kwFilter = { grade: 'all', cat: 'all', q: '', sort: 'comp' };
+
+  const gradeOf = comp => comp == null ? 'C' : (comp < 0.5 ? 'S' : (comp <= 1.5 ? 'A' : 'C'));
+  const compOf = k => (k.comp != null ? k.comp : (k.total ? k.posts / k.total : null));
+
+  function allKeywords() {
+    return customKw.map(k => Object.assign({ custom: true }, k)).concat(D.keywords.map(k => Object.assign({}, k)));
+  }
+
+  function renderCatChips() {
+    const cats = ['all'].concat(Array.from(new Set(allKeywords().map(k => k.cat))));
+    $('#kwCatChips').innerHTML = cats.map(c =>
+      `<button class="chip${c === kwFilter.cat ? ' on' : ''}" data-cat="${esc(c)}">${c === 'all' ? '카테고리 전체' : esc(c)}</button>`
+    ).join('');
+  }
+
+  function kwCard(k) {
+    const comp = compOf(k), g = gradeOf(comp);
+    const pct = Math.max(3, Math.min(100, Math.round((1 - Math.min(comp, 2) / 2) * 100)));
+    const barColor = g === 'S' ? 'var(--point)' : g === 'A' ? 'var(--blue)' : 'var(--ink-3)';
+    const titles = (k.titles || []).filter(Boolean);
+    return `<article class="kw" data-k="${esc(k.k)}">
+      <div class="kw-top">
+        <div class="kw-name">${esc(k.k)}</div>
+        <span class="badge ${g}">${g}</span>
+        <span class="badge cat">${esc(k.cat)}</span>
+      </div>
+      <div class="kw-meta">
+        <span>월 검색 <b>${num(k.total)}</b></span>
+        <span>발행 <b>${num(k.posts)}</b></span>
+        <span>경쟁 <b>${comp == null ? '—' : comp.toFixed(2)}</b></span>
+        ${k.pc ? `<span style="color:var(--ink-3)">PC ${num(k.pc)} · 모바일 ${num(k.mo)}</span>` : ''}
+      </div>
+      <div class="kw-bar"><i style="width:${pct}%;background:${barColor}"></i></div>
+      ${k.intent ? `<div class="kw-sub"><span class="lbl">의도</span>${esc(k.intent)}</div>` : ''}
+      ${titles.length ? `<div class="kw-title">💡 ${esc(titles[0])}<span style="color:var(--ink-3)"> · ${titles[0].length}자</span></div>` : ''}
+      ${k.note ? `<div class="kw-note reveal">${esc(k.note)}</div>` : ''}
+      <div class="kw-actions">
+        <button class="btn xs" data-act="write">이 키워드로 글쓰기</button>
+        ${titles.length ? '<button class="btn xs ghost" data-act="copyTitle">제목 복사</button>' : ''}
+        ${k.custom ? '<button class="btn xs ghost" data-act="del">삭제</button>' : '<button class="btn xs ghost" data-act="more">메모</button>'}
+      </div>
+    </article>`;
+  }
+
+  function renderKeywords() {
+    $('#kwGradeChips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.grade === kwFilter.grade));
+    renderCatChips();
+    let list = allKeywords();
+    if (kwFilter.grade !== 'all') list = list.filter(k => gradeOf(compOf(k)) === kwFilter.grade);
+    if (kwFilter.cat !== 'all') list = list.filter(k => k.cat === kwFilter.cat);
+    if (kwFilter.q) {
+      const q = kwFilter.q.toLowerCase();
+      list = list.filter(k => (k.k + ' ' + (k.note || '') + ' ' + (k.intent || '')).toLowerCase().includes(q));
+    }
+    list.sort((a, b) => {
+      if (kwFilter.sort === 'comp') return compOf(a) - compOf(b);
+      if (kwFilter.sort === 'total') return (b.total || 0) - (a.total || 0);
+      return (a.posts || 0) - (b.posts || 0);
+    });
+    $('#kwList').innerHTML = list.length ? list.map(kwCard).join('')
+      : '<div class="card" style="text-align:center;color:var(--ink-3);font-size:13px">조건에 맞는 키워드가 없어요</div>';
+    $('#kwCount').textContent = list.length + '개 · S ' + list.filter(k => gradeOf(compOf(k)) === 'S').length;
+  }
+
+  $('#kwGradeChips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    kwFilter.grade = b.dataset.grade; renderKeywords();
+  });
+  $('#kwCatChips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    kwFilter.cat = b.dataset.cat; renderKeywords();
+  });
+  $('#kwSortChips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    kwFilter.sort = b.dataset.sort;
+    $('#kwSortChips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+    renderKeywords();
+  });
+  $('#kwSearch').addEventListener('input', e => { kwFilter.q = e.target.value.trim(); renderKeywords(); });
+
+  $('#kwList').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const card = btn.closest('.kw'); const name = card.dataset.k;
+    const k = allKeywords().find(x => x.k === name);
+    if (btn.dataset.act === 'more') { card.classList.toggle('open'); return; }
+    if (!k) return;
+    if (btn.dataset.act === 'copyTitle') {
+      const t = (k.titles || [])[0] || '';
+      copyText(t).then(ok => ok && toast('제목을 복사했어요'));
+      return;
+    }
+    if (btn.dataset.act === 'del') {
+      if (!confirm('이 키워드를 삭제할까요?')) return;
+      const i = customKw.findIndex(x => x.k === k.k);
+      if (i >= 0) { customKw.splice(i, 1); LS.set('customKw', customKw); renderKeywords(); buildDatalist(); toast('삭제했어요'); }
+      return;
+    }
+    if (btn.dataset.act === 'write') {
+      $('#dKw').value = k.k;
+      $('#dType').value = pickType(k.k, k.cat);
+      if ((k.titles || [])[0]) $('#dTitle').value = k.titles[0];
+      updateTitleCount(); updateTitleIdeas();
+      goTab('draft');
+      toast('원고 탭으로 키워드를 넘겼어요');
+    }
+  });
+
+  function pickType(kw, cat) {
+    const k = kw || '';
+    if (/러닝|운동|스트레칭|F45|하이록스|요가/.test(k)) return 'fit';
+    if (/카페|디저트|베이커리|빵/.test(k)) return 'cafe';
+    if (/맛집|국밥|양꼬치|순대|갈비|파스타|식당/.test(k)) return 'food';
+    if (cat === '동네') return 'food';
+    if (cat === '여행') return 'trip';
+    if (cat === '제도·혜택') return 'info';
+    if (/공휴일|제철|세액|지원금|신청|정리|방법/.test(k)) return 'info';
+    return 'item';
+  }
+
+  /* 키워드 추가 */
+  function addPreview() {
+    const s = parseFloat($('#addSearch').value), p = parseFloat($('#addPosts').value);
+    const el = $('#addPreview');
+    if (s > 0 && p >= 0) {
+      const c = p / s, g = gradeOf(c);
+      el.innerHTML = `경쟁강도 <b>${c.toFixed(2)}</b> · <b style="color:${g === 'S' ? 'var(--point)' : g === 'A' ? 'var(--blue)' : 'var(--ink-2)'}">${g}급</b>${c < 0.5 ? ' 초황금' : c <= 1.5 ? ' 황금' : ' — 1면은 어려워요'}`;
+    } else {
+      el.textContent = '경쟁강도를 넣으면 등급을 자동 계산해요 (0.5 미만 S / 1.5 이하 A).';
+    }
+  }
+  ['#addSearch', '#addPosts'].forEach(s => $(s).addEventListener('input', addPreview));
+
+  $('#btnAddKw').addEventListener('click', () => {
+    const k = $('#addKw').value.trim();
+    const total = parseFloat($('#addSearch').value);
+    const posts = parseFloat($('#addPosts').value);
+    const cat = $('#addCat').value;
+    const note = $('#addNote').value.trim();
+    if (!k) { toast('키워드를 입력해 주세요'); $('#addKw').focus(); return; }
+    if (!(total > 0) || !(posts >= 0)) { toast('검색량과 발행량을 숫자로 넣어 주세요'); return; }
+    if (allKeywords().some(x => x.k === k)) { toast('이미 있는 키워드예요'); return; }
+    customKw.push({ k, cat, total, posts, comp: posts / total, note: note || '', intent: '', titles: [], added: dateKey() });
+    LS.set('customKw', customKw);
+    $('#addKw').value = ''; $('#addSearch').value = ''; $('#addPosts').value = ''; $('#addNote').value = '';
+    addPreview(); renderKeywords(); buildDatalist();
+    toast('저장했어요 · ' + k);
+  });
+
+  function buildDatalist() {
+    $('#kwDatalist').innerHTML = allKeywords().map(k => `<option value="${esc(k.k)}">`).join('');
+  }
+
+  function renderRefs() {
+    $('#refList').innerHTML = '<div class="rank-list">' + D.reference.map(r => `
+      <div class="rank">
+        <div class="rk first">1위</div>
+        <div class="body"><div class="kw2">${esc(r.k)}</div><div class="meta">${esc(r.result)} · ${esc(r.note)}</div></div>
+        <div class="go" style="color:var(--ink-3)">${esc(r.date)}</div>
+      </div>`).join('') + '</div>';
+  }
+  function renderDropped() {
+    $('#dropList').innerHTML = D.dropped.map(d =>
+      `<span class="pill-note">${esc(d.k)} <b>${num(d.total)}</b><span style="color:var(--ink-3)"> / ${d.comp}</span></span>`
+    ).join('');
+  }
+
+  /* ══════════ 원고 생성 ══════════ */
+  const PH = s => '{{' + s + '}}';
+  const typeTpl = () => D.templates[$('#dType').value] || D.templates.item;
+
+  function draftInput() {
+    return {
+      kw: $('#dKw').value.trim(),
+      name: $('#dName').value.trim(),
+      title: $('#dTitle').value.trim() || $('#eTitle').value.trim() || '',
+      type: $('#dType').value,
+      info: $('#dInfo').value.trim(),
+      good: $('#dGood').value.trim(),
+      bad: $('#dBad').value.trim(),
+      q: [$('#dQ1').value.trim(), $('#dQ2').value.trim(), $('#dQ3').value.trim()].filter(Boolean)
+    };
+  }
+
+  function infoLines(info) {
+    if (!info) return ['📍 주소: ' + PH('주소'), '🕒 영업시간: ' + PH('영업시간')];
+    return info.split('\n').map(l => l.trim()).filter(Boolean).map(l => (/^[📍🕒📞⭐💰]/.test(l) ? l : l));
+  }
+
+  function buildSkeleton(d) {
+    const t = typeTpl();
+    const name = d.name || PH('제품·장소 이름');
+    const kw = d.kw || PH('메인 키워드');
+    const S = t.sections;
+    const quote = (d.bad && /[.?!]$/.test(d.bad)) ? d.bad : (d.bad || '');
+    const head = d.type === 'info'
+      ? `${kw} 때문에 검색하다가, 결국 필요한 것만 추려서 적어 둡니다.\n${d.info ? d.info.split('\n')[0] : '이번 달 기준으로 바뀐 부분이 있어서 표로도 정리했어요.'}\n바쁜 분들은 아래 숫자만 봐도 돼요.`
+      : `${kw} 찾다가 ${name} 얘기가 자주 보여서 다녀왔어요.\n${d.info ? d.info.split('\n')[0] : PH('가게 된 계기 한 줄 (거리·시간·날씨 등)')}\n생각보다 괜찮아서 기록으로 남겨 둡니다.`;
+    const blocks = [];
+    S.forEach((sec, i) => {
+      let body = [];
+      if (i === 0) {
+        if (d.type === 'food' || d.type === 'cafe' || d.type === 'trip') body = infoLines(d.info);
+        else if (d.type === 'info') body = ['대상: ' + PH('누가 받을 수 있는지'), '기간: ' + PH('언제까지')];
+        else if (d.type === 'fit') body = ['기온 기준: ' + PH('몇 도부터'), '레이어: ' + PH('겹 수와 순서')];
+        else body = ['모델: ' + PH('정확한 제품명'), '가격: ' + PH('구매가·정가')];
+      } else if (i === 1) {
+        if (d.type === 'food' || d.type === 'cafe') body = [d.info ? d.info.split('\n').filter(Boolean).slice(1).join('\n') || PH('메뉴 이름과 가격을 한 줄씩') : PH('메뉴 이름과 가격을 한 줄씩')];
+        else if (d.type === 'info') body = ['혜택: ' + PH('금액·한도'), '신청: ' + PH('사이트·창구')];
+        else if (d.type === 'fit') body = ['입어본 조합: ' + PH('안쪽·가운데·겉옷')];
+        else body = ['스펙: ' + PH('용량·크기·소비전력'), '가격: ' + PH('구매가')];
+      } else if (i === 2) {
+        body = [d.good || PH('직접 보고 느낀 디테일 두세 줄')];
+        if (d.bad) body.push(d.bad);
+      } else if (i === 3) {
+        body = [PH('웨이팅·주차·포장·관리법 같은 실용 팁')];
+        if (d.q.length) body.push('Q. ' + d.q[0] + '\nA. ' + PH('짧은 답'));
+      } else {
+        body = [PH('한 줄 평')];
+        body.push(PH('A vs B 질문 — 예: 온수매트 vs 카본매트, 어느 쪽이세요?'));
+      }
+      blocks.push(sec + '\n' + body.filter(Boolean).join('\n'));
+    });
+
+    const tagBase = kw.replace(/\s/g, '');
+    const tags = ['#' + tagBase, '#' + tagBase + '후기'].concat(d.type === 'fit' ? ['#겨울러닝', '#러닝복장'] : []).join(' ');
+
+    return [head, ''].concat(blocks.join('\n\n').split('\n')).concat(['', tags]).join('\n');
+  }
+
+  function buildPrompt(d) {
+    const t = typeTpl();
+    const kwRow = D.keywords.find(k => k.k === d.kw);
+    const kwInfo = kwRow
+      ? `- 실측(2026-11-30, 블랙키위): 월 검색 ${num(kwRow.total)}건 / 월 블로그 발행 ${num(kwRow.posts)}건 / 경쟁강도 ${(kwRow.posts / kwRow.total).toFixed(2)} (${gradeOf(kwRow.posts / kwRow.total)}급)`
+      : '- 실측 수치는 앱 키워드 탭에서 골라 붙여 주세요.';
+    const forbid = '결론부터 말하면, 광고 문구보다 솔직하게, 체험단으로 다녀왔지만, 솔직히 말씀드리면, 지금부터 소개해, 오늘은 ~에 대해 알아보겠습니다, 많은 분들이 궁금해하시는, 정리하면, 크게 N가지로 나눠, 이번 글에서는, 마지막으로, 이상으로, ~인 셈이죠, ~라고 보시면 됩니다, ~할 이유는 충분, ~한 분께 추천합니다, 정말, 너무나도, 압도적, 완벽한, 무조건, 필수템, 눈에 걸리는 건, 매력 포인트';
+    return `챈카이브(chan0_0u) 블로그 원고를 아래 조건으로 써 주세요. 기록에 없는 사실은 절대 지어내지 말고, 모르면 [확인 필요]로 남겨 주세요.
+
+[키워드]
+${d.kw || PH('메인 키워드')}
+${kwInfo}
+- 서브 키워드: ${d.name ? d.name + ', ' : ''}${d.kw} 후기, ${d.kw} 추천
+
+[글 유형] ${t.label}
+[확정 제목] ${d.title || PH('30~35자 제목')}
+[제품·장소] ${d.name || PH('이름')}
+
+[실제 경험 메모 — 이 내용만 사실로 씁니다]
+기본 정보:
+${d.info || '(없음)'}
+좋았던 점:
+${d.good || '(없음)'}
+아쉬운 점·속마음:
+${d.bad || '(없음)'}
+${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네이버 AI 관련질문 3종: (앱에서 수집한 원문 질문을 넣어 주세요)'}
+
+[구조]
+1. 서론 3~4줄 (인사 → 방문·사용 계기 → 핵심 결론 1줄). 긴 개인 스토리는 1번 섹션으로 넘김.
+2. 상단 목차 요약 박스 금지. 바로 본문.
+3. 소제목 3~5개, 키워드 포함 15자 이내 명사형만 (문장형 '~해요'·'~이유'·'— 설명' 금지).
+   권장: ${t.sections.join(' / ')}
+4. 각 섹션은 1~2문장마다 줄바꿈. 주소·영업시간·가격은 📍 주소: / 🕒 영업시간: / 💰 가격: 처럼 항목별 한 줄.
+5. 마무리: 담백한 한 줄 평 + A vs B 댓글 유도 질문.
+6. 맨 마지막에 #태그를 붙여 공백으로 구분한 한 줄 (태그 안에는 띄어쓰기 금지).
+
+[분량·밀도]
+- 공백 제외 1,500~2,500자 (상위노출 글보다 넉넉히).
+- 메인 키워드 4~6회 자연 반복.
+- 이미지 안내 문구([사진], [대표이미지], 파일명) 0개. 마크다운 '>' 인용구 0개.
+- 공정위 문구는 스폰서 배너로 대체 (본문 텍스트 금지, 배너 없을 때만 맨 위 한 줄).
+
+[말투]
+- 기본은 ~요 체 (~했어요, ~더라고요, ~네요, ~죠?!). 임팩트 줄 때만 짧은 ~습니다/~다 변주.
+- 괄호 속마음: (칼로리는 우리 보지 말아요..), (이 정도면 가성비죠?!), (체감상..?)
+- 설명문(~입니다) 3문장 연속 금지 — 정보 1~2문장 뒤엔 내 반응으로 리듬을 꺾기.
+- 금지 표현: ${forbid}.
+
+[사실·개인정보]
+- 병원·근무지·실명·연락처·주소·계좌 등 개인정보 금지.
+- 가본 적 없는 곳을 다녀온 것처럼 쓰지 말 것. 안 가봤으면 정보형(업소 정보·동선 정리)으로.
+- 가격·영업시간·스펙은 확인된 값만. 확인 안 되면 [확인 필요].
+
+[출력]
+① 원고 (제목 + 본문 + 태그 한 줄)
+② 복붙본 (모바일 1~2문장 줄바꿈 그대로, 이미지 안내 없음, 맨 아래 태그 한 줄)
+③ 스레드 홍보 글 2종 (어그로·반전형 / 공감·수다형) + 첫 댓글 링크 문구
+④ 11대 체크리스트 O/X와 수치 (제목 글자수, 공백 제외 글자수, 키워드 반복 횟수)`;
+  }
+
+  function buildThread(d) {
+    const kw = d.kw || PH('키워드');
+    const name = d.name || PH('제품·장소');
+    const a = `솔직히 ${kw} 이거 검색해 본 사람만 아는 함정이 있어요.
+${name}, ${PH('의외의 숫자·손해·반전 팩트 한 줄')}
+${PH('디테일 1 — 숫자나 조건으로 끊기')}
+${PH('디테일 2 — 내가 겪은 장면')}
+${PH('아쉬운 점 한 줄')}
+자세한 건 첫 댓글 링크 👇
+${PH('가벼운 질문 1줄')}`;
+    const b = `요즘 ${kw} 찾고 있는 분들 많죠..
+저도 그중 하나였는데 ${name} 다녀왔어요.
+${d.good ? d.good.split('\n')[0] : PH('가장 기억에 남은 장면 한 줄')}
+${d.bad ? d.bad.split('\n')[0] : PH('살짝 아쉬웠던 점 (있으면)')}
+${PH('같이 가면 좋을 사람·상황')}
+사진이랑 가격은 블로그에 다 적어뒀어요.
+${PH('질문 1줄')}`;
+    const c = `${d.title || PH('확정 제목')}
+${D.blogUrl}
+${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
+    return { a, b, c };
+  }
+
+  let genMode = 'skeleton';
+  let genCache = null;
+
+  $('#btnGen').addEventListener('click', () => {
+    const d = draftInput();
+    if (!d.kw) { toast('메인 키워드를 먼저 넣어 주세요'); $('#dKw').focus(); return; }
+    if (!d.title) {
+      const idea = ($('#dTitleIdeas').querySelector('button:not(.copied)') || {}).textContent;
+      d.title = (D.keywords.find(k => k.k === d.kw) || {}).titles?.[0] || suggestedTitle(d);
+      $('#dTitle').value = d.title; updateTitleCount();
+    }
+    if (!d.title) d.title = suggestedTitle(d);
+    genCache = { d, skel: buildSkeleton(d), prompt: buildPrompt(d), thread: buildThread(d) };
+    renderGen();
+    // 자료를 에디터/스레드에도 반영
+    if (!$('#eTitle').value.trim() && d.title) $('#eTitle').value = d.title;
+    $('#threadOut').value = buildThread(d).a;
+    toast('뼈대·프롬프트·스레드까지 만들었어요');
+  });
+
+  function renderGen() {
+    if (!genCache) return;
+    const v = genMode === 'skeleton' ? genCache.skel : genMode === 'prompt' ? genCache.prompt : Object.values(genCache.thread).slice(0, 2).join('\n\n────────\n\n') + (genCache.thread.c ? '\n\n[첫 댓글]\n' + genCache.thread.c : '');
+    $('#genOut').value = v;
+  }
+  $('#genTabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    genMode = b.dataset.gen;
+    $$('#genTabs button').forEach(x => x.classList.toggle('on', x === b));
+    renderGen();
+  });
+  $('#btnCopyGen').addEventListener('click', async () => {
+    const ok = await copyText($('#genOut').value);
+    if (ok) toast('복사했어요');
+  });
+  $('#btnToEditor').addEventListener('click', () => {
+    if (!genCache) { toast('먼저 소재를 넣고 만들어 주세요'); return; }
+    if (!$('#eTitle').value.trim()) $('#eTitle').value = genCache.d.title;
+    $('#eBody').value = genCache.skel;
+    updateDiag(); saveCurrent(true);
+    toast('에디터로 보냈어요');
+    $('#eTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  function suggestedTitle(d) {
+    const kw = d.kw || '';
+    const name = d.name || '';
+    const byType = {
+      food: `${kw} ${name} 솔직후기, 걸어서 가는 동네 한 끼`.trim(),
+      cafe: `${kw} ${name} 솔직후기, 앉아서 쉬기 좋은 자리`.trim(),
+      item: `${kw} 추천, ${name} 스펙과 아쉬운 점 정리`.trim(),
+      trip: `${kw} ${name} 동선 정리, 하루에 도는 순서`.trim(),
+      info: `${kw} 정리, 12월 안에 챙길 것만`.trim(),
+      fit: `${kw} 기준 잡기, 기온별로 입는 순서`.trim()
+    };
+    return byType[d.type] || (kw + ' ' + name).trim();
+  }
+
+  function updateTitleCount() {
+    const v = $('#dTitle').value;
+    $('#dTitleCount').textContent = v.length + '자';
+    const c = $('#dTitleCount');
+    c.style.color = v.length >= 30 && v.length <= 35 ? 'var(--green)' : v.length ? 'var(--red)' : 'var(--ink-3)';
+  }
+  function updateTitleIdeas() {
+    const k = $('#dKw').value.trim();
+    const row = D.keywords.find(x => x.k === k);
+    const list = ((row && row.titles) || []).filter(Boolean);
+    const box = $('#dTitleIdeas');
+    if (!list.length) { box.innerHTML = k ? '제목 후보: ' + esc(suggestedTitle(draftInput())) + ' (' + suggestedTitle(draftInput()).length + '자)' : ''; return; }
+    box.innerHTML = '제목 후보: ' + list.map(t => `<button class="chip" data-t="${esc(t)}" style="padding:4px 9px;font-size:11.5px">${esc(t)} · ${t.length}자</button>`).join(' ');
+  }
+  $('#dTitleIdeas').addEventListener('click', e => {
+    const b = e.target.closest('button[data-t]'); if (!b) return;
+    $('#dTitle').value = b.dataset.t; updateTitleCount();
+  });
+  ['#dKw', '#dName', '#dType'].forEach(s => $(s).addEventListener('change', updateTitleIdeas));
+  $('#dKw').addEventListener('input', updateTitleIdeas);
+  $('#dTitle').addEventListener('input', () => {
+    updateTitleCount();
+    if ($('#eTitle').value !== $('#dTitle').value) { $('#eTitle').value = $('#dTitle').value; updateDiag(); saveCurrent(); }
+  });
+
+  /* ══════════ 에디터 · 진단 ══════════ */
+
+  const BANNED = [
+    { re: /결론부터/g, label: '결론부터' },
+    { re: /광고 ?문구보다/g, label: '광고 문구보다' },
+    { re: /체험단으로 다녀왔지만/g, label: '체험단으로 다녀왔지만' },
+    { re: /솔직히 말씀드리면/g, label: '솔직히 말씀드리면' },
+    { re: /지금부터 소개/g, label: '지금부터 소개해' },
+    { re: /에 대해 알아보겠습니다/g, label: '~에 대해 알아보겠습니다' },
+    { re: /많은 분들이 궁금/g, label: '많은 분들이 궁금해하시는' },
+    { re: /정리하면/g, label: '정리하면' },
+    { re: /크게 \d+가지|크게 [세네두]\s?가지/g, label: '크게 N가지로 나눠' },
+    { re: /이번 글에서는/g, label: '이번 글에서는' },
+    { re: /마지막으로/g, label: '마지막으로' },
+    { re: /이상으로/g, label: '이상으로' },
+    { re: /인 셈이죠/g, label: '~인 셈이죠' },
+    { re: /라고 보시면 됩니다/g, label: '~라고 보시면 됩니다' },
+    { re: /이유는 충분/g, label: '~할 이유는 충분' },
+    { re: /한 분께 추천/g, label: '~한 분께 추천합니다' },
+    { re: /알고 드시는 게 좋아요/g, label: '~는 알고 드시는 게 좋아요' },
+    { re: /눈에 걸리는 건/g, label: '눈에 걸리는 건' },
+    { re: /구성이 단순한 대신/g, label: '구성이 단순한 대신' },
+    { re: /정말/g, label: '정말' },
+    { re: /너무나도/g, label: '너무나도' },
+    { re: /압도적/g, label: '압도적' },
+    { re: /완벽한|완벽해요|완벽합니다/g, label: '완벽한' },
+    { re: /무조건/g, label: '무조건' },
+    { re: /필수템/g, label: '필수템' },
+    { re: /몸값이/g, label: '몸값이 따로 붙어 있는' },
+    { re: /값어치를/g, label: '값어치를 합니다' },
+    { re: /매력 포인트/g, label: '~의 매력 포인트' },
+    { re: /인쇄된 형태/g, label: '인쇄된 형태였어요' },
+    { re: /\[사진|\[대표이미지|\[이미지/g, label: '[사진] 이미지 안내 문구' },
+    { re: /^\s*>/m, label: "'>' 인용구 기호" },
+    { re: /[A-Z]{2,}\s?[·.]\s?[A-Z]{2,}/g, label: '영문 약어 사이 · 나 . (자동 링크 위험)' }
+  ];
+
+  function sentences(text) {
+    return (text || '')
+      .replace(/([.!?])\s+/g, '$1\n')
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  function analyze(title, body) {
+    const d = draftInput();
+    const kw = d.kw || '';
+    const text = (title ? title + '\n' : '') + (body || '');
+    const bodyNoSpace = noSpace(body);
+    const issues = [];
+
+    // 제목
+    const tl = (title || '').length;
+    let titleOk = tl >= 30 && tl <= 35;
+    if (title && !titleOk) issues.push({ t: 'warn', m: `제목 ${tl}자 — 30~35자로 맞춰 주세요` });
+    if (title && kw) {
+      const idx = title.indexOf(kw);
+      if (idx > 14) issues.push({ t: 'warn', m: `메인 키워드가 ${idx + 1}번째 글자에서 시작해요 — 첫 15자 안으로` });
+      else if (idx < 0) issues.push({ t: 'err', m: '제목에 메인 키워드가 없어요' });
+    }
+    const hasNum = /[0-9]|원|유로|kcal|g\b|ml|kg/.test(title || '');
+    if (hasNum && !['info'].includes(d.type)) {
+      issues.push({ t: 'warn', m: '제목에 숫자·가격이 들어갔어요 — 맛집·후기·여행 제목엔 빼는 규칙' });
+    }
+
+    // 본문 분량
+    if (body) {
+      if (bodyNoSpace < 1500) issues.push({ t: 'err', m: `본문 ${num(bodyNoSpace)}자 — 1,500자 이상 필요` });
+      else if (bodyNoSpace > 2500) issues.push({ t: 'warn', m: `본문 ${num(bodyNoSpace)}자 — 2,500자 이내로 (분량보다 밀도)` });
+    }
+
+    // 키워드 반복
+    let kwCount = 0;
+    if (kw && body) {
+      let i = 0;
+      while ((i = body.indexOf(kw, i)) !== -1) { kwCount++; i += kw.length; }
+      if (kwCount < 4) issues.push({ t: 'warn', m: `메인 키워드 ${kwCount}회 — 4~6회로` });
+      else if (kwCount > 6) issues.push({ t: 'warn', m: `메인 키워드 ${kwCount}회 — 6회 이하로 (과최적화)` });
+    }
+
+    // 금지어
+    const hits = [];
+    BANNED.forEach(b => {
+      const m = text.match(b.re);
+      if (m) hits.push({ label: b.label, n: m.length });
+    });
+    if (hits.length) {
+      issues.push({ t: 'err', m: 'AI 상투어·금지 표현 ' + hits.reduce((a, h) => a + h.n, 0) + '건: ' + hits.map(h => h.label + (h.n > 1 ? '×' + h.n : '')).join(', ') });
+    }
+
+    // ~입니다 3연속
+    const sents = sentences(body);
+    let run = 0, maxRun = 0;
+    sents.forEach(s => { if (/(입니다|이에요|예요)\.?$/.test(s)) { run++; maxRun = Math.max(maxRun, run); } else run = 0; });
+    if (maxRun >= 3) issues.push({ t: 'warn', m: `설명문(~입니다) ${maxRun}문장 연속 — 중간에 내 반응을 넣어 주세요` });
+
+    // 문단 뭉침
+    const lines = (body || '').split('\n');
+    let lumps = 0;
+    lines.forEach(l => { if (sentences(l).length >= 3) lumps++; });
+    if (lumps) issues.push({ t: 'warn', m: `한 줄에 3문장 이상 뭉친 곳 ${lumps}군데 — 1~2문장마다 줄바꿈` });
+
+    // 소제목
+    let heads = [], sentenceHeads = [], longHeads = [];
+    lines.forEach((l, i) => {
+      const t = l.trim();
+      if (!t || t.length > 26) return;
+      const next = (lines[i + 1] || '').trim();
+      const prevBlank = i === 0 || !(lines[i - 1] || '').trim();
+      if (!prevBlank) return;
+      if (/[.?!]$/.test(t)) return;
+      if (/^[#•\-📍🕒📞💰⭐]/.test(t)) return;
+      if (/^\d/.test(t)) return;
+      if (sentences(t).length > 1) return;
+      heads.push(t);
+      if (/(해요|했어요|이에요|예요|니다|이유|습니다)$/.test(t)) sentenceHeads.push(t);
+      else if (t.length > 15) longHeads.push(t);
+    });
+    if (heads.length > 5) issues.push({ t: 'warn', m: `소제목 ${heads.length}개 — 3~5개로 굵게 묶어 주세요` });
+    if (sentenceHeads.length) issues.push({ t: 'err', m: '문장형 소제목: ' + sentenceHeads.slice(0, 3).join(' / ') });
+    if (longHeads.length) issues.push({ t: 'warn', m: '15자 넘는 소제목: ' + longHeads.slice(0, 3).join(' / ') });
+    if (/목차|차례/.test(body || '')) issues.push({ t: 'warn', m: "'목차' 요약 박스 — 상단 목차는 넣지 않아요" });
+
+    // 태그
+    const tail = (body || '').trim().split('\n').filter(Boolean).slice(-1)[0] || '';
+    const tagOk = /^#/.test(tail) && tail.split(/\s+/).every(t => t.startsWith('#'));
+    if (body && !tagOk) issues.push({ t: 'warn', m: '맨 아래 태그 한 줄(#키워드)이 없어요' });
+    const tagCount = tagOk ? tail.split(/\s+/).length : 0;
+
+    // 개인정보
+    if (/\d{2,3}-\d{3,4}-\d{4}/.test(text) || /[\w.+-]+@[\w-]+\.[\w.]+/.test(text)) issues.push({ t: 'err', m: '연락처·이메일로 보이는 값이 있어요 — 개인정보는 빼 주세요' });
+    if (/병원|요양|근무지|행복주택/.test(text)) issues.push({ t: 'warn', m: '병원·근무지·거주지 언급 — 개인정보 노출 위험' });
+
+    // 체크리스트 11
+    const manual = LS.get('manual', {});
+    const infoOk = d.info.trim().length > 0;
+    const qCount = d.q.length;
+    const tailText = (body || '').slice(-260);
+    const hasQ = /\?/.test(tailText);
+    const hasLink = /blog\.naver\.com|m\.blog\.naver\.com|지난 글|이전 글/.test(body || '');
+    const cases = LS.get('cardsMade', 0) > 0;
+    const list = [
+      { id: 'c1', ok: !!kw, label: '① 키워드 실측 표 · 1+1 결합', why: kw ? '키워드 탭에서 수치 확인' : '키워드를 먼저 정해요' },
+      { id: 'c2', ok: titleOk && (kw ? title.indexOf(kw) >= 0 && title.indexOf(kw) <= 14 : true) && (hasNum ? d.type === 'info' : true), label: '② 제목 30~35자 · 키워드 앞배치 · 숫자 규칙', why: `${tl}자` },
+      { id: 'c3', ok: !!body && heads.length >= 3 && heads.length <= 5 && sentenceHeads.length === 0, label: '③ 서론 3~4줄 · 상단 목차 없음 · 명사형 소제목', why: `소제목 ${heads.length}개` },
+      { id: 'c4', ok: bodyNoSpace >= 1500 && bodyNoSpace <= 2500 && !/\[사진|\[대표이미지/.test(body || ''), label: '④ 이미지 안내 0개 · 본문 1,500~2,500자', why: `${num(bodyNoSpace)}자` },
+      { id: 'c5', ok: qCount >= 3, label: '⑤ AI 관련질문 3종 해결', why: qCount ? `${qCount}개 입력` : '질문 3개를 넣으면 자동 확인', manual: false },
+      { id: 'c6', ok: kwCount >= 4 && kwCount <= 6 && hits.length === 0, label: '⑥ 키워드 4~6회 · 금지어 0건', why: `${kwCount}회 / 금지 ${hits.reduce((a, h) => a + h.n, 0)}건` },
+      { id: 'c7', ok: hasQ && hasLink, label: '⑦ 말투 · 내부링크 1건 · A vs B 질문', why: (hasQ ? '질문 O' : '질문 X') + ' / ' + (hasLink ? '링크 O' : '링크 X') },
+      { id: 'c8', ok: tagOk, label: "⑧ 맨 아래 '#' 태그 한 줄", why: tagOk ? `태그 ${tagCount}개` : '없음' },
+      { id: 'c9', ok: cases || !!manual.c9, label: '⑨ 썸네일 규격 · 카드뉴스 · 이미지 7~10장', why: cases ? '카드뉴스 생성됨' : '카드·영상 탭에서 만들면 자동 체크', manual: true },
+      { id: 'c10', ok: !/\d{2,3}-\d{3,4}-\d{4}|[\w.+-]+@[\w-]+\.[\w.]+/.test(text) && !/병원|요양|행복주택/.test(text), label: '⑩ 개인정보 0% · 사실 지어내기 금지', why: '직접 확인' },
+      { id: 'c11', ok: !!manual.c11, label: '⑪ 이전 글 1위 대비 개선점 반영', why: '확인 후 체크' , manual: true }
+    ];
+    return { tl, bodyNoSpace, kwCount, heads, issues, list, titleOk };
+  }
+
+  let manualState = LS.get('manual', {});
+  function toggleManual(id) {
+    manualState[id] = !manualState[id];
+    LS.set('manual', manualState);
+    updateDiag();
+  }
+
+  function updateDiag() {
+    const title = $('#eTitle').value;
+    const body = $('#eBody').value;
+    const a = analyze(title, body);
+    const passed = a.list.reduce((acc, c) => acc + (c.ok ? 1 : (c.manual ? 0 : 0)), 0);
+    const scoreEl = $('#ckScore');
+    scoreEl.textContent = passed + ' / 11';
+
+    const charPct = Math.max(0, Math.min(100, a.bodyNoSpace / 2500 * 100));
+    const charColor = a.bodyNoSpace < 1500 ? 'var(--red)' : a.bodyNoSpace <= 2500 ? 'var(--green)' : 'var(--amber)';
+    const titlePct = Math.max(0, Math.min(100, a.tl / 35 * 100));
+    const titleColor = a.titleOk ? 'var(--green)' : (a.tl ? 'var(--amber)' : 'var(--ink-3)');
+
+    const issuesHtml = a.issues.length
+      ? a.issues.map(i => `<div class="issue ${i.t}"><span class="dot"></span><span>${esc(i.m)}</span></div>`).join('')
+      : `<div class="issue ok"><span class="dot"></span><span>${body ? '막힌 곳 없이 규칙에 맞아요 👌' : '원고를 붙여넣으면 바로 검사해요'}</span></div>`;
+
+    $('#diag').innerHTML = `
+      <div>
+        <div class="gauge-head"><span>제목 글자 수</span><b>${a.tl}자 <span style="color:var(--ink-3);font-weight:600">/ 30~35</span></b></div>
+        <div class="gauge"><i style="width:${titlePct}%;background:${titleColor}"></i></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">본문 글자</div><div class="v">${num(a.bodyNoSpace)}</div><div class="u">공백 제외</div></div>
+        <div class="stat"><div class="k">키워드</div><div class="v">${a.kwCount}<span class="u">회</span></div><div class="u">4~6회 적정</div></div>
+        <div class="stat"><div class="k">소제목</div><div class="v">${a.heads.length}<span class="u">개</span></div><div class="u">3~5개 적정</div></div>
+      </div>
+      <div>
+        <div class="gauge-head"><span>분량 게이지</span><b style="color:${charColor}">${num(a.bodyNoSpace)} <span style="color:var(--ink-3);font-weight:600">/ 1,500~2,500</span></b></div>
+        <div class="gauge"><i style="width:${charPct}%;background:${charColor}"></i></div>
+      </div>
+      <div class="issues">${issuesHtml}</div>
+      <div class="sec-label" style="margin:6px 0 2px">11대 체크리스트</div>
+      <div class="checklist" id="checklist">
+        ${a.list.map(c => `<div class="ck" data-id="${c.id}">
+          <span class="mark ${c.ok ? 'o' : (c.manual ? 'm' : 'x')}">${c.ok ? '✓' : (c.manual ? '–' : '✕')}</span>
+          <span class="txt"><b>${esc(c.label)}</b><br><span style="color:var(--ink-3);font-size:11.5px">${esc(c.why)}</span></span>
+        </div>`).join('')}
+      </div>`;
+    $$('#checklist .ck').forEach(row => row.addEventListener('click', () => {
+      const id = row.dataset.id;
+      if (id === 'c9' || id === 'c11') toggleManual(id);
+    }));
+  }
+
+  /* 자동 저장 */
+  let saveTimer = null;
+  function saveCurrent(immediate) {
+    const data = {
+      title: $('#eTitle').value, body: $('#eBody').value,
+      kw: $('#dKw').value, name: $('#dName').value, type: $('#dType').value,
+      info: $('#dInfo').value, good: $('#dGood').value, bad: $('#dBad').value, updated: Date.now()
+    };
+    clearTimeout(saveTimer);
+    const doIt = () => { LS.set('current', data); $('#saveState').textContent = '저장됨 ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); };
+    if (immediate) doIt(); else saveTimer = setTimeout(doIt, 700);
+  }
+  $('#eTitle').addEventListener('input', () => { updateDiag(); saveCurrent(); });
+  $('#eBody').addEventListener('input', () => { updateDiag(); saveCurrent(); });
+  ['#dKw', '#dName', '#dInfo', '#dGood', '#dBad', '#dQ1', '#dQ2', '#dQ3', '#dType'].forEach(s => {
+    const el = $(s); if (el) el.addEventListener('input', () => saveCurrent());
+  });
+
+  function loadCurrent() {
+    const c = LS.get('current', null);
+    if (!c) return;
+    ['title:eTitle', 'body:eBody', 'kw:dKw', 'name:dName', 'info:dInfo', 'good:dGood', 'bad:dBad'].forEach(pair => {
+      const [k, id] = pair.split(':');
+      if (c[k] != null && !$(('#' + id)).value) $(('#' + id)).value = c[k];
+    });
+    if (c.type) $('#dType').value = c.type;
+    updateTitleCount();
+  }
+
+  /* 복사 */
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]'); if (!b) return;
+    const body = $('#eBody').value;
+    const tail = body.trim().split('\n').filter(Boolean).slice(-1)[0] || '';
+    const tagLine = /^#/.test(tail) ? tail : '';
+    let text = '';
+    if (b.dataset.copy === 'title') text = $('#eTitle').value;
+    else if (b.dataset.copy === 'body') text = body.replace(/\n[^\n]*#\S*\s[^\n]*$/, '').trim();
+    else if (b.dataset.copy === 'tag') text = tagLine;
+    else text = [$('#eTitle').value, '', body].join('\n');
+    if (b.dataset.copy === 'tag' && !tagLine) { toast('맨 아래 태그 줄이 아직 없어요'); return; }
+    const ok = await copyText(text);
+    if (ok) {
+      const old = b.textContent; b.textContent = '복사됨'; b.classList.add('copy-ok');
+      setTimeout(() => { b.textContent = old; b.classList.remove('copy-ok'); }, 1200);
+    }
+  });
+
+  /* 임시저장 */
+  $('#btnSaveDraft').addEventListener('click', () => {
+    const t = $('#eTitle').value.trim() || '(제목 없음)';
+    const drafts = LS.get('drafts', []);
+    drafts.unshift({
+      id: 'd' + Date.now(), t, updated: Date.now(),
+      d: { title: $('#eTitle').value, body: $('#eBody').value, kw: $('#dKw').value, name: $('#dName').value, type: $('#dType').value, info: $('#dInfo').value, good: $('#dGood').value, bad: $('#dBad').value }
+    });
+    LS.set('drafts', drafts.slice(0, 30));
+    toast('임시저장했어요');
+  });
+
+  function openSheet(title, html) {
+    $('#sheetTitle').textContent = title;
+    $('#sheetBody').innerHTML = html;
+    $('#sheet').classList.add('on'); $('#scrim').classList.add('on');
+  }
+  function closeSheet() { $('#sheet').classList.remove('on'); $('#scrim').classList.remove('on'); }
+  $('#sheetClose').addEventListener('click', closeSheet);
+  $('#scrim').addEventListener('click', closeSheet);
+
+  function renderDrafts() {
+    const drafts = LS.get('drafts', []);
+    if (!drafts.length) return '<div class="help" style="padding:10px 0">아직 임시저장이 없어요. 에디터에서 <b>임시저장에 넣기</b>를 눌러 두세요.</div>';
+    return drafts.map(d => `<div class="draft-item">
+      <div class="t"><b>${esc(d.t)}</b><span>${new Date(d.updated).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>
+      <button class="btn xs ghost" data-load="${d.id}">불러오기</button>
+      <button class="btn xs ghost" data-deldraft="${d.id}">삭제</button>
+    </div>`).join('');
+  }
+  $('#btnDrafts').addEventListener('click', () => {
+    openSheet('임시저장', renderDrafts());
+  });
+  $('#sheetBody').addEventListener('click', e => {
+    const load = e.target.closest('[data-load]');
+    const del = e.target.closest('[data-deldraft]');
+    if (load) {
+      const drafts = LS.get('drafts', []);
+      const d = drafts.find(x => x.id === load.dataset.load);
+      if (d) {
+        const v = d.d;
+        $('#eTitle').value = v.title || ''; $('#eBody').value = v.body || '';
+        $('#dKw').value = v.kw || ''; $('#dName').value = v.name || ''; $('#dType').value = v.type || 'food';
+        $('#dInfo').value = v.info || ''; $('#dGood').value = v.good || ''; $('#dBad').value = v.bad || '';
+        updateTitleCount(); updateDiag(); saveCurrent(true); closeSheet(); toast('불러왔어요');
+      }
+    }
+    if (del) {
+      const drafts = LS.get('drafts', []).filter(x => x.id !== del.dataset.deldraft);
+      LS.set('drafts', drafts); $('#sheetBody').innerHTML = renderDrafts();
+    }
+  });
+
+  /* ══════════ 비교표 ══════════ */
+  function tableHtml() {
+    const head = $('#tHead').value.split('|').map(s => s.trim()).filter(Boolean);
+    const rows = $('#tRows').value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(r => r.some(Boolean));
+    const title = $('#tTitle').value.trim();
+    if (!head.length || !rows.length) return null;
+    const cell = 'border:1px solid #E6E8EC;padding:10px 12px;font-size:14px;line-height:1.5;';
+    let h = '<table style="border-collapse:collapse;width:100%;table-layout:fixed;font-family:Pretendard,sans-serif;">';
+    if (title) h += `<caption style="caption-side:top;text-align:left;font-weight:800;font-size:15px;padding:0 0 8px;">${esc(title)}</caption>`;
+    h += '<thead><tr>' + head.map((c, i) => `<th style="${cell}background:#F7F8FA;font-weight:800;text-align:${i ? 'center' : 'left'}">${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+    rows.forEach(r => {
+      h += '<tr>' + head.map((_, i) => `<td style="${cell}text-align:${i ? 'center' : 'left'}${i === 0 ? ';font-weight:700;background:#FCFCFD' : ''}">${esc(r[i] == null ? '' : r[i])}</td>`).join('') + '</tr>';
+    });
+    h += '</tbody></table>';
+    return h;
+  }
+  function textTable() {
+    const head = $('#tHead').value.split('|').map(s => s.trim()).filter(Boolean);
+    const rows = $('#tRows').value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(r => r.some(Boolean));
+    if (!head.length || !rows.length) return '';
+    return [head.join(' | ')].concat(rows.map(r => head.map((_, i) => r[i] || '').join(' | '))).join('\n');
+  }
+  function previewTable() {
+    const h = tableHtml();
+    $('#tablePreview').innerHTML = h || '<div class="help">머리글과 행을 채워 주세요.</div>';
+  }
+  $('#btnPreviewTable').addEventListener('click', previewTable);
+  $('#btnCopyTable').addEventListener('click', async () => {
+    const h = tableHtml(); if (!h) { toast('표 내용을 먼저 채워 주세요'); return; }
+    const ok = await copyHtml(h, textTable());
+    if (ok) toast('HTML 표로 복사했어요 · 스마트에디터에 붙여넣기');
+  });
+  $('#btnCopyTableText').addEventListener('click', async () => {
+    const t = textTable(); if (!t) { toast('표 내용을 먼저 채워 주세요'); return; }
+    if (await copyText(t)) toast('텍스트로 복사했어요');
+  });
+
+  /* ══════════ 지수 ══════════ */
+  function renderIndex() {
+    const b = D.blspi;
+    $('#blspiScore').textContent = b.score.toFixed(1);
+    $('#blspiDelta').textContent = '+' + (b.score - b.prev).toFixed(1);
+    $('#blspiDelta').className = 'delta ' + (b.score >= b.prev ? 'up' : 'down');
+    $('#blspiGrade').innerHTML = `${b.grade} · ${b.level}`;
+    $('#blspiOpt3').textContent = b.optimal3;
+    $('#blspiGap').textContent = b.optimalGap + '점';
+    $('#blspiNext').textContent = b.nextGradeGap + '점';
+    $('#blspiTop').textContent = b.top;
+    $('#blspiBar').style.width = b.score + '%';
+    const calc = Math.round(b.weights.reduce((a, w) => a + w.w * w.s / 100, 0));
+    $('#blspiCalc').textContent = calc;
+
+    $('#wbars').innerHTML = b.weights.slice().sort((x, y) => x.s - y.s).map(w => `
+      <div class="wbar">
+        <div class="top"><span>${esc(w.name)}<span class="w">${w.w}%</span></span><b>${w.s}</b></div>
+        <div class="track"><i class="${w.s < 60 ? 'low' : ''}" style="width:${w.s}%"></i></div>
+      </div>`).join('');
+
+    $('#weakList').innerHTML = b.weak.map(w => `
+      <div class="issue warn"><span class="dot"></span><span><em>${esc(w.name)} ${w.s}점</em> — ${esc(w.fix)}</span></div>`).join('');
+
+    const pct = D.neighbors.current / D.neighbors.goal * 100;
+    $('#neighborNow').textContent = D.neighbors.current;
+    $('#neighborPct').textContent = pct.toFixed(1) + '%';
+    $('#neighborBar').style.width = pct + '%';
+    const left = D.neighbors.goal - D.neighbors.current;
+    $('#neighborLeft').textContent = `${left}명 남았어요 · 하루 15명씩 서이추하면 ${Math.ceil(left / 15)}일`;
+
+    renderChart();
+    renderRank();
+  }
+
+  function visitorsData() {
+    const override = LS.get('todayVisitors', null);
+    return D.visitors.map(v => {
+      if (v.live && override != null) return { d: v.d, v: Number(override), live: true };
+      return v;
+    });
+  }
+
+  function renderChart() {
+    const data = visitorsData();
+    const W = 640, H = 240, L = 38, R = 14, T = 18, B = 32;
+    const max = Math.max(D.visitorGoal, Math.max.apply(null, data.map(d => d.v))) * 1.12;
+    const x = i => L + (W - L - R) * (i / Math.max(1, data.length - 1));
+    const y = v => T + (H - T - B) * (1 - v / max);
+    const pts = data.map((d, i) => [x(i), y(d.v)]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const area = line + ` L${x(data.length - 1).toFixed(1)} ${H - B} L${L} ${H - B} Z`;
+    const avg = data.slice(-7).reduce((a, d) => a + d.v, 0) / Math.min(7, data.length);
+    const gy = y(D.visitorGoal);
+
+    let s = `<defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF5A36" stop-opacity=".22"/><stop offset="100%" stop-color="#FF5A36" stop-opacity="0"/>
+    </linearGradient></defs>`;
+    // grid
+    [0, 100, 200, 300, 400].forEach(v => {
+      if (v > max) return;
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#EDEFF3" stroke-width="1"/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#9AA0A8" font-family="Pretendard,sans-serif">${v}</text>`;
+    });
+    s += `<line x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}" stroke="#3182F6" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    s += `<text x="${W - R}" y="${gy - 6}" text-anchor="end" font-size="10" font-weight="700" fill="#3182F6" font-family="Pretendard,sans-serif">목표 300</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(avg)}" y2="${y(avg)}" stroke="#9AA0A8" stroke-width="1" stroke-dasharray="2 3"/>`;
+    s += `<path d="${area}" fill="url(#vg)"/>`;
+    s += `<path d="${line}" fill="none" stroke="#FF5A36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    pts.forEach((p, i) => {
+      const d = data[i];
+      s += `<circle cx="${p[0]}" cy="${p[1]}" r="${d.live ? 4.5 : 3.4}" fill="${d.live ? '#FF5A36' : '#fff'}" stroke="#FF5A36" stroke-width="2"/>`;
+      s += `<text x="${p[0]}" y="${p[1] - 11}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${d.live ? '#FF5A36' : '#17181C'}" font-family="Pretendard,sans-serif">${d.v}</text>`;
+      if (i % 2 === 0 || d.live) s += `<text x="${p[0]}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#9AA0A8" font-family="Pretendard,sans-serif">${d.d}</text>`;
+    });
+    $('#visitorChart').innerHTML = s;
+
+    const last = data[data.length - 1];
+    const prev = data[data.length - 2];
+    const diff = last.v - prev.v;
+    $('#visitorSummary').innerHTML = `최근 7일 평균 <b>${avg.toFixed(1)}명</b> · 목표 300명까지 <b>${Math.max(0, 300 - last.v)}명</b> · 어제 대비 <b style="color:${diff >= 0 ? 'var(--green)' : 'var(--red)'}">${diff >= 0 ? '+' : ''}${diff}명</b>${last.live ? ' · 오늘은 집계 중' : ''}`;
+    if (LS.get('todayVisitors', null) != null) $('#todayVisitors').value = LS.get('todayVisitors', null);
+  }
+
+  $('#btnSaveToday').addEventListener('click', () => {
+    const v = parseInt($('#todayVisitors').value, 10);
+    if (isNaN(v) || v < 0) { toast('숫자로 넣어 주세요'); return; }
+    LS.set('todayVisitors', v); renderChart(); toast('오늘 방문자 저장');
+  });
+
+  const customPosts = LS.get('posts', []);
+  function allPosts() { return customPosts.concat(D.posts); }
+  function renderRank() {
+    const list = allPosts();
+    $('#rankCount').textContent = list.length + '건';
+    $('#rankList').innerHTML = list.map(p => {
+      const r = p.blog;
+      const rk = r == null ? '<span class="rk none">권외</span>' : `<div class="rk ${r === 1 ? 'first' : ''}">${r}위</div>`;
+      const url = p.url || (p.id ? ('https://m.blog.naver.com/chan0_0u/' + p.id) : '');
+      return `<div class="rank">
+        ${rk}
+        <div class="body">
+          <div class="kw2">${esc(p.kw)}</div>
+          <div class="meta">${esc(p.date)} · ${p.total ? '통합 ' + p.total + '위 · ' : ''}${esc(p.note || '')}</div>
+        </div>
+        ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">글</a>` : '<span class="go" style="color:var(--ink-3)">메모</span>'}
+      </div>`;
+    }).join('');
+  }
+  $('#btnAddPost').addEventListener('click', () => {
+    const kw = $('#npKw').value.trim();
+    if (!kw) { toast('키워드를 넣어 주세요'); return; }
+    const blog = $('#npBlog').value ? parseInt($('#npBlog').value, 10) : null;
+    const total = $('#npTotal').value ? parseInt($('#npTotal').value, 10) : null;
+    customPosts.unshift({
+      kw, date: $('#npDate').value.trim() || '오늘', blog, total,
+      note: $('#npNote').value.trim(), url: $('#npUrl').value.trim() || undefined
+    });
+    LS.set('posts', customPosts);
+    ['#npKw', '#npDate', '#npBlog', '#npTotal', '#npUrl', '#npNote'].forEach(s => $(s).value = '');
+    renderRank(); toast('순위 보드에 추가했어요');
+  });
+
+  /* ══════════ 루틴 ══════════ */
+  function routineKey() { return 'routine_' + dateKey(); }
+  function getRoutine() { return LS.get(routineKey(), [false, false, false, false]); }
+  function setRoutine(arr) { LS.set(routineKey(), arr); renderRoutine(); }
+
+  function renderRoutine() {
+    const done = getRoutine();
+    const steps = [
+      { t: '스레드 본문 + 첫 댓글 링크', s: '@chanchive112 · 본문엔 링크 빼고 첫 댓글에', act: 'copy' },
+      { t: '네이버 클립 15초 업로드', s: '카드·영상 탭에서 만든 클립 그대로', act: 'studio' },
+      { t: '24시간 순위 확인', s: '블로그탭 + 통합, 어제 대비', act: 'index' },
+      { t: '서이추 100명 채우기', s: '오늘 몇 명 했는지 아래 카운터에', act: 'counter' }
+    ];
+    $('#routineSteps').innerHTML = steps.map((s, i) => `
+      <button class="step${done[i] ? ' done' : ''}" data-step="${i}">
+        <span class="box">✓</span>
+        <span class="lb"><b>${esc(s.t)}</b><span>${esc(s.s)}</span></span>
+        <span class="go">${s.act === 'copy' ? '복사' : s.act === 'studio' ? '이동' : s.act === 'index' ? '이동' : '체크'}</span>
+      </button>`).join('');
+    $('#routineScore').textContent = done.filter(Boolean).length + ' / 4';
+    $('#routineDate').textContent = dateKey() + (now().getDay() === 0 ? ' · 일요일은 블로그 휴식일' : '') + ' · 자정에 새로 시작해요';
+    const seo = LS.get('seo_' + dateKey(), 0);
+    $('#seoNum').textContent = seo;
+    $('#seoRingText').textContent = seo;
+    const dash = 2 * Math.PI * 15.5;
+    $('#seoRingBar').setAttribute('stroke-dashoffset', String(dash * (1 - Math.min(seo, 100) / 100)));
+    $('#seoHelp').textContent = seo >= 100 ? '오늘 100명 완료! 내일 또 이어서' : `${100 - seo}명 남았어요 · 하루 15명씩이면 7일`;
+    renderNextUp();
+  }
+
+  function renderNextUp() {
+    const published = allPosts().map(p => p.kw);
+    const cand = allKeywords()
+      .filter(k => !k.custom)
+      .filter(k => !published.some(p => p.indexOf(k.k) >= 0 || k.k.indexOf(p) >= 0))
+      .filter(k => compOf(k) < 0.6)
+      .sort((a, b) => compOf(a) - compOf(b))
+      .slice(0, 3);
+    const items = cand.map(k => `<div class="issue ok"><span class="dot"></span><span><em>${esc(k.k)}</em> · 경쟁 ${compOf(k).toFixed(2)} · 월 ${num(k.total)}건</span></div>`);
+    if (now().getDay() === 0) items.unshift('<div class="issue"><span class="dot"></span><span>오늘은 일요일 — 발행 권유는 하지 않아요. 쉬어 가세요 ☕</span></div>');
+    $('#nextUp').innerHTML = items.join('') || '<div class="issue"><span class="dot"></span><span>후보를 다 썼어요. 키워드 탭에서 새로 추가해 주세요</span></div>';
+  }
+
+  $('#routineSteps').addEventListener('click', async e => {
+    const step = e.target.closest('[data-step]'); if (!step) return;
+    const i = parseInt(step.dataset.step, 10);
+    if (i === 0) {
+      const t = $('#threadOut').value || (genCache ? genCache.thread.a : '');
+      if (t) { await copyText(t); toast('스레드 문구를 복사했어요'); } else toast('스레드 문구가 아직 없어요');
+      return;
+    }
+    if (i === 1) { goTab('studio'); return; }
+    if (i === 2) { goTab('index'); return; }
+    const arr = getRoutine(); arr[i] = !arr[i]; setRoutine(arr);
+    if (arr[i]) toast('체크!');
+  });
+
+  function setSeo(v) {
+    v = Math.max(0, Math.min(100, v));
+    LS.set('seo_' + dateKey(), v);
+    renderRoutine();
+  }
+  $('#seoPlus').addEventListener('click', () => setSeo(LS.get('seo_' + dateKey(), 0) + 1));
+  $('#seoPlus10').addEventListener('click', () => setSeo(LS.get('seo_' + dateKey(), 0) + 10));
+  $('#seoMinus').addEventListener('click', () => setSeo(LS.get('seo_' + dateKey(), 0) - 1));
+
+  /* 스레드 문구 */
+  let threadMode = 'a';
+  $('#threadTabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    threadMode = b.dataset.th;
+    $$('#threadTabs button').forEach(x => x.classList.toggle('on', x === b));
+    if (genCache) $('#threadOut').value = genCache.thread[threadMode];
+  });
+  $('#btnGenThread').addEventListener('click', () => {
+    const d = draftInput();
+    if (!d.kw) { toast('원고 탭에서 키워드를 먼저 넣어 주세요'); return; }
+    if (!genCache || genCache.d.kw !== d.kw) {
+      genCache = { d, skel: buildSkeleton(d), prompt: buildPrompt(d), thread: buildThread(d) };
+    }
+    $('#threadOut').value = genCache.thread[threadMode];
+    toast('스레드 문구를 만들었어요');
+  });
+  $('#btnCopyThread').addEventListener('click', async () => {
+    if (await copyText($('#threadOut').value)) toast('복사했어요');
+  });
+
+  /* ══════════ 스튜디오 연동 ══════════ */
+  $('#btnCardFromDraft').addEventListener('click', () => {
+    const title = $('#eTitle').value || $('#dTitle').value;
+    const body = $('#eBody').value;
+    if (!body.trim()) { toast('원고를 먼저 작성해 주세요'); return; }
+    window.CS_STUDIO.setSource(title, body, typeTpl().topic);
+    goTab('studio');
+    toast('카드 스튜디오로 원고를 넘겼어요');
+  });
+  $('#btnPullDraft').addEventListener('click', () => {
+    const title = $('#eTitle').value || $('#dTitle').value;
+    const body = $('#eBody').value;
+    if (!body.trim()) { toast('원고 탭이 비어 있어요'); return; }
+    window.CS_STUDIO.setSource(title, body, typeTpl().topic);
+    toast('원고를 가져왔어요');
+  });
+
+  /* ══════════ 잠금 ══════════ */
+  function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
+  let pinBuf = '';
+  function renderPin() {
+    $$('#pinDots i').forEach((d, i) => d.classList.toggle('on', i < pinBuf.length));
+  }
+  function buildKeypad() {
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '취소', '0', '⌫'];
+    $('#keypad').innerHTML = keys.map(k => `<button data-k="${k}">${k}</button>`).join('');
+  }
+  buildKeypad();
+  $('#keypad').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const k = b.dataset.k;
+    if (k === '취소') { pinBuf = ''; renderPin(); return; }
+    if (k === '⌫') { pinBuf = pinBuf.slice(0, -1); renderPin(); return; }
+    if (pinBuf.length >= 4) return;
+    pinBuf += k; renderPin();
+    if (pinBuf.length === 4) {
+      const stored = LS.get('lock', null);
+      if (hash(pinBuf) === stored) {
+        $('#lockScreen').classList.remove('on'); pinBuf = ''; renderPin();
+      } else {
+        $('#lockMsg').textContent = 'PIN이 맞지 않아요';
+        setTimeout(() => { pinBuf = ''; renderPin(); $('#lockMsg').textContent = '4자리 PIN을 입력하세요'; }, 600);
+      }
+    }
+  });
+  $('#btnLock').addEventListener('click', () => {
+    const has = LS.get('lock', null);
+    if (has) {
+      if (confirm('잠금을 해제할까요? (PIN 삭제)')) { LS.del('lock'); toast('잠금을 껐어요'); }
+      return;
+    }
+    openSheet('4자리 PIN 잠금', `
+      <p class="help" style="margin:0 0 12px">다른 사람이 이 화면을 열 때만 막는 가벼운 잠금이에요. PIN은 이 폰에만 저장되고 어디로도 전송되지 않아요.</p>
+      <input class="input" id="pinSet" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" style="letter-spacing:.5em;text-align:center;font-size:20px">
+      <div class="btn-row" style="margin-top:10px"><button class="btn block" id="pinSave">잠금 켜기</button></div>
+      <p class="help">잊어버리면 브라우저 데이터를 지워야 하니, 잘 아는 4자리로 해 주세요.</p>`);
+    $('#pinSave').onclick = () => {
+      const v = $('#pinSet').value.trim();
+      if (!/^\d{4}$/.test(v)) { toast('숫자 4자리로 넣어 주세요'); return; }
+      LS.set('lock', hash(v)); closeSheet(); toast('잠금을 켰어요');
+    };
+  });
+
+  /* ══════════ 메뉴 ══════════ */
+  $('#btnMenu').addEventListener('click', () => {
+    openSheet('더보기', `
+      <div class="steps">
+        <a class="step" href="${D.blogUrl.replace('blog.naver.com', 'm.blog.naver.com')}" target="_blank" rel="noopener">
+          <span class="box" style="border:0;background:var(--surface-3);color:var(--ink)">↗</span>
+          <span class="lb"><b>챈카이브 블로그 열기</b><span>chan0_0u</span></span>
+        </a>
+        <button class="step" id="mDrafts"><span class="box" style="border:0;background:var(--surface-3);color:var(--ink)">✎</span>
+          <span class="lb"><b>임시저장 목록</b><span>${LS.get('drafts', []).length}개 저장됨</span></span></button>
+        <button class="step" id="mReset"><span class="box" style="border:0;background:var(--red-dim);color:var(--red)">!</span>
+          <span class="lb"><b>내 저장 데이터 지우기</b><span>키워드·원고·체크 기록 초기화</span></span></button>
+      </div>
+      <p class="help" style="margin-top:14px">이 앱은 챈카이브의 <b>공개 지표만</b> 담아요. 이름·연락처·병원·주소 같은 개인정보는 코드에도 저장 데이터에도 넣지 않았어요. 모든 메모는 이 브라우저(localStorage)에만 남습니다.</p>
+      <p class="help">데이터 기준 2026-11-30 · 블스피 81.1 · 방문자 11/20~11/30</p>`);
+    $('#mDrafts').onclick = () => { $('#sheetTitle').textContent = '임시저장'; $('#sheetBody').innerHTML = renderDrafts(); };
+    $('#mReset').onclick = () => {
+      if (!confirm('이 브라우저에 저장한 키워드·원고·체크 기록을 모두 지울까요?')) return;
+      Object.keys(localStorage).filter(k => k.startsWith('cs_') && k !== 'cs_lock').forEach(k => localStorage.removeItem(k));
+      toast('저장 데이터를 지웠어요'); setTimeout(() => location.reload(), 700);
+    };
+  });
+
+  /* ══════════ 초기화 ══════════ */
+  function init() {
+    renderKeywords(); renderRefs(); renderDropped(); buildDatalist();
+    loadCurrent(); updateTitleCount(); updateTitleIdeas(); updateDiag();
+    renderIndex(); renderRoutine();
+    if (LS.get('lock', null)) { $('#lockScreen').classList.add('on'); renderPin(); }
+    if (window.CS_STUDIO) window.CS_STUDIO.init();
+    const c = LS.get('current', null);
+    if (c && c.body) $('#eBody').value = c.body;
+    updateDiag();
+  }
+  init();
+  window.CS_APP = { analyze, draftInput, goTab, toast, LS, get genCache() { return genCache; } };
+})();

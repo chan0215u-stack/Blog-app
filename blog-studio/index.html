@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F5F6F8">
+<meta name="description" content="챈카이브 블로그 스튜디오 — 황금 키워드, 원고 뼈대, 블스피 자가진단, 카드뉴스·클립 제작">
+<title>챈카이브 블로그 스튜디오</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2317181C'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FF5A36' font-family='sans-serif' font-weight='900'%3EC%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="app-head" id="appHead">
+  <div class="brand">
+    <span class="wm">챈카이브</span>
+    <span class="tag">BLOG STUDIO</span>
+  </div>
+  <div class="head-actions">
+    <button class="icon-btn" id="btnLock" title="잠금 설정" aria-label="잠금 설정">🔒</button>
+    <button class="icon-btn" id="btnMenu" title="더보기" aria-label="더보기">⋯</button>
+  </div>
+</header>
+
+<main>
+  <!-- ══════════ 1. 키워드 ══════════ -->
+  <section class="tab on" id="tab-kw">
+    <div class="page-title">
+      <h2>황금 키워드</h2>
+      <p id="kwMeasured">블랙키위 실측 2026-11-30 · 경쟁강도 = 월 블로그 발행량 ÷ 월 검색량</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <h3>지금 노릴 키워드</h3>
+        <span class="hint" id="kwCount"></span>
+      </div>
+      <div class="chips" id="kwGradeChips">
+        <button class="chip on" data-grade="all">전체</button>
+        <button class="chip s" data-grade="S">S급 초황금</button>
+        <button class="chip a" data-grade="A">A급 황금</button>
+      </div>
+      <div class="chips" id="kwCatChips"></div>
+      <div class="field" style="margin-top:2px">
+        <input class="input" id="kwSearch" type="search" placeholder="키워드 검색">
+      </div>
+      <div class="chips" id="kwSortChips">
+        <button class="chip on" data-sort="comp">경쟁 낮은 순</button>
+        <button class="chip" data-sort="total">검색량 많은 순</button>
+        <button class="chip" data-sort="posts">발행 적은 순</button>
+      </div>
+    </div>
+
+    <div class="kw-list" id="kwList"></div>
+
+    <div class="sec-label">직접 추가</div>
+    <div class="card">
+      <div class="card-h"><h3>새 키워드 저장</h3><span class="hint">내 폰에만 저장돼요</span></div>
+      <div class="field"><label>키워드</label><input class="input" id="addKw" placeholder="예: 겨울 러닝 넥워머"></div>
+      <div class="row">
+        <div class="field"><label>월 검색량</label><input class="input" id="addSearch" type="number" inputmode="numeric" placeholder="예: 4300"></div>
+        <div class="field"><label>월 블로그 발행량</label><input class="input" id="addPosts" type="number" inputmode="numeric" placeholder="예: 820"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>카테고리</label>
+          <select class="select" id="addCat">
+            <option value="동네">동네·맛집</option>
+            <option value="시즌">시즌·제철</option>
+            <option value="생활템">생활템·가전</option>
+            <option value="제도·혜택">제도·혜택</option>
+            <option value="운동">운동·건강</option>
+            <option value="여행">여행</option>
+          </select>
+        </div>
+        <div class="field"><label>메모 (선택)</label><input class="input" id="addNote" placeholder="검색 의도·상위 난이도"></div>
+      </div>
+      <div class="help" id="addPreview">경쟁강도를 넣으면 등급을 자동 계산해요 (0.5 미만 S / 1.5 이하 A).</div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn block" id="btnAddKw">키워드 저장</button>
+      </div>
+    </div>
+
+    <div class="sec-label">1위 달성 레퍼런스</div>
+    <div class="card" id="refList"></div>
+
+    <div class="sec-label">탈락·보류 실측</div>
+    <div class="card">
+      <div class="help" style="margin:0 0 10px">기록에 남은 실측값 그대로예요. 검색량은 적은데 경쟁강도가 높아 1면이 어려운 후보들.</div>
+      <div id="dropList"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 2. 원고 ══════════ -->
+  <section class="tab" id="tab-draft">
+    <div class="page-title">
+      <h2>원고 반자동</h2>
+      <p>키워드·메모만 넣으면 뼈대 + AI 프롬프트 + 스레드 2종이 한 번에 나와요</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>소재 입력</h3><span class="hint">빈칸은 나중에 채워도 돼요</span></div>
+      <div class="field">
+        <label>메인 키워드</label>
+        <input class="input" id="dKw" list="kwDatalist" placeholder="예: 겨울 러닝 복장">
+        <datalist id="kwDatalist"></datalist>
+      </div>
+      <div class="row">
+        <div class="field"><label>글 유형</label>
+          <select class="select" id="dType">
+            <option value="food">맛집·식당</option>
+            <option value="cafe">카페·디저트</option>
+            <option value="item">제품·생활템</option>
+            <option value="trip">여행·나들이</option>
+            <option value="info">정보·제도</option>
+            <option value="fit">운동·건강</option>
+          </select>
+        </div>
+        <div class="field"><label>제품·장소 이름</label><input class="input" id="dName" placeholder="예: 행운잉어빵"></div>
+      </div>
+      <div class="field">
+        <label>제목 <span id="dTitleCount" style="color:var(--ink-3);font-weight:600">0자</span></label>
+        <input class="input" id="dTitle" placeholder="30~35자 · 키워드를 맨 앞에">
+        <div class="help" id="dTitleIdeas"></div>
+      </div>
+      <div class="field"><label>기본 정보 (주소·영업시간·가격·스펙)</label>
+        <textarea class="textarea" id="dInfo" placeholder="📍 주소: &#10;🕒 영업시간: &#10;가격: 8,000원"></textarea>
+      </div>
+      <div class="field"><label>좋았던 점·디테일</label>
+        <textarea class="textarea" id="dGood" placeholder="바삭함이 예사롭지 않습니다 / 줄 서는 시간 10분 / 직원분이 친절했어요"></textarea>
+      </div>
+      <div class="field"><label>아쉬운 점·속마음</label>
+        <textarea class="textarea" id="dBad" placeholder="(칼로리는 우리 보지 말아요..) / 주차가 어려워요"></textarea>
+      </div>
+      <details style="margin-top:2px">
+        <summary style="font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer;padding:4px 2px">네이버 AI 관련질문 3종 (선택)</summary>
+        <div class="field" style="margin-top:8px"><input class="input" id="dQ1" placeholder="질문 1"></div>
+        <div class="field"><input class="input" id="dQ2" placeholder="질문 2"></div>
+        <div class="field"><input class="input" id="dQ3" placeholder="질문 3"></div>
+      </details>
+      <div class="btn-row" style="margin-top:6px">
+        <button class="btn point" id="btnGen">뼈대·프롬프트 만들기</button>
+        <button class="btn ghost" id="btnDrafts" style="flex:0 0 96px">임시저장</button>
+      </div>
+    </div>
+
+    <div class="card" id="genCard">
+      <div class="card-h"><h3>생성 결과</h3><span class="hint">앱에 복사해서 그대로 써도 돼요</span></div>
+      <div class="seg" id="genTabs">
+        <button class="on" data-gen="skeleton">원고 뼈대</button>
+        <button data-gen="prompt">AI 프롬프트</button>
+        <button data-gen="thread">스레드 2종</button>
+      </div>
+      <textarea class="textarea" id="genOut" style="margin-top:10px;min-height:260px;font-size:13px" spellcheck="false"></textarea>
+      <div class="btn-row" style="margin-top:9px">
+        <button class="btn soft" id="btnCopyGen">전체 복사</button>
+        <button class="btn ghost" id="btnToEditor">에디터로 보내기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>원고 에디터</h3><span class="hint" id="saveState">자동 저장</span></div>
+      <div class="field"><label>제목</label><input class="input" id="eTitle" placeholder="제목"></div>
+      <div class="field"><label>본문</label>
+        <textarea class="textarea tall" id="eBody" placeholder="여기에 원고를 붙여넣으면 아래에서 바로 진단해 드려요" spellcheck="false"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn soft" data-copy="title">제목 복사</button>
+        <button class="btn soft" data-copy="body">본문 복사</button>
+        <button class="btn soft" data-copy="tag">태그 복사</button>
+        <button class="btn ghost" data-copy="all">전체 복사</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn ghost" id="btnSaveDraft">임시저장에 넣기</button>
+        <button class="btn ghost" id="btnCardFromDraft">카드뉴스로 →</button>
+      </div>
+    </div>
+
+    <div class="sec-label">실시간 진단</div>
+    <div class="card">
+      <div class="card-h"><h3>블스피 자가진단</h3><span class="score-pill" id="ckScore">0 / 11</span></div>
+      <div class="diag" id="diag"></div>
+    </div>
+
+    <div class="sec-label">모바일 비교표</div>
+    <div class="card">
+      <div class="card-h"><h3>2~3열 비교표</h3><span class="hint">스마트에디터에 그대로 붙여넣기</span></div>
+      <div class="row">
+        <div class="field"><label>표 제목 (선택)</label><input class="input" id="tTitle" placeholder="예: 온수매트 vs 카본매트"></div>
+        <div class="field"><label>열 개수</label>
+          <select class="select" id="tCols"><option value="2">2열 (항목 + 1)</option><option value="3" selected>3열 (항목 + 2)</option></select>
+        </div>
+      </div>
+      <div class="field"><label>머리글 ( | 로 구분)</label><input class="input" id="tHead" placeholder="항목 | 온수매트 | 카본매트"></div>
+      <div class="field"><label>행 (한 줄에 하나, | 로 구분)</label>
+        <textarea class="textarea" id="tRows" placeholder="전기세 | 물 보충 필요 | 전기 사용&#10;세탁 | 어러움 | 가능&#10;가격대 | 10만원대 | 7만원대"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn soft" id="btnPreviewTable">표 미리보기</button>
+        <button class="btn ghost" id="btnCopyTable">HTML 표 복사</button>
+        <button class="btn ghost" id="btnCopyTableText">텍스트 복사</button>
+      </div>
+      <div id="tablePreview" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 3. 카드·영상 ══════════ -->
+  <section class="tab" id="tab-studio">
+    <div class="page-title">
+      <h2>카드·영상 스튜디오</h2>
+      <p>원고를 카드뉴스 5종 스타일로 뽑고, 9:16 클립까지 한 번에</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>원본 가져오기</h3><span class="hint" id="studioSrcLabel">원고 탭 내용</span></div>
+      <div class="seg" id="studioSrcTabs">
+        <button class="on" data-src="draft">원고 탭</button>
+        <button data-src="manual">직접 입력</button>
+      </div>
+      <div class="field" style="margin-top:10px"><label>제목</label><input class="input" id="sTitle" placeholder="카드 표지 제목"></div>
+      <div class="field"><label>본문 (소제목과 내용이 섞여 있어도 자동 분할)</label>
+        <textarea class="textarea" id="sBody" style="min-height:150px;font-size:13px" spellcheck="false" placeholder="원고 탭에서 '카드뉴스로 →'를 누르면 자동으로 들어와요"></textarea>
+      </div>
+      <div class="row">
+        <div class="field"><label>푸터 주제 (영문)</label><input class="input" id="sTopic" placeholder="FOOD" value="FOOD"></div>
+        <div class="field"><label>카드 장수</label>
+          <select class="select" id="sCount"><option value="4">표지 + 3장</option><option value="5" selected>표지 + 4장</option><option value="6">표지 + 5장</option></select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" id="btnPullDraft">원고 가져오기</button>
+        <button class="btn" id="btnBuildCards">카드뉴스 만들기</button>
+      </div>
+    </div>
+
+    <div class="sec-label">스타일 5종</div>
+    <div class="style-grid" id="styleGrid"></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="card-h"><h3>카드 미리보기</h3><span class="hint" id="slideHint">만들기를 누르면 여기 나와요</span></div>
+      <div class="slides" id="slides"></div>
+      <div class="btn-row" style="margin-top:12px" id="slideActions">
+        <button class="btn soft" id="btnSaveAll" disabled>전체 PNG 저장</button>
+        <button class="btn ghost" id="btnCardsToVideo" disabled>이 카드로 클립 만들기</button>
+      </div>
+    </div>
+
+    <div class="sec-label">클립 영상 (9:16)</div>
+    <div class="card">
+      <div class="card-h"><h3>클립 만들기</h3><span class="hint">서버 없이 브라우저에서 바로</span></div>
+      <div class="seg" id="vidSrcTabs">
+        <button class="on" data-vsrc="cards">카드뉴스</button>
+        <button data-vsrc="photos">내 사진</button>
+      </div>
+
+      <div id="vidPhotos" class="hidden" style="margin-top:12px">
+        <label class="file-drop" for="photoInput" style="display:block">
+          <b>사진 고르기 (여러 장)</b>
+          <span>폰 사진첩에서 3~8장 · 9:16으로 꽉 차게 잘라 담아요</span>
+        </label>
+        <input type="file" id="photoInput" accept="image/*" multiple class="hidden">
+        <div class="thumbs" id="photoThumbs"></div>
+        <div class="field" style="margin-top:10px"><label>자막 (한 줄에 하나씩, 사진 순서대로)</label>
+          <textarea class="textarea" id="photoCaptions" placeholder="겨울 러닝 복장 3겹 법칙&#10;안쪽은 땀 배출용&#10;가운데는 보온용"></textarea>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label>컷 길이</label>
+          <select class="select" id="vidSec"><option value="2">2초</option><option value="2.5" selected>2.5초</option><option value="3">3초</option><option value="4">4초</option></select>
+        </div>
+        <div class="field"><label>해상도</label>
+          <select class="select" id="vidRes"><option value="720">720×1280</option><option value="1080" selected>1080×1920</option></select>
+        </div>
+      </div>
+      <div class="field"><label>자막 표시</label>
+        <select class="select" id="vidSub"><option value="1" selected>표시</option><option value="0">숨김 (카드 글씨만)</option></select>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn point" id="btnRecord">클립 생성</button>
+        <button class="btn ghost" id="btnStop" disabled>멈추기</button>
+      </div>
+      <div class="progress"><i id="recBar"></i></div>
+      <div class="help" id="recStatus">최대 30초 안에 끝나요. 생성 중에는 이 탭을 벗어나지 마세요.</div>
+
+      <div class="video-stage" id="videoStage" style="margin-top:12px">
+        <div class="ph">아직 만든 클립이 없어요<br>카드뉴스나 사진을 넣고 <b>클립 생성</b></div>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <a class="btn soft" id="btnDownloadVideo" download style="pointer-events:none;opacity:.4">영상 저장</a>
+        <button class="btn ghost" id="btnShareVideo" disabled>공유하기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 4. 지수 ══════════ -->
+  <section class="tab" id="tab-index">
+    <div class="page-title">
+      <h2>블스피 · 순위</h2>
+      <p id="blspiDate">2026-11-30 06:21 기준 · 블스피(blrank.co.kr)</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>블로그 지수</h3><span class="hint" id="blspiTop"></span></div>
+      <div class="big-score">
+        <div class="num" id="blspiScore">81.1</div>
+        <div class="unit">/ 100</div>
+        <div class="delta up" id="blspiDelta">+0.4</div>
+      </div>
+      <div class="split-row">
+        <span class="pill-note" id="blspiGrade">준최7 · Lv.8</span>
+        <span class="pill-note">실측 최적3 <b id="blspiOpt3">83</b></span>
+        <span class="pill-note">최적+까지 <b id="blspiGap">2점</b></span>
+        <span class="pill-note">다음 등급까지 <b id="blspiNext">12점</b></span>
+      </div>
+      <div class="gauge" style="margin-top:14px"><i id="blspiBar" style="width:81%;background:var(--ink)"></i></div>
+      <div class="help">가중치 6개를 점수로 환산하면 실측 종합 <b id="blspiCalc">83</b>점이에요.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>6대 가중치</h3><span class="hint">낮은 항목부터 손대면 점수가 빨라요</span></div>
+      <div class="wbars" id="wbars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>지금 약한 곳</h3><span class="hint">여기서 점수가 잡혀 있어요</span></div>
+      <div id="weakList" class="issues"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>이웃 1,000명 목표</h3><span class="hint" id="neighborPct">62.2%</span></div>
+      <div class="big-score" style="margin-bottom:10px">
+        <div class="num" id="neighborNow">622</div>
+        <div class="unit">/ 1,000명</div>
+      </div>
+      <div class="gauge"><i id="neighborBar" style="width:62%;background:var(--point)"></i></div>
+      <div class="help" id="neighborLeft">378명 남았어요 · 하루 15명씩 서이추하면 25일</div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>일 방문자 (11/20~)</h3><span class="hint">목표 300명</span></div>
+      <div class="chart-wrap"><svg class="chart" id="visitorChart" viewBox="0 0 640 240" aria-label="일 방문자 추이"></svg></div>
+      <div class="legend">
+        <span><i style="background:var(--point)"></i>일 방문자</span>
+        <span><i style="background:var(--blue)"></i>목표 300</span>
+        <span><i style="background:var(--ink-3)"></i>7일 평균</span>
+      </div>
+      <div class="today-row">
+        <input class="input" id="todayVisitors" type="number" inputmode="numeric" placeholder="오늘 방문자 직접 입력">
+        <button class="btn sm" id="btnSaveToday">저장</button>
+      </div>
+      <div class="help" id="visitorSummary"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>발행 글 순위 보드</h3><span class="hint" id="rankCount"></span></div>
+      <div class="rank-list" id="rankList"></div>
+      <details style="margin-top:12px">
+        <summary style="font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer;padding:4px 2px">새 발행 글 추가</summary>
+        <div class="row" style="margin-top:8px">
+          <div class="field"><label>키워드</label><input class="input" id="npKw" placeholder="온수역 붕어빵"></div>
+          <div class="field"><label>발행일</label><input class="input" id="npDate" placeholder="12/01"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>블로그탭 순위</label><input class="input" id="npBlog" type="number" inputmode="numeric" placeholder="1"></div>
+          <div class="field"><label>통합 순위 (없으면 비움)</label><input class="input" id="npTotal" type="number" inputmode="numeric" placeholder="3"></div>
+        </div>
+        <div class="field"><label>글 주소 (선택)</label><input class="input" id="npUrl" placeholder="https://m.blog.naver.com/..."></div>
+        <div class="field"><label>메모</label><input class="input" id="npNote" placeholder="발행 하루 만에 1위"></div>
+        <button class="btn block" id="btnAddPost">순위 보드에 추가</button>
+      </details>
+    </div>
+  </section>
+
+  <!-- ══════════ 5. 루틴 ══════════ -->
+  <section class="tab" id="tab-routine">
+    <div class="page-title">
+      <h2>발행 후 30초 루틴</h2>
+      <p id="routineDate">오늘 체크는 자정에 새로 시작해요</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>오늘 루틴</h3><span class="score-pill" id="routineScore">0 / 4</span></div>
+      <div class="steps" id="routineSteps"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>서이추 100명</h3><span class="hint">목표 이웃 1,000명</span></div>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 36 36" id="seoRing">
+          <circle cx="18" cy="18" r="15.5" fill="none" stroke="#EDEFF3" stroke-width="3.4"></circle>
+          <circle id="seoRingBar" cx="18" cy="18" r="15.5" fill="none" stroke="#FF5A36" stroke-width="3.4"
+                  stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4" transform="rotate(-90 18 18)"></circle>
+          <text x="18" y="20.5" text-anchor="middle" style="font:800 8.4px Pretendard,sans-serif;fill:#17181C" id="seoRingText">0</text>
+        </svg>
+        <div style="flex:1">
+          <div class="counter" style="margin:0">
+            <button class="btn sm ghost" id="seoMinus">−</button>
+            <div class="num" id="seoNum">0</div>
+            <button class="btn sm" id="seoPlus">+1</button>
+            <button class="btn sm ghost" id="seoPlus10">+10</button>
+          </div>
+          <div class="help" id="seoHelp">오늘 서이추·이웃 추가한 수를 세어 두세요</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>스레드 문구</h3><span class="hint">@chanchive112</span></div>
+      <div class="seg" id="threadTabs">
+        <button class="on" data-th="a">어그로·반전형</button>
+        <button data-th="b">공감·수다형</button>
+        <button data-th="c">첫 댓글</button>
+      </div>
+      <textarea class="textarea" id="threadOut" style="margin-top:10px;min-height:150px;font-size:13px" spellcheck="false" placeholder="원고 탭에서 소재를 넣고 '뼈대·프롬프트 만들기'를 누르면 여기 바로 뜨는 걸로 바꿀게요"></textarea>
+      <div class="btn-row" style="margin-top:9px">
+        <button class="btn soft" id="btnCopyThread">복사</button>
+        <button class="btn ghost" id="btnGenThread">원고 소재로 만들기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>다음 발행 체크</h3></div>
+      <ul class="issues" id="nextUp"></ul>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="nav">
+  <button class="on" data-tab="kw"><span class="ic">🔍</span>키워드</button>
+  <button data-tab="draft"><span class="ic">✍️</span>원고</button>
+  <button data-tab="studio"><span class="ic">🎨</span>카드·영상</button>
+  <button data-tab="index"><span class="ic">📈</span>지수</button>
+  <button data-tab="routine"><span class="ic">🎬</span>루틴</button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="scrim" id="scrim"></div>
+
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="sheet-h"><h3 id="sheetTitle">임시저장</h3><button class="icon-btn" id="sheetClose">✕</button></div>
+  <div id="sheetBody"></div>
+</div>
+
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-inner">
+    <div class="brand" style="justify-content:center"><span class="wm">챈카이브</span><span class="tag">STUDIO</span></div>
+    <p style="font-size:12.5px;color:var(--ink-3);margin-top:6px" id="lockMsg">4자리 PIN을 입력하세요</p>
+    <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+    <div class="keypad" id="keypad"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
