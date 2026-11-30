@@ -683,7 +683,7 @@ window.CS_STUDIO = (function () {
   }
 
   /* 한 컷을 9:16 캔버스 한 장으로 미리 합성 (매 프레임 재계산 방지) */
-  function composeFrame(frame, W, H, showSub) {
+  function composeFrame(frame, W, H) {
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
@@ -710,19 +710,62 @@ window.CS_STUDIO = (function () {
       c.fillStyle = 'rgba(255,255,255,.7)'; c.font = font(800, W * 0.028, false); c.textAlign = 'left';
       tracked(c, 'CHAN ARCHIVE', W * 0.07, H * 0.09, 3);
     }
-    if (showSub && frame.caption) {
-      const fs = Math.round(W * 0.052);
-      c.font = font(800, fs, false);
-      let l = lines(c, frame.caption, W * 0.84).slice(0, 2);
-      const lh = fs * 1.4;
-      const bh = l.length * lh + fs * 0.9;
-      const by = H - bh - H * 0.09;
-      c.fillStyle = 'rgba(10,11,13,0.66)';
-      rr(c, W * 0.06, by, W * 0.88, bh, W * 0.03); c.fill();
-      c.fillStyle = '#fff'; c.textAlign = 'left';
-      l.forEach((t, i) => c.fillText(t, W * 0.09, by + fs * 1.1 + i * lh));
-    }
     return cv;
+  }
+
+  function captionSegments(text) {
+    const t = stripEmoji(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    const raw = t.replace(/([.?!,])\s+/g, '$1|').split('|').map(x => x.trim()).filter(Boolean);
+    let out = [];
+    raw.forEach(p => {
+      if (p.length <= 18) { out.push(p); return; }
+      let cur = '';
+      p.split(' ').forEach(w => {
+        if ((cur + ' ' + w).trim().length > 18 && cur) { out.push(cur.trim()); cur = w; }
+        else cur = (cur + ' ' + w).trim();
+      });
+      if (cur) out.push(cur.trim());
+    });
+    const fin = [];
+    out.forEach(p => {
+      while (p.length > 22) { fin.push(p.slice(0, 20)); p = p.slice(20); }
+      if (p) fin.push(p);
+    });
+    return fin.slice(0, 8);
+  }
+  /* 릴스 감성: 작은 흰색 고딕 + 얇은 검정 테두리, 배경 박스 없이 하단 중앙 */
+  function drawCaption(c, text, W, H, mode) {
+    if (!text) return;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (mode === 'box') {
+      let fs = Math.round(W * 0.05);
+      c.font = font(800, fs, false);
+      while (c.measureText(text).width > W * 0.84 && fs > 16) { fs -= 2; c.font = font(800, fs, false); }
+      const tw = c.measureText(text).width;
+      const bh = fs * 1.9, by = H * 0.83 - bh / 2;
+      c.fillStyle = 'rgba(10,11,13,0.62)';
+      rr(c, W / 2 - tw / 2 - W * 0.035, by, tw + W * 0.07, bh, bh / 2); c.fill();
+      c.fillStyle = '#fff';
+      c.fillText(text, W / 2, H * 0.83);
+      return;
+    }
+    let fs = Math.round(W * 0.042);
+    c.font = font(600, fs, false);
+    while (c.measureText(text).width > W * 0.86 && fs > 14) { fs -= 1; c.font = font(600, fs, false); }
+    const y = H * 0.80;
+    c.save();
+    c.lineJoin = 'round';
+    c.lineWidth = Math.max(2.5, W * 0.0075);
+    c.strokeStyle = 'rgba(0,0,0,0.55)';
+    c.shadowColor = 'rgba(0,0,0,0.4)';
+    c.shadowBlur = W * 0.012;
+    c.shadowOffsetY = W * 0.004;
+    c.strokeText(text, W / 2, y);
+    c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.fillStyle = '#FFFFFF';
+    c.fillText(text, W / 2, y);
+    c.restore();
   }
 
   function drawZoom(c, img, W, H, zoom) {
@@ -730,7 +773,7 @@ window.CS_STUDIO = (function () {
     c.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
   }
 
-  function paintFrame(c, composed, W, H, local, next) {
+  function paintFrame(c, composed, W, H, local, next, caption, subMode) {
     const zoom = 1 + 0.06 * local;
     c.fillStyle = '#0B0C0E'; c.fillRect(0, 0, W, H);
     drawZoom(c, composed, W, H, zoom);
@@ -739,6 +782,7 @@ window.CS_STUDIO = (function () {
       drawZoom(c, next, W, H, 1);
       c.restore();
     }
+    if (subMode !== '0' && caption) drawCaption(c, caption, W, H, subMode === '2' ? 'box' : 'reel');
   }
 
   async function record() {
@@ -753,7 +797,7 @@ window.CS_STUDIO = (function () {
     const res = parseInt($('#vidRes').value, 10) || 720;
     const W = res, H = Math.round(res * 16 / 9);
     const per = (parseFloat($('#vidSec').value) || 2.5) * 1000;
-    const showSub = $('#vidSub').value === '1';
+    const subMode = ($('#vidSub') && $('#vidSub').value) || '1';
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     const canvasStream = cv.captureStream(30);
@@ -836,21 +880,26 @@ window.CS_STUDIO = (function () {
         setTimeout(() => { if (state.recording) speak(f.caption); }, i * per);
       });
     }
-    const composed = frames.map(f => composeFrame(f, W, H, showSub));
+    const composed = frames.map(f => composeFrame(f, W, H));
+    const segs = frames.map(f => captionSegments(f.caption));
     const t0 = performance.now();
     const total = frames.length * per;
     function step() {
       if (!state.recording) return;
       const t = performance.now() - t0;
       if (t >= total) {
-        paintFrame(c, composed[composed.length - 1], W, H, 1, null);
+        const li = composed.length - 1;
+        const ls = segs[li] || [];
+        paintFrame(c, composed[li], W, H, 1, null, ls[ls.length - 1] || '', subMode);
         try { rec.stop(); } catch (e) {}
         stream.getTracks().forEach(tr => { try { tr.stop(); } catch (e) {} });
         return;
       }
       const idx = Math.min(frames.length - 1, Math.floor(t / per));
       const local = (t - idx * per) / per;
-      paintFrame(c, composed[idx], W, H, local, idx + 1 < composed.length ? composed[idx + 1] : null);
+      const seg = segs[idx] || [];
+      const cur = seg.length ? seg[Math.min(seg.length - 1, Math.floor(local * seg.length))] : '';
+      paintFrame(c, composed[idx], W, H, local, idx + 1 < composed.length ? composed[idx + 1] : null, cur, subMode);
       bar.style.width = Math.min(99, t / total * 100) + '%';
       requestAnimationFrame(step);
     }
