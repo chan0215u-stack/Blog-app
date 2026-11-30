@@ -6,7 +6,7 @@ window.CS_STUDIO = (function () {
   const SZ = 1080;
 
   const state = {
-    style: 'cream', slides: [], title: '', body: '', topic: 'FOOD',
+    style: 'cream', slides: [], title: '', body: '', topic: 'FOOD', font: 'auto', bg: { kind: 'theme' },
     photos: [], videoUrl: null, videoExt: 'webm', recording: false,
     built: 0
   };
@@ -28,8 +28,19 @@ window.CS_STUDIO = (function () {
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   }
+  const SERIF = '"Noto Serif KR", "Nanum Myeongjo", Georgia, serif';
+  const SANS = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif';
+  const FONTS = {
+    pretendard: SANS,
+    serif: SERIF,
+    black: '"Black Han Sans", ' + SANS,
+    jua: 'Jua, ' + SANS,
+    gowun: '"Gowun Dodum", ' + SANS,
+    pen: '"Nanum Pen Script", ' + SANS
+  };
   function font(weight, size, serif, family) {
-    const fam = family || (serif ? '"Noto Serif KR", "Nanum Myeongjo", Georgia, serif' : '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif');
+    let fam = family;
+    if (!fam) fam = (state.font && state.font !== 'auto' && FONTS[state.font]) ? FONTS[state.font] : (serif ? SERIF : SANS);
     return weight + ' ' + size + 'px ' + fam;
   }
   function lines(ctx, text, maxW) {
@@ -405,15 +416,43 @@ window.CS_STUDIO = (function () {
   }
 
   /* ── 렌더 ── */
+  const BGS = {
+    cream: { from: '#F7F2E8', to: '#EFE6D6', dark: false },
+    midnight: { from: '#14161B', to: '#242A33', dark: true },
+    blue: { from: '#E9F1FF', to: '#FBFDFF', dark: false },
+    sage: { from: '#EDF3EC', to: '#FBFDF9', dark: false }
+  };
+  function paintBg(c, bg) {
+    if (!bg || bg.kind === 'theme') return;
+    if (bg.kind === 'preset') {
+      const p = BGS[bg.id]; if (!p) return;
+      const g = c.createLinearGradient(0, 0, SZ * .7, SZ);
+      g.addColorStop(0, p.from); g.addColorStop(1, p.to);
+      c.fillStyle = g; c.fillRect(0, 0, SZ, SZ);
+    } else if (bg.kind === 'photo' && bg.img) {
+      c.fillStyle = '#0B0C0E'; c.fillRect(0, 0, SZ, SZ);
+      drawCover(c, bg.img, 0, 0, SZ, SZ, 1);
+      c.fillStyle = 'rgba(8,10,13,0.46)'; c.fillRect(0, 0, SZ, SZ);
+    }
+  }
   function renderSlide(slide, i, total) {
-    const st = STYLES[state.style] || STYLES.cream;
+    const base = STYLES[state.style] || STYLES.cream;
+    const bg = state.bg || { kind: 'theme' };
+    let st = base;
+    const custom = bg.kind !== 'theme';
+    if (custom) {
+      st = Object.create(base);
+      st.bg = 'rgba(0,0,0,0)';
+      st.frame = bg.dark || bg.kind === 'photo' ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.08)';
+      if (bg.dark || bg.kind === 'photo') { st.ink = '#FFFFFF'; st.sub = 'rgba(255,255,255,.78)'; }
+    }
     const cv = document.createElement('canvas');
     cv.width = SZ; cv.height = SZ;
     const c = cv.getContext('2d');
     c.textBaseline = 'alphabetic';
+    paintBg(c, bg);
     if (slide.kind === 'cover') st.cover(c, slide, i, total);
     else st.content(c, slide, i, total);
-    // 공통 푸터 보조 (스타일이 자체 푸터를 그리지 않는 경우 대비)
     return cv;
   }
 
@@ -424,7 +463,11 @@ window.CS_STUDIO = (function () {
           document.fonts.load('700 40px "Pretendard Variable"'),
           document.fonts.load('900 40px "Pretendard Variable"'),
           document.fonts.load('700 40px "Noto Serif KR"'),
-          document.fonts.load('900 40px "Noto Serif KR"')
+          document.fonts.load('900 40px "Noto Serif KR"'),
+          document.fonts.load('400 40px "Black Han Sans"'),
+          document.fonts.load('400 40px "Jua"'),
+          document.fonts.load('400 40px "Gowun Dodum"'),
+          document.fonts.load('400 40px "Nanum Pen Script"')
         ]).catch(() => {});
         await document.fonts.ready;
       }
@@ -792,13 +835,36 @@ window.CS_STUDIO = (function () {
     $('#btnCardsToVideo').addEventListener('click', () => {
       $('#vidSrcTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.vsrc === 'cards'));
       $('#vidPhotos').classList.add('hidden');
-      $('#btnRecord').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (window.CS_APP && window.CS_APP.setWriteView) window.CS_APP.setWriteView('clip');
+      setTimeout(() => $('#btnRecord').scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
       window.CS_APP.toast('클립 생성 버튼을 눌러 주세요');
     });
     $('#vidSrcTabs').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       $('#vidSrcTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       $('#vidPhotos').classList.toggle('hidden', b.dataset.vsrc !== 'photos');
+    });
+    $('#fontSel').addEventListener('change', e => {
+      state.font = e.target.value;
+      ensureFonts().then(() => { if (state.slides.length) paint(); window.CS_APP.toast('글씨체를 바꿨어요'); });
+    });
+    $('#bgSel').addEventListener('change', e => {
+      const v = e.target.value;
+      $('#bgPhotoDrop').style.display = v === 'photo' ? 'block' : 'none';
+      if (v === 'theme') state.bg = { kind: 'theme' };
+      else if (v === 'photo') { state.bg = state.bg.kind === 'photo' ? state.bg : { kind: 'photo', img: null }; }
+      else state.bg = { kind: 'preset', id: v };
+      if (state.slides.length && (v !== 'photo' || state.bg.img)) paint();
+    });
+    $('#bgPhoto').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        state.bg = { kind: 'photo', img };
+        if (state.slides.length) paint();
+        window.CS_APP.toast('배경 사진을 깔았어요');
+      };
+      img.src = URL.createObjectURL(f);
     });
     $('#photoInput').addEventListener('change', e => handlePhotos(e.target.files));
     $('#photoCaptions').addEventListener('input', () => {

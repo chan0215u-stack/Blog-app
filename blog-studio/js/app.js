@@ -48,18 +48,48 @@
   }
 
   /* ══════════ 탭 ══════════ */
+  const VIEW_MAP = {
+    home: ['home'], kw: ['kw'], write: ['write'], growth: ['growth'],
+    draft: ['write', 'draft'], studio: ['write', 'card'], queue: ['write', 'queue'], clip: ['write', 'clip'],
+    index: ['growth', 'index'], routine: ['growth', 'routine'], bench: ['growth', 'bench'], sponsor: ['growth', 'sponsor']
+  };
+  function setWriteView(v) {
+    $$('#writeTabs button').forEach(b => b.classList.toggle('on', b.dataset.w === v));
+    ['draft', 'card', 'clip', 'queue'].forEach(k => {
+      const el = $('#w-' + k); if (el) el.classList.toggle('hidden', k !== v);
+    });
+  }
+  function setGrowthView(v) {
+    $$('#growthTabs button').forEach(b => b.classList.toggle('on', b.dataset.g === v));
+    ['sponsor', 'index', 'bench', 'routine'].forEach(k => {
+      const el = $('#g-' + k); if (el) el.classList.toggle('hidden', k !== v);
+    });
+    if (v === 'index') { renderIndex(); renderChart(); }
+    if (v === 'routine') renderRoutine();
+    if (v === 'sponsor') renderSponsor();
+    if (v === 'bench') renderBench();
+  }
   function goTab(id) {
-    $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + id));
-    $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (id === 'index') renderChart();
-    if (id === 'draft') {
+    const m = VIEW_MAP[id] || ['home'];
+    const tab = m[0];
+    $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
+    $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    if (m[1]) { if (tab === 'write') setWriteView(m[1]); else setGrowthView(m[1]); }
+    if (tab === 'home') renderHome();
+    if (tab === 'kw') { renderKwToday(); renderKeywords(); }
+    if (tab === 'write' && (!m[1] || m[1] === 'draft')) {
       if (!$('#eTitle').value.trim()) $('#eTitle').value = $('#dTitle').value;
       updateTitleCount(); updateTitleIdeas(); updateDiag();
     }
-    if (id === 'routine') renderRoutine();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   $$('#nav button').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
+  $('#writeTabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; setWriteView(b.dataset.w);
+  });
+  $('#growthTabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; setGrowthView(b.dataset.g);
+  });
 
   const appHead = $('#appHead');
   window.addEventListener('scroll', () => appHead.classList.toggle('stuck', window.scrollY > 4), { passive: true });
@@ -102,6 +132,7 @@
       <div class="kw-bar"><i style="width:${pct}%;background:${barColor}"></i></div>
       ${k.intent ? `<div class="kw-sub"><span class="lbl">의도</span>${esc(k.intent)}</div>` : ''}
       ${titles.length ? `<div class="kw-title">💡 ${esc(titles[0])}<span style="color:var(--ink-3)"> · ${titles[0].length}자</span></div>` : ''}
+      ${connectHtml(k.k)}
       ${k.note ? `<div class="kw-note reveal">${esc(k.note)}</div>` : ''}
       <div class="kw-actions">
         <button class="btn xs" data-act="write">이 키워드로 글쓰기</button>
@@ -1016,7 +1047,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       if (t) { await copyText(t); toast('스레드 문구를 복사했어요'); } else toast('스레드 문구가 아직 없어요');
       return;
     }
-    if (i === 1) { goTab('studio'); return; }
+    if (i === 1) { goTab('clip'); return; }
     if (i === 2) { goTab('index'); return; }
     const arr = getRoutine(); arr[i] = !arr[i]; setRoutine(arr);
     if (arr[i]) toast('체크!');
@@ -1138,17 +1169,314 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     };
   });
 
+
+  /* ══════════ 커넥트 · 홈 · 대기열 · 협찬 · 벤치마크 ══════════ */
+  function connectHtml(kw) {
+    const list = (D.connect && D.connect[kw]) || [];
+    if (!list.length) return '';
+    return '<div class="conn">' + list.map(c => {
+      const cls = c.t === '쇼핑' ? 't-shopping' : c.t === '여행' ? 't-travel' : c.t === '예약' ? 't-reserve' : 't-clip';
+      return `<span class="${cls}"><b>${esc(c.t)}</b>${esc(c.n)}</span>`;
+    }).join('') + '</div>';
+  }
+
+  const dstr = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function publishLog() { return new Set(LS.get('publishLog', D.publishLog)); }
+  function dayInfo() {
+    const pub = publishLog();
+    const today = new Date();
+    const tk = dstr(today);
+    const cur = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    let streak = 0, guard = 0;
+    if (!pub.has(tk)) cur.setDate(cur.getDate() - 1);
+    while (guard++ < 400) {
+      const k = dstr(cur);
+      if (pub.has(k)) streak++;
+      else if (cur.getDay() === 0) { /* 일요일은 휴식일 — 끊지 않음 */ }
+      else break;
+      cur.setDate(cur.getDate() - 1);
+    }
+    return { streak, today: tk, published: pub.has(tk), sunday: today.getDay() === 0 };
+  }
+  function togglePublish() {
+    const list = LS.get('publishLog', D.publishLog).slice();
+    const k = dstr(new Date());
+    const i = list.indexOf(k);
+    if (i >= 0) list.splice(i, 1); else list.push(k);
+    LS.set('publishLog', list);
+    renderDayBadge(); renderHome(); renderRoutine();
+    toast(i >= 0 ? '오늘 발행 체크를 해제했어요' : '오늘 발행 완료! 일차가 올라갔어요');
+  }
+  function renderDayBadge() {
+    const d = dayInfo();
+    const el = $('#dayBadge');
+    if (!el) return;
+    el.textContent = '1일 1블로그 D+' + d.streak;
+    el.style.background = d.published ? 'var(--green-dim)' : 'var(--point-dim)';
+    el.style.color = d.published ? 'var(--green)' : 'var(--point)';
+    el.style.borderColor = d.published ? '#C9EEDD' : '#FFD8CC';
+  }
+
+  function kwTodayPick() {
+    const qKw = (window.CS_QUEUE || []).map(q => q.kw);
+    const list = allKeywords().filter(k => !k.custom);
+    const fresh = list.filter(k => !qKw.some(q => q === k.k || q.indexOf(k.k) >= 0 || k.k.indexOf(q) >= 0));
+    const pool = (fresh.length ? fresh : list).filter(k => compOf(k) < 1.5);
+    pool.sort((a, b) => (compOf(a) - compOf(b)) || ((a.posts || 0) - (b.posts || 0)));
+    return pool[0] || list[0];
+  }
+
+  function kwTodayHtml(compact) {
+    const k = kwTodayPick(); if (!k) return '';
+    const comp = compOf(k), g = gradeOf(comp);
+    const t = (k.titles || [])[0];
+    return `
+      <div class="card-h"><h3>오늘의 황금 키워드</h3><span class="hint">경쟁 ${comp.toFixed(2)}</span></div>
+      <div class="tk-top">
+        <div class="tk-name">${esc(k.k)}</div>
+        <span class="badge ${g}">${g}</span>
+      </div>
+      <div class="kw-meta" style="margin-top:8px">
+        <span>월 검색 <b>${num(k.total)}</b></span>
+        <span>발행 <b>${num(k.posts)}</b></span>
+        ${k.pc ? `<span style="color:var(--ink-3)">PC ${num(k.pc)} · 모바일 ${num(k.mo)}</span>` : ''}
+      </div>
+      ${k.intent ? `<div class="tk-sub">${esc(k.intent)}</div>` : ''}
+      ${connectHtml(k.k)}
+      ${t ? `<div class="kw-title" style="margin-top:10px">💡 ${esc(t)} <span style="color:var(--ink-3)">· ${t.length}자</span></div>` : ''}
+      <div class="btn-row" style="margin-top:11px">
+        <button class="btn point" data-tk="write">이 키워드로 글쓰기</button>
+        ${t ? '<button class="btn ghost" data-tk="copy" style="flex:0 0 92px">제목 복사</button>' : ''}
+      </div>`;
+  }
+  function renderKwToday() { const el = $('#kwToday'); if (el) el.innerHTML = kwTodayHtml(); }
+
+  function renderHome() {
+    const v = visitorsData();
+    const today = v[v.length - 1], yest = v[v.length - 2] || today;
+    const diff = today.v - yest.v;
+    const pct = Math.min(100, today.v / D.visitorGoal * 100);
+    const b = D.blspi;
+    const d = dayInfo();
+    const dt = new Date();
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    $('#homeDate').textContent = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${days[dt.getDay()]}요일` + (d.sunday ? ' · 블로그 휴식일' : '');
+
+    $('#homeToday').innerHTML = `
+      <div class="card-h"><h3>오늘</h3><span class="hint">${today.live ? '집계 중' : ''}</span></div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="k">방문자</div><div class="v">${today.v}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${diff}</div></div>
+        <div class="hero-stat"><div class="k">블스피</div><div class="v">${b.score.toFixed(1)}</div><div class="d flat">${b.grade} · 실측 ${b.optimal3}</div></div>
+        <div class="hero-stat"><div class="k">이웃</div><div class="v">${D.neighbors.current}</div><div class="d flat">${D.neighbors.goal - D.neighbors.current}명 남음</div></div>
+      </div>
+      <div class="goal-row"><span>목표 300명</span><b>${pct.toFixed(0)}%</b></div>
+      <div class="gauge thin"><i style="width:${pct}%;background:var(--point)"></i></div>
+      <div class="mini-note">어제 ${yest.v}명 → 오늘 ${today.v}명 (${diff >= 0 ? '+' : ''}${diff}) · 실측 최적3 ${b.optimal3}점 · 최적+까지 ${b.optimalGap}점</div>
+      <button class="publish-btn ${d.published ? 'done' : ''}" id="btnPublishToday">
+        <span>${d.published ? '✓ 오늘 발행 완료' : '오늘 발행 체크'}</span>
+        <span class="st">1일 1블로그 D+${d.streak}</span>
+      </button>`;
+
+    const kw = $('#homeKw');
+    if (kw) kw.innerHTML = kwTodayHtml(true);
+
+    const order = queueOrder();
+    const items = order.slice(0, 2).map(id => (window.CS_QUEUE || []).find(q => q.id === id)).filter(Boolean);
+    $('#homeQueue').innerHTML = `
+      <div class="card-h"><h3>다음 발행</h3><span class="hint">대기 ${order.length}편</span></div>
+      ${items.length ? items.map((q, i) => `
+        <div class="qitem">
+          <div class="qrank">${i + 1}</div>
+          <div class="qmain">
+            <div class="qtitle">${esc(q.title)}</div>
+            <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span></div>
+            <div class="qacts"><button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button><button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button></div>
+          </div>
+        </div>`).join('') : '<div class="help">대기 원고가 없어요</div>'}
+      <button class="btn ghost block" style="margin-top:10px" data-goto="queue">대기열 전체 보기</button>`;
+
+    const sp = sponsorState();
+    const won = sp.filter(x => x.st === '당첨' || x.st === '업로드');
+    const total = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    const next = sp.filter(x => x.st !== '업로드').slice(0, 1)[0];
+    $('#homeSponsor').innerHTML = `
+      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${dt.getMonth() + 1}월</span></div>
+      <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원 · ${won.length}건</div></div>
+      <div class="mini-note">${next ? `다음 일정 <b>${esc(next.n)}</b> · ${esc(next.date || next.due || '')}` : '예정된 일정이 없어요'}</div>
+      <button class="btn ghost block" style="margin-top:10px" data-goto="sponsor">협찬 관리</button>`;
+  }
+
+  /* ── 대기열 ── */
+  function queueOrder() {
+    const all = (window.CS_QUEUE || []).map(q => q.id);
+    const saved = LS.get('queueOrder', null);
+    if (!saved || !saved.length) return all;
+    const valid = saved.filter(id => all.indexOf(id) >= 0);
+    all.forEach(id => { if (valid.indexOf(id) < 0) valid.push(id); });
+    return valid;
+  }
+  function moveQueue(id, dir) {
+    const order = queueOrder();
+    const i = order.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    order.splice(i, 1); order.splice(j, 0, id);
+    LS.set('queueOrder', order);
+    renderQueue(); renderHome();
+  }
+  function copyQueue(id) {
+    const q = (window.CS_QUEUE || []).find(x => x.id === id); if (!q) return;
+    const text = q.title + '\n\n' + q.body + (q.tags ? '\n\n' + q.tags : '');
+    copyText(text).then(ok => ok && toast('제목·본문·태그 한 번에 복사했어요'));
+  }
+  function editQueue(id) {
+    const q = (window.CS_QUEUE || []).find(x => x.id === id); if (!q) return;
+    $('#eTitle').value = q.title;
+    $('#eBody').value = q.body + (q.tags ? '\n\n' + q.tags : '');
+    $('#dKw').value = q.kw; $('#dType').value = q.type;
+    updateTitleCount(); updateDiag(); saveCurrent(true);
+    goTab('draft');
+    toast('에디터로 불러왔어요');
+  }
+  function renderQueue() {
+    const order = queueOrder();
+    const el = $('#queueList'); if (!el) return;
+    $('#queueCount').textContent = order.length + '편';
+    el.innerHTML = order.map((id, i) => {
+      const q = (window.CS_QUEUE || []).find(x => x.id === id); if (!q) return '';
+      const tagN = q.tags ? q.tags.split(/\s+/).filter(Boolean).length : 0;
+      return `<div class="qitem">
+        <div class="qorder">
+          <button data-q="${q.id}" data-qa="up" ${i === 0 ? 'disabled' : ''}>▲</button>
+          <button data-q="${q.id}" data-qa="down" ${i === order.length - 1 ? 'disabled' : ''}>▼</button>
+        </div>
+        <div class="qmain">
+          <div class="qtitle">${i + 1}. ${esc(q.title)}</div>
+          <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span>${tagN ? `<span>태그 ${tagN}</span>` : ''}</div>
+          <div class="qacts">
+            <button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button>
+            <button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  /* ── 협찬 ── */
+  function sponsorState() {
+    const saved = LS.get('sponsors', null);
+    return (saved && saved.length ? saved : D.sponsors).map(x => Object.assign({}, x));
+  }
+  let spFilter = 'all';
+  function renderSponsor() {
+    const list = sponsorState();
+    const won = list.filter(x => x.st === '당첨' || x.st === '업로드');
+    const total = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    const applying = list.filter(x => x.st === '신청').length;
+    const dt = new Date();
+    $('#sponsorSummary').innerHTML = `
+      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${dt.getMonth() + 1}월 · 비식별 업체 단위</span></div>
+      <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원</div></div>
+      <div class="mini-note">당첨·업로드 ${won.length}건 · 신청 대기 ${applying}건 · 금액 미정은 0원으로 잡혀요</div>`;
+    const view = spFilter === 'all' ? list : list.filter(x => x.st === spFilter);
+    $('#sponsorList').innerHTML = view.length ? view.map((x, i) => `
+      <div class="sp-row">
+        <div class="sp-main">
+          <div class="sp-name">${esc(x.n)}</div>
+          <div class="sp-meta">${esc(x.ch || '')}${x.date ? ' · ' + esc(x.date) : ''}${x.due && x.due !== '-' ? ' · 마감 ' + esc(x.due) : ''}${x.note ? ' · ' + esc(x.note) : ''}</div>
+        </div>
+        <div class="sp-amt">${x.amt ? num(x.amt) + '원' : '금액 미정'}</div>
+        <button class="st-chip st-${x.st}" data-sp="${esc(x.n)}">${x.st}</button>
+      </div>`).join('') : '<div class="help">해당 상태가 없어요</div>';
+  }
+  function cycleSponsor(name) {
+    const list = sponsorState();
+    const it = list.find(x => x.n === name); if (!it) return;
+    const order = ['신청', '당첨', '업로드'];
+    it.st = order[(order.indexOf(it.st) + 1) % order.length];
+    LS.set('sponsors', list);
+    renderSponsor(); renderHome();
+    toast(it.st + ' 단계로 바꿨어요');
+  }
+
+  /* ── 벤치마크 ── */
+  function renderBench() {
+    const b = D.benchmark;
+    $('#benchVersion').textContent = b.version + ' 기준';
+    $('#benchList').innerHTML = b.patterns.map(x => `
+      <div class="bench"><h4>${esc(x.h)}</h4><p>${esc(x.d)}</p><em>${esc(x.e)}</em></div>`).join('');
+    $('#benchCases').innerHTML = b.cases.map(x => `
+      <div class="bench-case">
+        <span class="tag ${x.tag === '분석' ? 'an' : ''}">${esc(x.tag)}</span>
+        <div><b>${esc(x.h)}</b><span>${esc(x.d)}</span></div>
+      </div>`).join('');
+  }
+
   /* ══════════ 초기화 ══════════ */
   function init() {
     renderKeywords(); renderRefs(); renderDropped(); buildDatalist();
     loadCurrent(); updateTitleCount(); updateTitleIdeas(); updateDiag();
-    renderIndex(); renderRoutine();
+    renderIndex(); renderRoutine(); renderDayBadge();
+    renderHome(); renderKwToday(); renderQueue(); renderSponsor(); renderBench();
+    setWriteView('draft'); setGrowthView('sponsor');
     if (LS.get('lock', null)) { $('#lockScreen').classList.add('on'); renderPin(); }
     if (window.CS_STUDIO) window.CS_STUDIO.init();
     const c = LS.get('current', null);
     if (c && c.body) $('#eBody').value = c.body;
     updateDiag();
+    bindHomeEvents();
+  }
+
+  function bindHomeEvents() {
+    document.addEventListener('click', e => {
+      const goto = e.target.closest('[data-goto]');
+      if (goto) { goTab(goto.dataset.goto); return; }
+      if (e.target.closest('#btnPublishToday')) { togglePublish(); return; }
+      const tk = e.target.closest('[data-tk]');
+      if (tk) {
+        const k = kwTodayPick();
+        if (tk.dataset.tk === 'copy') { copyText((k.titles || [])[0] || k.k).then(ok => ok && toast('제목을 복사했어요')); }
+        else { $('#dKw').value = k.k; $('#dType').value = pickType(k.k, k.cat); $('#dTitle').value = (k.titles || [])[0] || ''; updateTitleCount(); goTab('draft'); toast('원고 탭으로 키워드를 넘겼어요'); }
+        return;
+      }
+      const q = e.target.closest('[data-q]');
+      if (q) {
+        const a = q.dataset.qa;
+        if (a === 'copy') copyQueue(q.dataset.q);
+        else if (a === 'edit') editQueue(q.dataset.q);
+        else if (a === 'up') moveQueue(q.dataset.q, -1);
+        else if (a === 'down') moveQueue(q.dataset.q, 1);
+        return;
+      }
+      const sp = e.target.closest('[data-sp]');
+      if (sp) { cycleSponsor(sp.dataset.sp); return; }
+    });
+    $('#spFilter').addEventListener('click', e => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      spFilter = b.dataset.st;
+      $$('#spFilter .chip').forEach(c => c.classList.toggle('on', c === b));
+      renderSponsor();
+    });
+    $('#btnAddSponsor').addEventListener('click', () => {
+      const n = $('#spName').value.trim();
+      if (!n) { toast('업체명을 넣어 주세요'); return; }
+      const list = sponsorState();
+      list.unshift({
+        n, ch: $('#spChannel').value.trim(), amt: Number($('#spAmount').value) || 0,
+        st: $('#spStatus').value, date: $('#spDate').value.trim(), due: '-', note: $('#spNote').value.trim()
+      });
+      LS.set('sponsors', list);
+      ['#spName', '#spChannel', '#spAmount', '#spDate', '#spNote'].forEach(s => $(s).value = '');
+      renderSponsor(); renderHome(); toast('협찬을 추가했어요');
+    });
+    $('#btnCopyAll').addEventListener('click', async () => {
+      const title = $('#eTitle').value.trim();
+      const body = $('#eBody').value.trim();
+      if (!title && !body) { toast('원고가 비어 있어요'); return; }
+      const ok = await copyText([title, '', body].filter((x, i) => i > 0 || x).join('\n'));
+      if (ok) toast('제목·본문·태그를 한 번에 복사했어요');
+    });
   }
   init();
-  window.CS_APP = { analyze, draftInput, goTab, toast, LS, get genCache() { return genCache; } };
+  window.CS_APP = { analyze, draftInput, goTab, setWriteView, setGrowthView, toast, LS, get genCache() { return genCache; } };
 })();
