@@ -586,16 +586,75 @@ window.CS_STUDIO = (function () {
   let lastBlob = null;
 
   const isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent || '');
-  function pickMime() {
+  function pickMime(audio) {
     if (typeof MediaRecorder === 'undefined') return '';
     const fmt = ($('#vidFmt') && $('#vidFmt').value) || 'auto';
-    const mp4 = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
-    const webm = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mp4 = audio
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
+      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
+    const webm = audio
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     const cands = fmt === 'mp4' ? mp4.concat(webm)
       : fmt === 'webm' ? webm.concat(mp4)
       : (isSafari ? mp4.concat(webm) : webm.concat(mp4));
     for (const c of cands) { try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
     return '';
+  }
+
+  /* ── 효과음 · 읽어주기 ── */
+  function startAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+      const master = ctx.createGain(); master.gain.value = 1;
+      const dest = ctx.createMediaStreamDestination();
+      master.connect(dest);
+      return { ctx, master, dest, track: dest.stream.getAudioTracks()[0] };
+    } catch (e) { return null; }
+  }
+  function sfxPop(a, at) {
+    const { ctx, master } = a;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(620, at);
+    o.frequency.exponentialRampToValueAtTime(980, at + 0.09);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.32, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+    o.connect(g); g.connect(master);
+    o.start(at); o.stop(at + 0.24);
+  }
+  function sfxSweep(a, at) {
+    const { ctx, master } = a;
+    const len = Math.floor(ctx.sampleRate * 0.34);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(900, at); bp.frequency.exponentialRampToValueAtTime(2600, at + 0.3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.22, at + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.33);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(at); src.stop(at + 0.35);
+  }
+  let ttsTimer = null;
+  function stopTTS() {
+    clearTimeout(ttsTimer);
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function speak(text) {
+    try {
+      if (!window.speechSynthesis || !text) return;
+      const u = new SpeechSynthesisUtterance(text.slice(0, 90));
+      u.lang = 'ko-KR'; u.rate = 1.02; u.pitch = 1;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
   }
 
   async function collectFrames() {
@@ -697,8 +756,18 @@ window.CS_STUDIO = (function () {
     const showSub = $('#vidSub').value === '1';
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
-    const stream = cv.captureStream(30);
-    const mime = pickMime();
+    const canvasStream = cv.captureStream(30);
+    const sfx = ($('#vidSfx') && $('#vidSfx').value) || 'none';
+    const ttsOn = ($('#vidTts') && $('#vidTts').value) === '1';
+    let audio = null;
+    if (sfx !== 'none' || ttsOn) {
+      audio = startAudio();
+      if (!audio) window.CS_APP.toast('이 브라우저에서 오디오를 만들 수 없어 무음으로 진행해요');
+    }
+    const stream = new MediaStream();
+    canvasStream.getVideoTracks().forEach(t => stream.addTrack(t));
+    if (audio && sfx !== 'none' && audio.track) stream.addTrack(audio.track);
+    const mime = pickMime(!!(audio && sfx !== 'none'));
     let rec;
     try {
       rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: Math.round(W * H * 4.5) } : { videoBitsPerSecond: Math.round(W * H * 4.5) });
@@ -729,6 +798,8 @@ window.CS_STUDIO = (function () {
       a.textContent = '영상 저장 (' + (blob.size / 1024 / 1024).toFixed(1) + 'MB)';
       $('#btnShareVideo').disabled = false;
       bar.style.width = '100%';
+      stopTTS();
+      try { if (audio && audio.ctx) audio.ctx.close(); } catch (e) {}
       const elapsed = (performance.now() - (state.startedAt || performance.now())) / 1000;
       state.lastElapsed = elapsed;
       status.textContent = '완성! ' + state.videoExt.toUpperCase() + ' · ' + Math.round(blob.size / 1024) + 'KB · 녹화 ' + elapsed.toFixed(1) + '초 · 미리보기에서 확인하세요';
@@ -749,6 +820,22 @@ window.CS_STUDIO = (function () {
     rec.start(120);
     state.rec = rec;
     state.startedAt = performance.now();
+    // 효과음 예약 (컷 전환마다)
+    if (audio && sfx !== 'none') {
+      const t0 = audio.ctx.currentTime + 0.08;
+      frames.forEach((f, i) => {
+        if (i === 0) return;
+        const at = t0 + (i * per) / 1000;
+        try { if (sfx === 'pop') sfxPop(audio, at); else sfxSweep(audio, at); } catch (e) {}
+      });
+    }
+    // 읽어주기: 컷마다 자막을 소리로 (파일에는 담기지 않는 미리보기)
+    if (ttsOn) {
+      frames.forEach((f, i) => {
+        if (!f.caption) return;
+        setTimeout(() => { if (state.recording) speak(f.caption); }, i * per);
+      });
+    }
     const composed = frames.map(f => composeFrame(f, W, H, showSub));
     const t0 = performance.now();
     const total = frames.length * per;
@@ -874,6 +961,7 @@ window.CS_STUDIO = (function () {
     $('#btnRecord').addEventListener('click', record);
     $('#btnStop').addEventListener('click', () => {
       state.recording = false;
+      stopTTS();
       try { if (state.rec && state.rec.state !== 'inactive') state.rec.stop(); } catch (e) {}
       $('#recStatus').textContent = '녹화를 멈췄어요. 만든 데까지 저장됩니다.';
     });
