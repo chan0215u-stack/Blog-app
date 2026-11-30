@@ -361,9 +361,9 @@ window.CS_STUDIO = (function () {
       const bodyText = rest.join(' ');
       const restTop = top + lh * keyFit.lines.length + 34;
       const room = (y + h - 44) - restTop;
-      const linesMax = Math.max(1, Math.floor(room / 50));
+      const linesMax = Math.max(1, Math.floor(room / 52));
       if (linesMax >= 1) {
-        const b = fit(c, bodyText, maxW, Math.min(6, linesMax), 32, 22, 500, false);
+        const b = fit(c, bodyText, maxW, Math.min(5, linesMax), 33, 26, 500, false);
         c.fillStyle = st.sub; c.font = font(500, b.size, false);
         drawLines(c, b.lines, x + padX, restTop, b.size * 1.6);
       }
@@ -1080,6 +1080,9 @@ window.CS_STUDIO = (function () {
           s.layout = b.dataset.lay;
           prepSlide(s);
           repaintCard(cv, s, i);
+          if (b.dataset.lay !== 'auto' && b.dataset.lay !== 'plain' && s.lt === 'plain' && window.CS_APP && window.CS_APP.toast) {
+            window.CS_APP.toast('이 카드에는 | 표가 없어서 일반으로 그려요');
+          }
           Array.from(bar.querySelectorAll('[data-lay]')).forEach(x => x.classList.toggle('on', x === b));
           const lab = bar.querySelector('.lay-now');
           if (lab) lab.textContent = layLabel(s);

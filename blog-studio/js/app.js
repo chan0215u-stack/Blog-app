@@ -362,7 +362,7 @@
     const pool = realLines(text);
     const nums = pool.filter(hasNum);
     const soft = pool.filter(l => !hasNum(l));
-    const caveat = pool.filter(l => /(다만|아쉽|단점|주의|조심|번거|불편|걱정|대신|놓치)/.test(l));
+    const caveat = pool.filter(l => /(다만|아쉽|단점|주의|조심|번거|불편|걱정|놓치)/.test(l));
     const asks = pool.filter(l => /\?\s*$/.test(l));
     const ask = asks[0] || (d.q && d.q[0]) || defaultAsk(d);
     const link = '자세한 건 첫 댓글 링크에 있어요.';
@@ -407,8 +407,9 @@
          name ? '저도 그중 하나였는데 ' + name + ' 쪽으로 정리했어요.' : '저도 그중 하나였어요.']
       : [kw ? '요즘 ' + kw + ' 검색하시는 분들 많죠.' : '요즘 이것저것 찾아보고 있어요.',
          '저도 필요해서 이번에 정리해 봤어요.'];
-    const bMid = [first, second, numLine]
-      .filter(l => l)
+    /* 수다형은 첫 문장이 인사말과 겹치니 두 번째 문장부터 */
+    const bMid = [second, numLine]
+      .filter(l => l && l !== first)
       .map(l => shorten(l, 68))
       .filter((v, i, arr) => arr.indexOf(v) === i)
       .slice(0, 2);
