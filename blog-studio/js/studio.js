@@ -332,7 +332,7 @@ window.CS_STUDIO = (function () {
     const accent = st.accent || '#17181C';
     const sents = sentenceSplit(proseOnly(s.body)).map(function (t) { return t.trim(); }).filter(Boolean);
     if (!sents.length) return drawCheck(c, st, s, area);
-    let keyIdx = sents.findIndex(function (t) { return WARN_RE.test(t); });
+    let keyIdx = sents.findIndex(function (t) { return WARN_STRONG.test(t) || WARN_START.test(t.trim()); });
     if (keyIdx < 0) keyIdx = 0;
     const key = sents[keyIdx];
     const rest = sents.filter(function (_, i) { return i !== keyIdx; });
