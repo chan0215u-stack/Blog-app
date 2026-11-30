@@ -323,6 +323,84 @@ window.CS_STUDIO = (function () {
         c.fillText('CHAN ARCHIVE / ' + state.topic, 112, SZ - 124);
         c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 112, SZ - 124);
       }
+    },
+    label: {
+      name: '파스텔 라벨 박스', desc: '감성 · 일상 · 정보', topic: 'DAILY',
+      bg: '#FCE7ED', ink: '#3A2A30', sub: '#6B5560', accent: '#E06A8B', frame: '#F3CBD6', serif: false,
+      cover(c, s) {
+        const g = c.createLinearGradient(0, 0, SZ, SZ);
+        g.addColorStop(0, '#FDE9EF'); g.addColorStop(1, '#F8D9E4');
+        c.fillStyle = g; c.fillRect(0, 0, SZ, SZ);
+        c.fillStyle = 'rgba(255,255,255,.72)';
+        let row = 0;
+        for (let y = 64; y < SZ; y += 54, row++) {
+          for (let x = (row % 2 ? 70 : 97); x < SZ; x += 54) { c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill(); }
+        }
+        const kw = stripEmoji(s.kicker || this.topic).slice(0, 18);
+        c.font = font(700, 30, false); c.textAlign = 'center';
+        const kwW = Math.min(SZ - 220, c.measureText(kw).width + 70);
+        c.save(); c.shadowColor = 'rgba(160,90,110,.18)'; c.shadowBlur = 24; c.shadowOffsetY = 8;
+        c.fillStyle = '#FFFFFF'; rr(c, (SZ - kwW) / 2, 140, kwW, 62, 31); c.fill(); c.restore();
+        c.fillStyle = this.accent; c.fillText(kw, SZ / 2, 182);
+
+        const t = fit(c, s.title, SZ - 340, 3, 76, 46, 800, false);
+        c.font = font(800, t.size, false);
+        let maxW = 0;
+        t.lines.forEach(l => { maxW = Math.max(maxW, c.measureText(l).width); });
+        const boxW = Math.min(SZ - 120, maxW + 108);
+        const lh = t.size * 1.34;
+        const boxH = t.lines.length * lh + 66;
+        const boxY = 250;
+        c.save(); c.shadowColor = 'rgba(160,90,110,.22)'; c.shadowBlur = 34; c.shadowOffsetY = 12;
+        c.fillStyle = '#FFFFFF'; rr(c, (SZ - boxW) / 2, boxY, boxW, boxH, 34); c.fill(); c.restore();
+        c.fillStyle = this.ink; c.textAlign = 'center';
+        t.lines.forEach((l, i) => c.fillText(l, SZ / 2, boxY + 52 + t.size * 0.86 + i * lh));
+
+        if (s.sub) {
+          const b = fit(c, s.sub, SZ - 260, 2, 33, 24, 500, false);
+          c.fillStyle = this.sub; c.font = font(500, b.size, false);
+          const sy = boxY + boxH + 60;
+          b.lines.forEach((l, i) => c.fillText(l, SZ / 2, sy + i * b.size * 1.6));
+        }
+        c.textAlign = 'left'; c.fillStyle = this.accent; c.font = font(800, 28, false);
+        c.fillText('챈카이브', 84, SZ - 86);
+        c.textAlign = 'right'; c.fillStyle = this.sub; c.font = font(600, 23, false);
+        c.fillText('CHAN ARCHIVE / ' + state.topic, SZ - 84, SZ - 86);
+      },
+      content(c, s, i, total) {
+        const g = c.createLinearGradient(0, 0, 0, SZ);
+        g.addColorStop(0, '#FDEAF0'); g.addColorStop(1, '#F9DEE7');
+        c.fillStyle = g; c.fillRect(0, 0, SZ, SZ);
+        c.fillStyle = 'rgba(255,255,255,.66)';
+        let row = 0;
+        for (let y = 50; y < SZ; y += 54, row++) {
+          for (let x = (row % 2 ? 62 : 89); x < SZ; x += 54) { c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
+        }
+        c.font = font(800, 34, false); c.textAlign = 'center';
+        const num = String(i).padStart(2, '0');
+        const nw = c.measureText(num).width + 60;
+        c.fillStyle = this.accent; rr(c, 96, 112, nw, 58, 29); c.fill();
+        c.fillStyle = '#fff'; c.fillText(num, 96 + nw / 2, 152);
+
+        const h = fit(c, s.heading, SZ - 340, 2, 62, 40, 800, false);
+        c.font = font(800, h.size, false);
+        let hw = 0; h.lines.forEach(l => { hw = Math.max(hw, c.measureText(l).width); });
+        const hBoxW = Math.min(SZ - 150, hw + 96);
+        const hBoxH = h.lines.length * h.size * 1.3 + 56;
+        const hY = 236;
+        c.save(); c.shadowColor = 'rgba(160,90,110,.2)'; c.shadowBlur = 28; c.shadowOffsetY = 10;
+        c.fillStyle = '#FFFFFF'; rr(c, 96, hY, hBoxW, hBoxH, 30); c.fill(); c.restore();
+        c.fillStyle = this.ink; c.textAlign = 'center';
+        h.lines.forEach((l, k) => c.fillText(l, 96 + hBoxW / 2, hY + 40 + h.size * 0.8 + k * h.size * 1.3));
+
+        const top = hY + hBoxH + 52;
+        const b = fit(c, s.body, SZ - 200, 9, 39, 29, 500, false);
+        c.fillStyle = '#4A3740'; c.font = font(500, b.size, false); c.textAlign = 'left';
+        drawLines(c, b.lines, 100, top, b.size * 1.8);
+        c.fillStyle = this.sub; c.font = font(600, 23, false); c.textAlign = 'left';
+        c.fillText('CHAN ARCHIVE / ' + state.topic, 100, SZ - 82);
+        c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 100, SZ - 82);
+      }
     }
   };
 
@@ -627,6 +705,29 @@ window.CS_STUDIO = (function () {
     o.connect(g); g.connect(master);
     o.start(at); o.stop(at + 0.24);
   }
+  function sfxTok(a, at) {
+    const { ctx, master } = a;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1180, at);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.28, at + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.075);
+    o.connect(g); g.connect(master);
+    o.start(at); o.stop(at + 0.09);
+  }
+  function sfxPpyak(a, at) {
+    const { ctx, master } = a;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1500, at);
+    o.frequency.exponentialRampToValueAtTime(760, at + 0.1);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.3, at + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.115);
+    o.connect(g); g.connect(master);
+    o.start(at); o.stop(at + 0.14);
+  }
   function sfxSweep(a, at) {
     const { ctx, master } = a;
     const len = Math.floor(ctx.sampleRate * 0.34);
@@ -738,6 +839,31 @@ window.CS_STUDIO = (function () {
   function drawCaption(c, text, W, H, mode) {
     if (!text) return;
     c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (mode === 'label') {
+      /* 감성 라벨 박스형: 파스텔/화이트 둥근 박스 + 진한 글씨 */
+      let fs = Math.round(W * 0.048);
+      c.font = font(800, fs, false);
+      let l = lines(c, text, W * 0.74).slice(0, 2);
+      while (l.join('').length > 60 && fs > 20) { fs -= 2; c.font = font(800, fs, false); l = lines(c, text, W * 0.74).slice(0, 2); }
+      let mw = 0; l.forEach(x => { mw = Math.max(mw, c.measureText(x).width); });
+      const bw = Math.min(W * 0.9, mw + W * 0.09);
+      const bh = l.length * fs * 1.34 + W * 0.05;
+      const by = H * 0.13;
+      c.save();
+      c.shadowColor = 'rgba(0,0,0,0.22)'; c.shadowBlur = W * 0.02; c.shadowOffsetY = W * 0.006;
+      c.fillStyle = 'rgba(255,255,255,0.94)';
+      rr(c, (W - bw) / 2, by, bw, bh, W * 0.028); c.fill();
+      c.restore();
+      c.fillStyle = '#2B2327';
+      const mm2 = /^(.*?)\s*(\([^)]*\))\s*$/.exec(text);
+      l.forEach((t, i) => c.fillText(t, W / 2, by + W * 0.025 + fs * 0.7 + i * fs * 1.34));
+      if (mm2 && mm2[2] && l.length === 1) {
+        c.font = font(600, Math.round(fs * 0.72), false);
+        c.fillStyle = 'rgba(43,35,39,.62)';
+        c.fillText(mm2[2], W / 2, by + bh - W * 0.012);
+      }
+      return;
+    }
     if (mode === 'box') {
       let fs = Math.round(W * 0.05);
       c.font = font(800, fs, false);
@@ -750,21 +876,36 @@ window.CS_STUDIO = (function () {
       c.fillText(text, W / 2, H * 0.83);
       return;
     }
+    /* 메인 자막 + (괄호 속마음) 서브줄 */
+    const mm = /^(.*?)\s*(\([^)]*\))\s*$/.exec(text);
+    const main = mm && mm[1] ? mm[1].trim() : (mm ? '' : text);
+    const sub = mm ? mm[2] : '';
     let fs = Math.round(W * 0.042);
     c.font = font(600, fs, false);
-    while (c.measureText(text).width > W * 0.86 && fs > 14) { fs -= 1; c.font = font(600, fs, false); }
-    const y = H * 0.80;
+    const fitOne = (t, size) => { while (c.measureText(t).width > W * 0.86 && size > 14) { size -= 1; c.font = font(600, size, false); } return size; };
+    if (main) fs = fitOne(main, fs);
+    const y = H * 0.795;
     c.save();
     c.lineJoin = 'round';
     c.lineWidth = Math.max(2.5, W * 0.0075);
-    c.strokeStyle = 'rgba(0,0,0,0.55)';
+    c.strokeStyle = 'rgba(0,0,0,0.52)';
     c.shadowColor = 'rgba(0,0,0,0.4)';
     c.shadowBlur = W * 0.012;
     c.shadowOffsetY = W * 0.004;
-    c.strokeText(text, W / 2, y);
+    if (main) c.strokeText(main, W / 2, y);
     c.shadowBlur = 0; c.shadowOffsetY = 0;
     c.fillStyle = '#FFFFFF';
-    c.fillText(text, W / 2, y);
+    if (main) c.fillText(main, W / 2, y);
+    if (sub) {
+      const sfs = Math.round(fs * 0.82);
+      c.font = font(500, sfs, false);
+      const sy = main ? y + fs * 1.32 : y;
+      c.lineWidth = Math.max(2, W * 0.006);
+      c.strokeStyle = 'rgba(0,0,0,0.45)';
+      c.strokeText(sub, W / 2, sy);
+      c.fillStyle = 'rgba(255,255,255,0.9)';
+      c.fillText(sub, W / 2, sy);
+    }
     c.restore();
   }
 
@@ -782,7 +923,7 @@ window.CS_STUDIO = (function () {
       drawZoom(c, next, W, H, 1);
       c.restore();
     }
-    if (subMode !== '0' && caption) drawCaption(c, caption, W, H, subMode === '2' ? 'box' : 'reel');
+    if (subMode !== '0' && caption) drawCaption(c, caption, W, H, subMode === '2' ? 'label' : 'reel');
   }
 
   async function record() {
@@ -870,7 +1011,12 @@ window.CS_STUDIO = (function () {
       frames.forEach((f, i) => {
         if (i === 0) return;
         const at = t0 + (i * per) / 1000;
-        try { if (sfx === 'pop') sfxPop(audio, at); else sfxSweep(audio, at); } catch (e) {}
+        try {
+          if (sfx === 'pop') sfxPop(audio, at);
+          else if (sfx === 'tok') sfxTok(audio, at);
+          else if (sfx === 'ppyak') sfxPpyak(audio, at);
+          else if (sfx === 'sweep') sfxSweep(audio, at);
+        } catch (e) {}
       });
     }
     // 읽어주기: 컷마다 자막을 소리로 (파일에는 담기지 않는 미리보기)
