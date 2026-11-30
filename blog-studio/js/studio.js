@@ -763,6 +763,11 @@ window.CS_STUDIO = (function () {
     const mode = $('#vidSrcTabs .on').dataset.vsrc;
     const out = [];
     if (mode === 'cards') {
+      if (!state.slides.length && !$('#sTitle').value.trim() && !$('#sBody').value.trim()) {
+        const t = ($('#eTitle') && $('#eTitle').value) || ($('#dTitle') && $('#dTitle').value) || '';
+        const b = ($('#eBody') && $('#eBody').value) || '';
+        if (b.trim()) { $('#sTitle').value = t; $('#sBody').value = b; }
+      }
       if (!state.slides.length) buildAndPaint();
       state.slides.forEach((s, i) => {
         const cv = renderSlide(s, i, state.slides.length);
