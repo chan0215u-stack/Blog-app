@@ -45,7 +45,7 @@ window.CS_STUDIO = (function () {
             out[out.length - 1] = out[out.length - 1] + ch;
             continue;
           }
-          if (ch === ' ') { out.push(cur.trim()); continue; }
+          if (ch === ' ') { out.push(cur.trim()); cur = ''; continue; }
           out.push(cur.trim());
           cur = ch;
         } else cur = test;
@@ -325,6 +325,14 @@ window.CS_STUDIO = (function () {
     return /(·|위치|메뉴|가격|후기|정리|정보|비교|기준|방법|혜택|신청|주의|마무리|팁|코스|동선|스펙|관리|세탁|전기|대상|금액|조건|추천|준비)/.test(line);
   }
 
+  function cutSentence(s, max) {
+    s = stripEmoji(s);
+    if (s.length <= max) return s;
+    const slice = s.slice(0, max);
+    const i = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'));
+    if (i > max * 0.45) return slice.slice(0, i + 1);
+    return slice.replace(/\s+\S*$/, '') + '…';
+  }
   function buildSlides(title, body, count) {
     const raw = String(body || '').replace(/\r/g, '').split('\n');
     const blocks = []; let cur = [];
@@ -362,8 +370,17 @@ window.CS_STUDIO = (function () {
 
     const need = Math.max(1, count - 1);
     while (sections.length > need) {
-      const last = sections.pop();
-      sections[sections.length - 1].body += ' ' + last.heading + ' ' + last.body;
+      let idx = 1;
+      for (let i = 1; i < sections.length - 1; i++) {
+        if (sections[i].body.length < sections[idx].body.length) idx = i;
+      }
+      if (sections.length < 3) idx = sections.length - 1;
+      const sec = sections[idx];
+      const prev = sections[Math.max(0, idx - 1)];
+      if (prev && prev !== sec) {
+        prev.body += '\n' + sec.heading + ' — ' + sec.body;
+        sections.splice(idx, 1);
+      } else break;
     }
     while (sections.length < need && sections.length < 6) {
       let bi = 0, max = 0;
@@ -375,11 +392,11 @@ window.CS_STUDIO = (function () {
       sections.splice(bi, 1, { heading: s.heading, body: parts.slice(0, half).join(' ') }, { heading: s.heading + ' 이어서', body: parts.slice(half).join(' ') });
     }
 
-    const titleTxt = stripEmoji(title || '').slice(0, 60) || '제목을 넣어 주세요';
-    const introTxt = stripEmoji(intro).slice(0, 110);
+    const titleTxt = cutSentence(title || '', 60) || '제목을 넣어 주세요';
+    const introTxt = cutSentence(intro, 96);
     const slides = [{ kind: 'cover', kicker: stripEmoji(state.topic), title: titleTxt, sub: introTxt && introTxt !== titleTxt ? introTxt : '' }];
     sections.slice(0, need).forEach(s => {
-      slides.push({ kind: 'content', heading: s.heading, body: stripEmoji(s.body).slice(0, 220) });
+      slides.push({ kind: 'content', heading: stripEmoji(s.heading).slice(0, 30), body: cutSentence(s.body, 190) });
     });
     return slides;
   }
