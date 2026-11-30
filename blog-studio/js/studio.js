@@ -77,7 +77,9 @@ window.CS_STUDIO = (function () {
     }
     ctx.font = font(weight, minSize, serif, family);
     const l = lines(ctx, text, maxW);
-    return { lines: l.slice(0, maxLines), size: minSize };
+    const cut = l.slice(0, maxLines);
+    if (l.length > maxLines && cut.length) cut[cut.length - 1] = cut[cut.length - 1].replace(/\s*$/, '') + '…';
+    return { lines: cut, size: minSize };
   }
   function drawLines(ctx, arr, x, y, lh, align, lastEllipsis) {
     arr.forEach((l, i) => {
@@ -447,7 +449,8 @@ window.CS_STUDIO = (function () {
         drawLines(c, h.lines, 96, 268, h.size * 1.25);
         const top = 268 + h.lines.length * h.size * 1.25 + 40;
         if (!drawBlock(c, this, s, { x: 96, y: top - 20, w: SZ - 200, h: 950 - (top - 20) })) {
-          const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
+          const ml = Math.max(4, Math.floor((950 - top - 40) / 71));
+          const b = fit(c, s.body, SZ - 200, ml, 40, 30, 500, false);
           c.fillStyle = '#3F3931'; c.font = font(500, b.size, false);
           drawLines(c, b.lines, 96, top, b.size * 1.78);
         }
@@ -494,7 +497,8 @@ window.CS_STUDIO = (function () {
         drawLines(c, h.lines, 96, 262, h.size * 1.24);
         const top = 262 + h.lines.length * h.size * 1.24 + 42;
         if (!drawBlock(c, this, s, { x: 96, y: top - 20, w: SZ - 200, h: 950 - (top - 20) })) {
-          const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
+          const ml = Math.max(4, Math.floor((950 - top - 40) / 71));
+          const b = fit(c, s.body, SZ - 200, ml, 40, 30, 500, false);
           c.fillStyle = '#EBDFCD'; c.font = font(500, b.size, false);
           drawLines(c, b.lines, 96, top, b.size * 1.78);
         }
@@ -540,7 +544,8 @@ window.CS_STUDIO = (function () {
         c.fillStyle = '#2A3138'; c.fillRect(96, 320 + h.lines.length * h.size * 1.2 + 2, 84, 6);
         const top = 320 + h.lines.length * h.size * 1.2 + 50;
         if (!drawBlock(c, this, s, { x: 96, y: top - 20, w: SZ - 200, h: 950 - (top - 20) })) {
-          const b = fit(c, s.body, SZ - 200, 9, 40, 30, 500, false);
+          const ml = Math.max(4, Math.floor((950 - top - 40) / 70));
+          const b = fit(c, s.body, SZ - 200, ml, 40, 30, 500, false);
           c.fillStyle = '#DCE3EA'; c.font = font(500, b.size, false);
           drawLines(c, b.lines, 96, top, b.size * 1.76);
         }
@@ -588,7 +593,8 @@ window.CS_STUDIO = (function () {
         c.moveTo(108, 292 + h.lines.length * h.size * 1.22 + 2); c.lineTo(SZ - 108, 292 + h.lines.length * h.size * 1.22 + 2); c.stroke();
         const top = 292 + h.lines.length * h.size * 1.22 + 56;
         if (!drawBlock(c, this, s, { x: 108, y: top - 20, w: SZ - 216, h: 938 - (top - 20) })) {
-          const b = fit(c, s.body, SZ - 216, 9, 39, 29, 500, false);
+          const ml = Math.max(4, Math.floor((938 - top - 40) / 70));
+          const b = fit(c, s.body, SZ - 216, ml, 39, 29, 500, false);
           c.fillStyle = '#4B5058'; c.font = font(500, b.size, false);
           drawLines(c, b.lines, 108, top, b.size * 1.8);
         }
@@ -644,7 +650,8 @@ window.CS_STUDIO = (function () {
         drawLines(c, h.lines, 112, 300, h.size * 1.22);
         const top = 300 + h.lines.length * h.size * 1.22 + 44;
         if (!drawBlock(c, this, s, { x: 112, y: top - 20, w: SZ - 236, h: 924 - (top - 20) })) {
-          const b = fit(c, s.body, SZ - 236, 9, 39, 29, 500, false);
+          const ml = Math.max(4, Math.floor((924 - top - 40) / 70));
+          const b = fit(c, s.body, SZ - 236, ml, 39, 29, 500, false);
           c.fillStyle = '#41536E'; c.font = font(500, b.size, false);
           drawLines(c, b.lines, 112, top, b.size * 1.8);
         }
@@ -724,7 +731,8 @@ window.CS_STUDIO = (function () {
 
         const top = hY + hBoxH + 52;
         if (!drawBlock(c, this, s, { x: 100, y: top - 20, w: SZ - 200, h: 946 - (top - 20) })) {
-          const b = fit(c, s.body, SZ - 200, 9, 39, 29, 500, false);
+          const ml = Math.max(4, Math.floor((946 - top - 40) / 70));
+          const b = fit(c, s.body, SZ - 200, ml, 39, 29, 500, false);
           c.fillStyle = '#4A3740'; c.font = font(500, b.size, false); c.textAlign = 'left';
           drawLines(c, b.lines, 100, top, b.size * 1.8);
         }
@@ -865,8 +873,12 @@ window.CS_STUDIO = (function () {
       const table = lines.filter(isTableLine);
       const allProse = lines.filter(l => !isTableLine(l));
       /* 일반 카드는 글씨가 작아지지 않게 짧게, 주의·강조 카드만 문장을 조금 더 담아요 */
-      const prose = budget(allProse, 215, true);
-      const lay = allProse.length ? detectLayout(sec.heading, prose.join('\n')) : 'plain';
+      const prose = budget(allProse, 155, true);
+      let lay = allProse.length ? detectLayout(sec.heading, prose.join('\n')) : 'plain';
+      if (lay === 'note' && prose.join('').length < 200) {
+        const longer = budget(allProse, 270, true);
+        if (detectLayout(sec.heading, longer.join('\n')) === 'note') lay = 'note';
+      }
       if (table.length >= 2) {
         cards.push({ heading: sec.heading, body: table.join('\n'), table: true });
         if (prose.join(' ').replace(/\s/g, '').length >= 40) {
