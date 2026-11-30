@@ -488,7 +488,8 @@ window.CS_STUDIO = (function () {
     const introTxt = cutSentence(intro, 96);
     const slides = [{ kind: 'cover', kicker: stripEmoji(state.kicker || state.topic), title: titleTxt, sub: introTxt && introTxt !== titleTxt ? introTxt : '' }];
     sections.slice(0, need).forEach(s => {
-      slides.push({ kind: 'content', heading: stripEmoji(s.heading).slice(0, 30), body: cutSentence(s.body, 190) });
+      const cleanBody = s.body.replace(/https?:\/\/\S+/g, '').replace(/#\S+/g, '').replace(/\s{2,}/g, ' ').trim();
+      slides.push({ kind: 'content', heading: stripEmoji(s.heading).slice(0, 30), body: cutSentence(cleanBody, 190) });
     });
     return slides;
   }
@@ -765,7 +766,8 @@ window.CS_STUDIO = (function () {
       if (!state.slides.length) buildAndPaint();
       state.slides.forEach((s, i) => {
         const cv = renderSlide(s, i, state.slides.length);
-        const cap = s.kind === 'cover' ? s.title : s.heading;
+        const firstSent = s.kind === 'cover' ? '' : (String(s.body || '').replace(/([.!?])\s+/, '$1|').split('|')[0] || '');
+        const cap = s.kind === 'cover' ? (s.kicker || s.title) : (firstSent.length >= 6 ? firstSent : s.heading);
         out.push({ canvas: cv, caption: stripEmoji(cap), bg: STYLES[state.style].bg });
       });
     } else {
