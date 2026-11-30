@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=Black+Han+Sans&family=Jua&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261201-8">
+<link rel="stylesheet" href="css/app.css?v=20261201-9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2317181C'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FF5A36' font-family='sans-serif' font-weight='900'%3EC%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -130,6 +130,48 @@
 
     <!-- 원고 -->
     <div id="w-draft" class="subview">
+      <details class="card" id="gamzaCard" style="margin-top:12px">
+        <summary>✍️ 감자한테 글 시키기</summary>
+        <p class="help" style="margin:2px 0 12px">사진 장수와 메모만 넣으면, 지금 쓰는 규칙이 다 들어간 프롬프트가 나와요. 복사해서 감자에게 그대로 붙여넣으면 끝.</p>
+        <div class="row">
+          <div class="field"><label>키워드</label><input class="input" id="gzKw" list="kwDatalist" placeholder="예: 역곡역 맛집"></div>
+          <div class="field"><label>주제</label>
+            <select class="select" id="gzType">
+              <option value="food">맛집·식당</option>
+              <option value="cafe">카페·디저트</option>
+              <option value="item">제품·생활템</option>
+              <option value="info">정보·제도</option>
+              <option value="fit">운동·건강</option>
+              <option value="trip">여행·나들이</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field"><label>사진 장수</label><input class="input" id="gzPhotos" type="number" inputmode="numeric" min="0" max="40" placeholder="8"></div>
+          <div class="field"><label>가본 곳인가요?</label>
+            <select class="select" id="gzVisit">
+              <option value="visit">직접 다녀왔어요</option>
+              <option value="info">안 가봤어요 (정보형)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>메모 (가격·느낀 점·속마음)</label>
+          <textarea class="textarea" id="gzMemo" style="min-height:84px" placeholder="가격 8,000원 / 웨이팅 10분 / 바삭함이 남달랐어요 / (칼로리는 우리 보지 말아요..)"></textarea>
+        </div>
+        <div class="field"><label>비교표</label>
+          <select class="select" id="gzTable">
+            <option value="auto">필요하면 3열 표</option>
+            <option value="yes">3열 비교표 꼭</option>
+            <option value="no">표 없이</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn point" id="btnGzCopy">프롬프트 복사</button>
+          <button class="btn ghost" id="btnGzPreview" style="flex:0 0 92px">보기</button>
+        </div>
+        <textarea class="textarea hidden" id="gzOut" style="margin-top:10px;min-height:220px;font-size:12.5px" spellcheck="false"></textarea>
+      </details>
+
       <div class="card" style="margin-top:12px">
         <div class="card-h"><h3>소재 입력</h3><span class="hint">빈칸은 나중에</span></div>
         <div class="field">
@@ -401,7 +443,8 @@
 
     <!-- 협찬 -->
     <div id="g-sponsor" class="subview">
-      <div class="card" id="sponsorSummary" style="margin-top:12px"></div>
+      <div class="card" id="monthCard" style="margin-top:12px"></div>
+      <div class="card" id="sponsorSummary"></div>
       <div class="card">
         <div class="card-h"><h3>진행 현황</h3><span class="hint">탭해서 상태 변경</span></div>
         <div class="chips" id="spFilter">
@@ -489,10 +532,11 @@
         <div class="card-h"><h3>발행 글 순위</h3><span class="hint" id="rankCount"></span></div>
         <div class="rank-list" id="rankList"></div>
         <details style="margin-top:12px">
-          <summary>새 발행 글 추가</summary>
+          <summary>순위 기록 추가</summary>
+          <p class="help" style="margin:8px 0 0">이미 있는 키워드면 이전 순위와 비교해 ▲▼로 기록되고, 새 키워드면 NEW로 추가돼요.</p>
           <div class="row" style="margin-top:8px">
-            <div class="field"><label>키워드</label><input class="input" id="npKw" placeholder="온수역 붕어빵"></div>
-            <div class="field"><label>발행일</label><input class="input" id="npDate" placeholder="12/01"></div>
+            <div class="field"><label>키워드</label><input class="input" id="npKw" list="rankKwList" placeholder="온수역 붕어빵"><datalist id="rankKwList"></datalist></div>
+            <div class="field"><label>측정일</label><input class="input" id="npDate" placeholder="12/01"></div>
           </div>
           <div class="row">
             <div class="field"><label>블로그탭 순위</label><input class="input" id="npBlog" type="number" inputmode="numeric" placeholder="1"></div>
@@ -594,9 +638,10 @@
   </div>
 </div>
 
-<script src="js/data.js?v=20261201-8"></script>
-<script src="js/queue.js?v=20261201-8"></script>
-<script src="js/studio.js?v=20261201-8"></script>
-<script src="js/app.js?v=20261201-8"></script>
+<script src="js/data.js?v=20261201-9"></script>
+<script src="js/queue.js?v=20261201-9"></script>
+<script src="js/queue-extra.js?v=20261201-9"></script>
+<script src="js/studio.js?v=20261201-9"></script>
+<script src="js/app.js?v=20261201-9"></script>
 </body>
 </html>

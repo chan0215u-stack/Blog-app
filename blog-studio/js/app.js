@@ -18,6 +18,15 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const noSpace = t => (t || '').replace(/\s/g, '');
 
+  /* 대기 원고 + 전용 스레드·클립 대본 */
+  const QUEUE_EXTRA = window.CS_QUEUE_EXTRA || {};
+  function queueAll() {
+    return (window.CS_QUEUE || []).map(q => {
+      const x = QUEUE_EXTRA[q.id];
+      return x ? Object.assign({}, q, { thread: x.t || '', comment: x.c || '', clip: x.k || null }) : Object.assign({}, q, { thread: '', comment: '', clip: null });
+    });
+  }
+
   function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms || 1900);
@@ -66,7 +75,7 @@
     });
     if (v === 'index') { renderIndex(); renderChart(); }
     if (v === 'routine') renderRoutine();
-    if (v === 'sponsor') renderSponsor();
+    if (v === 'sponsor') { renderMonthCard(); renderSponsor(); }
     if (v === 'bench') renderBench();
   }
   function goTab(id) {
@@ -964,36 +973,82 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
   });
 
   const customPosts = LS.get('posts', []);
+  const rankLog = LS.get('rankLog', []);
   function allPosts() { return customPosts.concat(D.posts); }
+
+  /* 순위 기록: 기본 발행 기록 + 이후 측정 기록(rankLog)으로 변화 계산 */
+  function rankSeries(p) {
+    const recs = rankLog.filter(r => r.kw === p.kw).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const all = [{ blog: p.blog == null ? null : p.blog, total: p.total == null ? null : p.total, lbl: p.date, base: true }].concat(recs);
+    return { cur: all[all.length - 1], prev: all.length > 1 ? all[all.length - 2] : null };
+  }
+  function rankBadge(p) {
+    const s = rankSeries(p), cur = s.cur, prev = s.prev;
+    if (cur.blog == null) return { cls: 'none', txt: '권외' };
+    if (cur.blog === 1) return { cls: 'first', txt: '1위' };
+    if (!prev) return p.isNew ? { cls: 'new', txt: 'NEW' } : { cls: 'stay', txt: '첫 기록' };
+    if (prev.blog == null) return { cls: 'new', txt: 'NEW' };
+    const d = prev.blog - cur.blog;
+    if (d > 0) return { cls: 'up', txt: '▲' + d };
+    if (d < 0) return { cls: 'down', txt: '▼' + (-d) };
+    return { cls: 'stay', txt: '유지' };
+  }
   function renderRank() {
     const list = allPosts();
-    $('#rankCount').textContent = list.length + '건';
+    let firsts = 0, ups = 0;
     $('#rankList').innerHTML = list.map(p => {
-      const r = p.blog;
-      const rk = r == null ? '<span class="rk none">권외</span>' : `<div class="rk ${r === 1 ? 'first' : ''}">${r}위</div>`;
+      const s = rankSeries(p), cur = s.cur, prev = s.prev;
+      const b = rankBadge(p);
+      if (cur.blog === 1) firsts++;
+      if (b.cls === 'up') ups++;
+      const rk = cur.blog == null
+        ? '<span class="rk none">권외</span>'
+        : `<div class="rk ${cur.blog === 1 ? 'first' : ''}">${cur.blog}위</div>`;
       const url = p.url || (p.id ? ('https://m.blog.naver.com/chan0_0u/' + p.id) : '');
+      const totalTxt = cur.total
+        ? '통합 ' + cur.total + '위' + (prev && prev.total && prev.total !== cur.total ? ` (${prev.total}→${cur.total})` : '')
+        : '';
+      const prevTxt = (prev && prev.blog != null && cur.blog != null && prev.blog !== cur.blog) ? `이전 ${prev.blog}위 · ` : '';
       return `<div class="rank">
         ${rk}
         <div class="body">
-          <div class="kw2">${esc(p.kw)}</div>
-          <div class="meta">${esc(p.date)} · ${p.total ? '통합 ' + p.total + '위 · ' : ''}${esc(p.note || '')}</div>
+          <div class="kw2">${esc(p.kw)}<span class="mv ${b.cls}">${esc(b.txt)}</span></div>
+          <div class="meta">${esc(cur.lbl || p.date)} · ${prevTxt}${totalTxt ? totalTxt + ' · ' : ''}${esc(p.note || '')}</div>
         </div>
         ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">글</a>` : '<span class="go" style="color:var(--ink-3)">메모</span>'}
       </div>`;
-    }).join('');
+    }).join('') || '<div class="help">기록이 없어요</div>';
+    $('#rankCount').textContent = list.length + '건 · 1위 ' + firsts + (ups ? ' · 상승 ' + ups : '');
+    const dl = $('#rankKwList');
+    if (dl) dl.innerHTML = list.map(p => `<option value="${esc(p.kw)}">`).join('');
   }
   $('#btnAddPost').addEventListener('click', () => {
     const kw = $('#npKw').value.trim();
     if (!kw) { toast('키워드를 넣어 주세요'); return; }
     const blog = $('#npBlog').value ? parseInt($('#npBlog').value, 10) : null;
     const total = $('#npTotal').value ? parseInt($('#npTotal').value, 10) : null;
-    customPosts.unshift({
-      kw, date: $('#npDate').value.trim() || '오늘', blog, total,
-      note: $('#npNote').value.trim(), url: $('#npUrl').value.trim() || undefined
+    const d = new Date();
+    const lbl = $('#npDate').value.trim() || (d.getMonth() + 1) + '/' + d.getDate();
+    const key = noSpace(kw);
+    const exist = allPosts().find(p => {
+      const pk = noSpace(p.kw);
+      return pk === key || (key.length >= 4 && pk.indexOf(key) >= 0) || (pk.length >= 4 && key.indexOf(pk) >= 0);
     });
-    LS.set('posts', customPosts);
+    if (exist) {
+      rankLog.push({ kw: exist.kw, ts: Date.now(), lbl, blog, total });
+      LS.set('rankLog', rankLog);
+      renderRank();
+      toast('순위 기록 · ' + exist.kw + ' ' + rankBadge(exist).txt, 2400);
+    } else {
+      customPosts.unshift({
+        kw, date: lbl, blog, total,
+        note: $('#npNote').value.trim(), url: $('#npUrl').value.trim() || undefined, isNew: true
+      });
+      LS.set('posts', customPosts);
+      renderRank();
+      toast('새 글을 NEW로 추가했어요');
+    }
     ['#npKw', '#npDate', '#npBlog', '#npTotal', '#npUrl', '#npNote'].forEach(s => $(s).value = '');
-    renderRank(); toast('순위 보드에 추가했어요');
   });
 
   /* ══════════ 루틴 ══════════ */
@@ -1218,7 +1273,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
   }
 
   function kwTodayPick() {
-    const qKw = (window.CS_QUEUE || []).map(q => q.kw);
+    const qKw = queueAll().map(q => q.kw);
     const list = allKeywords().filter(k => !k.custom);
     const fresh = list.filter(k => !qKw.some(q => q === k.k || q.indexOf(k.k) >= 0 || k.k.indexOf(q) >= 0));
     const ok = (x) => compOf(x) < 1.5 && (x.total || 0) <= 200000 && (x.posts || 0) <= 9000
@@ -1289,7 +1344,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     if (kw) kw.innerHTML = kwTodayHtml(true);
 
     const order = queueOrder();
-    const items = order.slice(0, 2).map(id => (window.CS_QUEUE || []).find(q => q.id === id)).filter(Boolean);
+    const items = order.slice(0, 2).map(id => queueAll().find(q => q.id === id)).filter(Boolean);
     $('#homeQueue').innerHTML = `
       <div class="card-h"><h3>다음 발행</h3><span class="hint">대기 ${order.length}편</span></div>
       ${items.length ? items.map((q, i) => `
@@ -1298,7 +1353,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
           <div class="qmain">
             <div class="qtitle">${esc(q.title)}</div>
             <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span></div>
-            <div class="qacts"><button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button><button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button></div>
+            <div class="qacts"><button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button><button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button><button class="btn xs soft" data-q="${q.id}" data-qa="clip" ${q.clip ? '' : 'disabled'}>🎬 대본</button><button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button></div>
           </div>
         </div>`).join('') : '<div class="help">대기 원고가 없어요</div>'}
       <button class="btn ghost block" style="margin-top:10px" data-goto="queue">대기열 전체 보기</button>`;
@@ -1316,7 +1371,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
 
   /* ── 대기열 ── */
   function queueOrder() {
-    const all = (window.CS_QUEUE || []).map(q => q.id);
+    const all = queueAll().map(q => q.id);
     const saved = LS.get('queueOrder', null);
     if (!saved || !saved.length) return all;
     const valid = saved.filter(id => all.indexOf(id) >= 0);
@@ -1333,12 +1388,12 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     renderQueue(); renderHome();
   }
   function copyQueue(id) {
-    const q = (window.CS_QUEUE || []).find(x => x.id === id); if (!q) return;
+    const q = queueAll().find(x => x.id === id); if (!q) return;
     const text = q.title + '\n\n' + q.body + (q.tags ? '\n\n' + q.tags : '');
     copyText(text).then(ok => ok && toast('제목·본문·태그 한 번에 복사했어요'));
   }
   function editQueue(id) {
-    const q = (window.CS_QUEUE || []).find(x => x.id === id); if (!q) return;
+    const q = queueAll().find(x => x.id === id); if (!q) return;
     $('#eTitle').value = q.title;
     $('#eBody').value = q.body + (q.tags ? '\n\n' + q.tags : '');
     $('#dKw').value = q.kw; $('#dType').value = q.type;
@@ -1351,7 +1406,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const el = $('#queueList'); if (!el) return;
     $('#queueCount').textContent = order.length + '편';
     el.innerHTML = order.map((id, i) => {
-      const q = (window.CS_QUEUE || []).find(x => x.id === id); if (!q) return '';
+      const q = queueAll().find(x => x.id === id); if (!q) return '';
       const tagN = q.tags ? q.tags.split(/\s+/).filter(Boolean).length : 0;
       return `<div class="qitem">
         <div class="qorder">
@@ -1363,11 +1418,199 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
           <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span>${tagN ? `<span>태그 ${tagN}</span>` : ''}</div>
           <div class="qacts">
             <button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button>
+            <button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button>
+            <button class="btn xs soft" data-q="${q.id}" data-qa="clip" ${q.clip ? '' : 'disabled'}>🎬 대본</button>
             <button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button>
           </div>
         </div>
       </div>`;
     }).join('');
+  }
+
+  /* ── 스레드 글 · 클립 대본 ── */
+  function firstComment(q) {
+    const lead = q.comment ? q.comment + '\n' : '';
+    return lead + q.title + '\n' + D.blogUrl;
+  }
+  function openThread(q) {
+    openSheet('🧵 스레드 · ' + q.kw, `
+      <div class="field"><label>본문 <span style="color:var(--ink-3);font-weight:600">${(q.thread || '').split('\n').length}줄</span></label>
+        <textarea class="textarea" id="thBody" style="min-height:170px;font-size:13px" spellcheck="false">${esc(q.thread || '')}</textarea>
+      </div>
+      <div class="field"><label>첫 댓글 틀 <span style="color:var(--ink-3);font-weight:600">발행 후 글 주소로 바꿔 주세요</span></label>
+        <textarea class="textarea" id="thComment" style="min-height:92px;font-size:13px" spellcheck="false">${esc(firstComment(q))}</textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn point" data-thcopy="body" data-q="${q.id}">본문 복사</button>
+        <button class="btn ghost" data-thcopy="both" data-q="${q.id}">본문+첫 댓글</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn soft" data-thcopy="comment" data-q="${q.id}">첫 댓글만 복사</button>
+      </div>
+      <p class="help">본문엔 링크를 빼고, 링크는 첫 댓글에 넣는 방식이에요.</p>`);
+  }
+  function openClipScript(q) {
+    const k = q.clip;
+    if (!k) { toast('이 글에는 아직 대본이 없어요'); return; }
+    openSheet('🎬 클립 대본 · ' + q.kw, `
+      <div class="split-row" style="margin-top:0">
+        <span class="pill-note">9:16</span><span class="pill-note">${k.sec}초</span><span class="pill-note">${k.cuts.length}컷</span>
+      </div>
+      <div class="script" style="margin-top:12px">
+        ${k.cuts.map(c => `<div class="cut"><span class="t">${esc(c[0])}초</span><span class="s">${esc(c[1])}</span></div>`).join('')}
+      </div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn point" data-clipcopy="1" data-q="${q.id}">대본 복사</button>
+        <button class="btn ghost" data-clipto="1" data-q="${q.id}">클립 제작기로 →</button>
+      </div>
+      <p class="help">클립 제작기로 넘기면 컷 자막이 한 줄씩 들어가요. 사진만 고르고 생성하면 돼요.</p>`);
+  }
+  function clipScriptText(q) {
+    if (!q.clip) return '';
+    return q.clip.cuts.map(c => c[0] + '초 · ' + c[1]).join('\n');
+  }
+  function queueToClip(q) {
+    if (!q.clip) { toast('대본이 없어요'); return; }
+    const tpl = D.templates[q.type] || D.templates.item;
+    try { if (window.CS_STUDIO) window.CS_STUDIO.setSource(q.title, q.body, tpl.topic, q.kw); } catch (e) {}
+    const caps = $('#photoCaptions');
+    if (caps) caps.value = q.clip.cuts.map(c => c[1]).join('\n');
+    $$('#vidSrcTabs button').forEach(b => b.classList.toggle('on', b.dataset.vsrc === 'photos'));
+    const photos = $('#vidPhotos'); if (photos) photos.classList.remove('hidden');
+    closeSheet();
+    goTab('clip');
+    toast('클립 탭으로 넘겼어요 · 사진 고르고 생성만 누르면 돼요', 2600);
+  }
+
+  /* ── 월간 성적표 ── */
+  const EARN_DEFAULT = {
+    months: [
+      { m: '7월', v: 442 }, { m: '8월', v: 2442 }, { m: '9월', v: 3999 },
+      { m: '10월', v: 1355 }, { m: '11월', v: 5900 }, { m: '12월', v: 0 }
+    ],
+    etc: 9700
+  };
+  function earnState() {
+    const s = LS.get('earnings', null);
+    if (s && Array.isArray(s.months) && s.months.length) return s;
+    return JSON.parse(JSON.stringify(EARN_DEFAULT));
+  }
+  function renderMonthCard() {
+    const el = $('#monthCard'); if (!el) return;
+    const st = earnState();
+    const months = st.months;
+    let latest = months[0], latestIdx = 0;
+    months.forEach((x, i) => { if (Number(x.v) > 0) { latest = x; latestIdx = i; } });
+    const ads = Number(latest.v) || 0;
+    const won = sponsorState().filter(x => x.st === '당첨' || x.st === '업로드');
+    const sp = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    const etc = Number(st.etc) || 0;
+    const total = ads + sp + etc;
+    const maxV = Math.max.apply(null, months.map(x => Number(x.v) || 0).concat([1]));
+    const bars = months.map((x, i) => {
+      const v = Number(x.v) || 0;
+      const h = v ? Math.max(6, Math.round(v / maxV * 44)) : 2;
+      return `<div class="mcol${i === latestIdx ? ' now' : ''}"><span class="vl">${v ? num(v) : '–'}</span><span class="bar" style="height:${h}px"></span><span class="lb">${esc(x.m)}</span></div>`;
+    }).join('');
+    const dt = new Date();
+    const firsts = allPosts().filter(p => rankSeries(p).cur.blog === 1).length;
+    const monthInputs = idx => idx.map(i => {
+      const x = months[i]; if (!x) return '';
+      return `<div class="field" style="margin-bottom:0"><label>${esc(x.m)}</label><input class="input" data-earn="${i}" type="number" inputmode="numeric" value="${Number(x.v) || ''}" placeholder="0"></div>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="card-h"><h3>월간 성적표</h3><span class="hint">${dt.getFullYear()}년 ${dt.getMonth() + 1}월</span></div>
+      <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원 · 이번 달 수익+절약</div></div>
+      <div class="earn-grid">
+        <div class="earn"><div class="k">애드포스트</div><div class="v">${num(ads)}</div><div class="s">${esc(latest.m)} 정산</div></div>
+        <div class="earn"><div class="k">협찬</div><div class="v">${num(sp)}</div><div class="s">당첨·업로드 ${won.length}건</div></div>
+        <div class="earn"><div class="k">설문·기타</div><div class="v">${num(etc)}</div><div class="s">기프티콘 등</div></div>
+      </div>
+      <div class="mchart">${bars}</div>
+      <div class="mini-note">애드포스트는 정산된 달만 넣으면 최근 값으로 잡혀요 · 협찬은 업체 단위 금액(제품·서비스 포함)이라 현금 수입과는 달라요 · 순위 1위 ${firsts}건</div>
+      <details class="sub-details">
+        <summary>금액 수정 (원)</summary>
+        <div class="row-3" style="margin-top:10px">${monthInputs([0, 1, 2])}</div>
+        <div class="row-3" style="margin-top:8px">${monthInputs([3, 4, 5])}</div>
+        <div class="field" style="margin-top:12px"><label>설문·기타 이번 달</label><input class="input" id="earnEtc" type="number" inputmode="numeric" value="${etc}" placeholder="9700"></div>
+        <button class="btn block" id="btnSaveEarn">저장</button>
+        <p class="help">협찬 금액은 협찬 탭의 당첨·업로드 합계를 그대로 써요.</p>
+      </details>`;
+  }
+  function saveEarn() {
+    const st = earnState();
+    $$('#monthCard [data-earn]').forEach(inp => {
+      const i = Number(inp.dataset.earn);
+      if (st.months[i]) st.months[i].v = Number(inp.value) || 0;
+    });
+    const e = $('#earnEtc'); if (e) st.etc = Number(e.value) || 0;
+    LS.set('earnings', st);
+    renderMonthCard(); renderHome();
+    toast('금액을 저장했어요');
+  }
+
+  /* ── 감자 프롬프트 빌더 ── */
+  function gamzaInput() {
+    return {
+      kw: ($('#gzKw') || {}).value ? $('#gzKw').value.trim() : '',
+      type: ($('#gzType') || {}).value || 'food',
+      photos: ($('#gzPhotos') || {}).value ? $('#gzPhotos').value.trim() : '',
+      visit: ($('#gzVisit') || {}).value || 'visit',
+      memo: ($('#gzMemo') || {}).value ? $('#gzMemo').value.trim() : '',
+      table: ($('#gzTable') || {}).value || 'auto'
+    };
+  }
+  function buildGamzaPrompt(g) {
+    const tpl = D.templates[g.type] || D.templates.item;
+    const kw = g.kw || '[키워드]';
+    const photos = g.photos ? g.photos + '장' : '사진 장수는 정해지면 넣어 주세요';
+    const tableLine = g.table === 'yes' ? '모바일에서 잘 보이는 3열 비교표를 꼭 넣어 주세요.'
+      : g.table === 'no' ? '표 없이 문단으로만 정리해 주세요.'
+      : '비교할 항목이 있으면 모바일 3열 비교표로, 없으면 넣지 마세요.';
+    const visitLine = g.visit === 'info'
+      ? '안 가본 곳이에요. 다녀온 것처럼 쓰지 말고 업소 정보·동선 정리형으로 써 주세요.'
+      : '직접 다녀온 곳이에요. 사진과 메모에 있는 것만 사실로 쓰세요.';
+    return [
+      '챈카이브 블로그 원고를 아래 조건으로 써 주세요.',
+      '',
+      '[키워드] ' + kw,
+      '[주제] ' + tpl.label,
+      '[소제목 뼈대] ' + tpl.sections.join(' / '),
+      '[사진] ' + photos + ' — 자리마다 [사진1], [사진2]처럼 번호만 표시하고 설명 문구는 넣지 마세요.',
+      '[비교표] ' + tableLine,
+      '[방문 여부] ' + visitLine,
+      '',
+      '[내 메모 — 이 내용만 사실로 씁니다]',
+      g.memo || '(메모 없음 · 기록에 없는 사실은 쓰지 말고 [확인 필요]로 남겨 주세요)',
+      '',
+      '[제목]',
+      '- 메인 키워드를 맨 앞에, 30~35자. 가격은 제목에서 빼 주세요.',
+      '',
+      '[말투]',
+      '- ~요 체 수다체 60~70%, 나머지는 짧은 ~습니다/~다 변주.',
+      '- 괄호 속마음 1~3개. 예: (칼로리는 우리 보지 말아요..)',
+      '- 소제목 3~5개, 키워드 포함 15자 이내 명사형. 상단 목차 요약은 넣지 마세요.',
+      '',
+      '[구성]',
+      '- 첫 3~4줄에 계기와 핵심 결론.',
+      '- 1~2문장마다 줄바꿈. 주소·영업시간·가격은 📍 / 🕒 / 💰 한 줄씩.',
+      '- 마무리에 담백한 한 줄 평 + A vs B 질문.',
+      '',
+      '[금지]',
+      '- AI 상투어: 결론부터 말하면 / 정리하면 / 이번 글에서는 / 마지막으로 / 많은 분들이 궁금해하시는 / ~할 이유는 충분 / 완벽한 / 필수템 / 압도적.',
+      '- 사실 지어내기. 모르는 가격·영업시간·스펙은 [확인 필요].',
+      '- 병원·근무지·실명·연락처·집 주소·계좌 같은 개인정보.',
+      '- 이미지 안내 문구([사진], 대표이미지), 마크다운 인용구.',
+      '',
+      '[분량] 공백 제외 1,500~2,500자. 메인 키워드 4~6회.',
+      '',
+      '[출력]',
+      '① 제목 + 본문 + 맨 아래 # 태그 한 줄(공백 구분, 태그 안 띄어쓰기 금지)',
+      '② 모바일 복붙본 (위 줄바꿈 그대로, 태그는 맨 아래 한 줄)',
+      '③ 스레드 글: 5~7줄 구어체 본문 + 첫 댓글에 블로그 링크 틀',
+      '④ 15~20초 클립 대본: 5컷, 컷마다 한 줄 자막',
+      '⑤ 공백 제외 글자수와 키워드 반복 횟수'
+    ].join('\n');
   }
 
   /* ── 협찬 ── */
@@ -1420,12 +1663,30 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       </div>`).join('');
   }
 
+  const GZ_FIELDS = ['#gzKw', '#gzType', '#gzPhotos', '#gzVisit', '#gzMemo', '#gzTable'];
+  function gzRefresh() {
+    const out = $('#gzOut');
+    if (out && !out.classList.contains('hidden')) out.value = buildGamzaPrompt(gamzaInput());
+  }
+  GZ_FIELDS.forEach(s => { const el = $(s); if (el) el.addEventListener('input', gzRefresh); });
+  $('#btnGzPreview').addEventListener('click', () => {
+    const out = $('#gzOut'); if (!out) return;
+    const open = out.classList.toggle('hidden');
+    if (!open) { out.value = buildGamzaPrompt(gamzaInput()); out.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+  $('#btnGzCopy').addEventListener('click', async () => {
+    const g = gamzaInput();
+    if (!g.kw) { toast('키워드를 먼저 넣어 주세요'); $('#gzKw').focus(); return; }
+    const ok = await copyText(buildGamzaPrompt(g));
+    if (ok) toast('프롬프트를 복사했어요 · 감자에게 붙여넣기', 2400);
+  });
+
   /* ══════════ 초기화 ══════════ */
   function init() {
     renderKeywords(); renderRefs(); renderDropped(); buildDatalist();
     loadCurrent(); updateTitleCount(); updateTitleIdeas(); updateDiag();
     renderIndex(); renderRoutine(); renderDayBadge();
-    renderHome(); renderKwToday(); renderQueue(); renderSponsor(); renderBench();
+    renderHome(); renderKwToday(); renderQueue(); renderSponsor(); renderBench(); renderMonthCard();
     setWriteView('draft'); setGrowthView('sponsor');
     if (LS.get('lock', null)) { $('#lockScreen').classList.add('on'); renderPin(); }
     if (window.CS_STUDIO) window.CS_STUDIO.init();
@@ -1440,11 +1701,33 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       const goto = e.target.closest('[data-goto]');
       if (goto) { goTab(goto.dataset.goto); return; }
       if (e.target.closest('#btnPublishToday')) { togglePublish(); return; }
+      if (e.target.closest('#btnSaveEarn')) { saveEarn(); return; }
       const tk = e.target.closest('[data-tk]');
       if (tk) {
         const k = kwTodayPick();
         if (tk.dataset.tk === 'copy') { copyText((k.titles || [])[0] || k.k).then(ok => ok && toast('제목을 복사했어요')); }
         else { $('#dKw').value = k.k; $('#dType').value = pickType(k.k, k.cat); $('#dTitle').value = (k.titles || [])[0] || ''; updateTitleCount(); goTab('draft'); toast('원고 탭으로 키워드를 넘겼어요'); }
+        return;
+      }
+      const thc = e.target.closest('[data-thcopy]');
+      if (thc) {
+        const mode = thc.dataset.thcopy;
+        const body = ($('#thBody') || {}).value || '';
+        const cmt = ($('#thComment') || {}).value || '';
+        const text = mode === 'body' ? body : mode === 'comment' ? cmt : (body + '\n\n' + cmt);
+        copyText(text.trim()).then(ok => ok && toast(mode === 'both' ? '본문+첫 댓글을 복사했어요' : mode === 'comment' ? '첫 댓글을 복사했어요' : '스레드 본문을 복사했어요'));
+        return;
+      }
+      const ccp = e.target.closest('[data-clipcopy]');
+      if (ccp) {
+        const item = queueAll().find(x => x.id === ccp.dataset.q);
+        if (item) copyText(clipScriptText(item)).then(ok => ok && toast('클립 대본을 복사했어요'));
+        return;
+      }
+      const cto = e.target.closest('[data-clipto]');
+      if (cto) {
+        const item = queueAll().find(x => x.id === cto.dataset.q);
+        if (item) queueToClip(item);
         return;
       }
       const q = e.target.closest('[data-q]');
@@ -1454,6 +1737,8 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
         else if (a === 'edit') editQueue(q.dataset.q);
         else if (a === 'up') moveQueue(q.dataset.q, -1);
         else if (a === 'down') moveQueue(q.dataset.q, 1);
+        else if (a === 'thread') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openThread(item); }
+        else if (a === 'clip') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openClipScript(item); }
         return;
       }
       const sp = e.target.closest('[data-sp]');
