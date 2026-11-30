@@ -764,6 +764,7 @@ window.CS_STUDIO = (function () {
   function cleanLines(lines) {
     return (lines || []).map(l => stripEmoji(l).replace(/https?:\/\/\S+/g, '').replace(/#\S+/g, '').trim())
       .filter(Boolean)
+      .filter(l => !/^[QA]\s*[.)]/.test(l))          /* 카드에는 Q&A를 넣지 않아요 */
       .filter(l => l.split('|').length >= 3 || !/[|]/.test(l));
   }
   function isTableLine(l) { return String(l || '').split('|').length >= 3; }
@@ -843,13 +844,18 @@ window.CS_STUDIO = (function () {
     }
 
     /* 카드 만들기 — 표는 표 카드로, 나머지 설명은 따로. 카드 한 장은 240자 안쪽으로 */
-    const budget = (arr, max) => {
+    const budget = (arr, max, keepWarn) => {
       const out = []; let n = 0;
-      arr.forEach(l => { if (out.length && n + l.length > max) return; out.push(l); n += l.length; });
+      for (const l of arr) {
+        if (out.length && n + l.length > max) break;
+        out.push(l); n += l.length;
+      }
       /* 경고 문장(다만·주의·아쉬운 점)은 잘리지 않게 마지막 줄과 바꿔 넣어요 */
-      const warned = arr.filter(l => WARN_STRONG.test(l) || WARN_START.test(l.trim()));
-      if (warned.length && out.length && !out.some(l => warned.indexOf(l) >= 0)) {
-        out[out.length - 1] = warned[warned.length - 1];
+      if (keepWarn) {
+        const warned = arr.filter(l => WARN_STRONG.test(l) || WARN_START.test(l.trim()));
+        if (warned.length && out.length && !out.some(l => warned.indexOf(l) >= 0)) {
+          out[out.length - 1] = warned[warned.length - 1];
+        }
       }
       return out;
     };
@@ -857,12 +863,14 @@ window.CS_STUDIO = (function () {
     sections.forEach(sec => {
       const lines = cleanLines(sec.lines);
       const table = lines.filter(isTableLine);
-      const prose = budget(lines.filter(l => !isTableLine(l)), 300);
+      const allProse = lines.filter(l => !isTableLine(l));
+      /* 일반 카드는 글씨가 작아지지 않게 짧게, 주의·강조 카드만 문장을 조금 더 담아요 */
+      const prose = budget(allProse, 215, true);
+      const lay = allProse.length ? detectLayout(sec.heading, prose.join('\n')) : 'plain';
       if (table.length >= 2) {
         cards.push({ heading: sec.heading, body: table.join('\n'), table: true });
-        const ptext = prose.join(' ');
-        if (ptext.replace(/\s/g, '').length >= 40) {
-          const warnHead = detectLayout(sec.heading, prose.join('\n')) === 'note';
+        if (prose.join(' ').replace(/\s/g, '').length >= 40) {
+          const warnHead = lay === 'note';
           cards.push({ heading: warnHead ? '놓치기 쉬운 점' : sec.heading + ' 이어서', body: prose.join('\n') });
         }
       } else if (prose.length) {

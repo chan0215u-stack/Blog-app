@@ -385,17 +385,19 @@
       return { a, b, c: [d.title || kw, D.blogUrl].filter(Boolean).join('\n') };
     }
 
-    const hook = nums[0] || soft[0];
     /* 경험 기록이 있으면 1인칭으로, 없으면 '정리했다' 톤으로 — 안 가본 곳을 다녀온 것처럼 쓰지 않습니다 */
     const visited = opts.visited != null ? opts.visited : !!(d.good || d.bad || d.info || editorBody());
 
+    /* 본문 순서를 지켜 첫 문장 → 숫자 문장 → 아쉬운 문장 순으로 */
+    const first = pool[0];
+    const second = pool.find((l, i) => i > 0 && l !== first) || '';
+    const numLine = pool.find(l => hasNum(l) && l !== first && l !== second) || '';
+
     const aLines = [
-      shorten(hook, 68),
-      (function () {
-        const l = (nums[0] ? soft[0] : soft[1]) || soft[0];
-        return l && l !== hook ? shorten(l, 68) : '';
-      })(),
-      caveat[0] ? shorten(caveat[0], 68) : '',
+      first ? shorten(first, 68) : '',
+      second ? shorten(second, 68) : '',
+      numLine ? shorten(numLine, 68) : '',
+      caveat[0] && caveat[0] !== numLine ? shorten(caveat[0], 68) : '',
       link,
       ask
     ].filter(Boolean);
@@ -405,8 +407,9 @@
          name ? '저도 그중 하나였는데 ' + name + ' 쪽으로 정리했어요.' : '저도 그중 하나였어요.']
       : [kw ? '요즘 ' + kw + ' 검색하시는 분들 많죠.' : '요즘 이것저것 찾아보고 있어요.',
          '저도 필요해서 이번에 정리해 봤어요.'];
-    const bMid = (soft[0] && soft[0] !== hook ? [shorten(soft[0], 68)] : [])
-      .concat(nums[0] ? [shorten(nums[0], 68)] : [])
+    const bMid = [first, second, numLine]
+      .filter(l => l)
+      .map(l => shorten(l, 68))
       .filter((v, i, arr) => arr.indexOf(v) === i)
       .slice(0, 2);
     const bLines = bHead.concat(bMid, [
@@ -427,7 +430,7 @@
     const q = queueHit(d);
     if (q && q.thread) {
       const alt = composeThread({ kw: q.kw, name: '', type: q.type, q: [] }, q.body, { visited: true });
-      return { a: q.thread, b: alt.a, c: firstCommentOf(q) };
+      return { a: q.thread, b: alt.b, c: firstCommentOf(q) };
     }
     /* 2) 새 키워드·메모 — 입력한 문장/숫자로 채움 */
     let text = [d.info, d.good, d.bad, editorBody()].filter(Boolean).join('\n');
