@@ -122,7 +122,7 @@ window.CS_STUDIO = (function () {
         c.fillStyle = this.accent; c.font = font(700, 28, true); c.textAlign = 'left';
         c.fillText('챈카이브', 96, SZ - 96);
         c.fillStyle = this.sub; c.font = font(600, 24, false); c.textAlign = 'right';
-        c.fillText(i + ' / ' + total, SZ - 96, SZ - 96);
+        c.fillText(i + ' / ' + (total - 1), SZ - 96, SZ - 96);
       }
     },
     espresso: {
@@ -166,7 +166,7 @@ window.CS_STUDIO = (function () {
         drawLines(c, b.lines, 96, top, b.size * 1.78);
         c.fillStyle = this.sub; c.font = font(600, 24, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 96, SZ - 96);
-        c.textAlign = 'right'; c.fillText(i + ' / ' + total, SZ - 96, SZ - 96);
+        c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 96, SZ - 96);
       }
     },
     neon: {
@@ -210,7 +210,7 @@ window.CS_STUDIO = (function () {
         drawLines(c, b.lines, 96, top, b.size * 1.76);
         c.fillStyle = this.sub; c.font = font(700, 24, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 96, SZ - 96);
-        c.textAlign = 'right'; c.fillText(i + ' / ' + total, SZ - 96, SZ - 96);
+        c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 96, SZ - 96);
       }
     },
     white: {
@@ -256,7 +256,7 @@ window.CS_STUDIO = (function () {
         drawLines(c, b.lines, 108, top, b.size * 1.8);
         c.fillStyle = '#9AA0A8'; c.font = font(600, 23, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 108, SZ - 108);
-        c.textAlign = 'right'; c.fillText(i + ' / ' + total, SZ - 108, SZ - 108);
+        c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 108, SZ - 108);
       }
     },
     fintech: {
@@ -310,7 +310,7 @@ window.CS_STUDIO = (function () {
         drawLines(c, b.lines, 112, top, b.size * 1.8);
         c.fillStyle = '#8397B4'; c.font = font(600, 23, false); c.textAlign = 'left';
         c.fillText('CHAN ARCHIVE / ' + state.topic, 112, SZ - 124);
-        c.textAlign = 'right'; c.fillText(i + ' / ' + total, SZ - 112, SZ - 124);
+        c.textAlign = 'right'; c.fillText(i + ' / ' + (total - 1), SZ - 112, SZ - 124);
       }
     }
   };
@@ -542,16 +542,15 @@ window.CS_STUDIO = (function () {
   /* ── 영상 ── */
   let lastBlob = null;
 
+  const isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent || '');
   function pickMime() {
     if (typeof MediaRecorder === 'undefined') return '';
-    const cands = [
-      'video/mp4;codecs=avc1.42E01E',
-      'video/mp4;codecs=avc1',
-      'video/mp4',
-      'video/webm;codecs=vp9',
-      'video/webm;codecs=vp8',
-      'video/webm'
-    ];
+    const fmt = ($('#vidFmt') && $('#vidFmt').value) || 'auto';
+    const mp4 = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
+    const webm = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const cands = fmt === 'mp4' ? mp4.concat(webm)
+      : fmt === 'webm' ? webm.concat(mp4)
+      : (isSafari ? mp4.concat(webm) : webm.concat(mp4));
     for (const c of cands) { try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
     return '';
   }
@@ -670,10 +669,26 @@ window.CS_STUDIO = (function () {
       a.textContent = '영상 저장 (' + (blob.size / 1024 / 1024).toFixed(1) + 'MB)';
       $('#btnShareVideo').disabled = false;
       bar.style.width = '100%';
-      status.textContent = '완성! ' + state.videoExt.toUpperCase() + ' · ' + Math.round(blob.size / 1024) + 'KB · 미리보기에서 바로 확인하세요';
+      const elapsed = (performance.now() - (state.startedAt || performance.now())) / 1000;
+      state.lastElapsed = elapsed;
+      status.textContent = '완성! ' + state.videoExt.toUpperCase() + ' · ' + Math.round(blob.size / 1024) + 'KB · 녹화 ' + elapsed.toFixed(1) + '초 · 미리보기에서 확인하세요';
+      // 저장된 파일 길이 검증
+      try {
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.src = state.videoUrl;
+        probe.onloadedmetadata = () => {
+          const d = probe.duration;
+          state.lastDuration = d;
+          if (isFinite(d) && d > 0 && d < elapsed * 0.8) {
+            status.innerHTML = '완성! ' + state.videoExt.toUpperCase() + ' · ' + Math.round(blob.size / 1024) + 'KB · <b style="color:var(--red)">파일이 ' + d.toFixed(1) + '초로 짧게 저장됐어요 — 형식을 WebM으로 바꿔 한 번 더 만들어 주세요</b>';
+          }
+        };
+      } catch (e) {}
     };
     rec.start(120);
     state.rec = rec;
+    state.startedAt = performance.now();
     const t0 = performance.now();
     const total = frames.length * per;
     function step() {
