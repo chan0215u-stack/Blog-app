@@ -1221,8 +1221,12 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const qKw = (window.CS_QUEUE || []).map(q => q.kw);
     const list = allKeywords().filter(k => !k.custom);
     const fresh = list.filter(k => !qKw.some(q => q === k.k || q.indexOf(k.k) >= 0 || k.k.indexOf(q) >= 0));
-    const pool = (fresh.length ? fresh : list).filter(k => compOf(k) < 1.5);
-    pool.sort((a, b) => (compOf(a) - compOf(b)) || ((a.posts || 0) - (b.posts || 0)));
+    const ok = (x) => compOf(x) < 1.5 && (x.total || 0) <= 200000 && (x.posts || 0) <= 9000
+      && !/비현실적|겹침|보조/.test(x.note || '');
+    let pool = (fresh.length ? fresh : list).filter(ok);
+    if (!pool.length) pool = list.filter(x => compOf(x) < 1.5);
+    // 경쟁강도 + 월 발행량(체급) 가중 — 비율만 낮고 발행량 큰 키워드를 걸러낸다
+    pool.sort((a, b) => (compOf(a) + (a.posts || 0) / 5000) - (compOf(b) + (b.posts || 0) / 5000));
     return pool[0] || list[0];
   }
 
@@ -1254,6 +1258,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
   function renderHome() {
     const v = visitorsData();
     const today = v[v.length - 1], yest = v[v.length - 2] || today;
+    const last = today;
     const diff = today.v - yest.v;
     const pct = Math.min(100, today.v / D.visitorGoal * 100);
     const b = D.blspi;
@@ -1262,8 +1267,11 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const days = ['일', '월', '화', '수', '목', '금', '토'];
     $('#homeDate').textContent = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${days[dt.getDay()]}요일` + (d.sunday ? ' · 블로그 휴식일' : '');
 
+    const md = (dt.getMonth() + 1) + '/' + dt.getDate();
+    const sameDay = last.d === md || last.d === String(dt.getMonth() + 1) + '/' + String(dt.getDate());
+    const label = sameDay ? '오늘' : '최근 집계';
     $('#homeToday').innerHTML = `
-      <div class="card-h"><h3>오늘</h3><span class="hint">${today.live ? '집계 중' : ''}</span></div>
+      <div class="card-h"><h3>${label}</h3><span class="hint">${sameDay && today.live ? '집계 중' : last.d}</span></div>
       <div class="hero-stats">
         <div class="hero-stat"><div class="k">방문자</div><div class="v">${today.v}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${diff}</div></div>
         <div class="hero-stat"><div class="k">블스피</div><div class="v">${b.score.toFixed(1)}</div><div class="d flat">${b.grade} · 실측 ${b.optimal3}</div></div>
@@ -1271,7 +1279,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
       </div>
       <div class="goal-row"><span>목표 300명</span><b>${pct.toFixed(0)}%</b></div>
       <div class="gauge thin"><i style="width:${pct}%;background:var(--point)"></i></div>
-      <div class="mini-note">어제 ${yest.v}명 → 오늘 ${today.v}명 (${diff >= 0 ? '+' : ''}${diff}) · 실측 최적3 ${b.optimal3}점 · 최적+까지 ${b.optimalGap}점</div>
+      <div class="mini-note">${last.d} ${yest.v}명 → ${today.v}명 (${diff >= 0 ? '+' : ''}${diff}) · 실측 최적3 ${b.optimal3}점 · 최적+까지 ${b.optimalGap}점</div>
       <button class="publish-btn ${d.published ? 'done' : ''}" id="btnPublishToday">
         <span>${d.published ? '✓ 오늘 발행 완료' : '오늘 발행 체크'}</span>
         <span class="st">1일 1블로그 D+${d.streak}</span>
@@ -1300,7 +1308,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const total = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
     const next = sp.filter(x => x.st !== '업로드').slice(0, 1)[0];
     $('#homeSponsor').innerHTML = `
-      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${dt.getMonth() + 1}월</span></div>
+      <div class="card-h"><h3>협찬 금액</h3><span class="hint">11~12월 누적</span></div>
       <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원 · ${won.length}건</div></div>
       <div class="mini-note">${next ? `다음 일정 <b>${esc(next.n)}</b> · ${esc(next.date || next.due || '')}` : '예정된 일정이 없어요'}</div>
       <button class="btn ghost block" style="margin-top:10px" data-goto="sponsor">협찬 관리</button>`;
@@ -1375,7 +1383,7 @@ ${kw.replace(/\s/g, '')} ${d.name || ''}`.trim();
     const applying = list.filter(x => x.st === '신청').length;
     const dt = new Date();
     $('#sponsorSummary').innerHTML = `
-      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${dt.getMonth() + 1}월 · 비식별 업체 단위</span></div>
+      <div class="card-h"><h3>협찬 금액</h3><span class="hint">당첨·업로드 합계 · 업체 단위</span></div>
       <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원</div></div>
       <div class="mini-note">당첨·업로드 ${won.length}건 · 신청 대기 ${applying}건 · 금액 미정은 0원으로 잡혀요</div>`;
     const view = spFilter === 'all' ? list : list.filter(x => x.st === spFilter);
