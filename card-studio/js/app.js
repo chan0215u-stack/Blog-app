@@ -92,11 +92,17 @@
   /* ───────── 저장 ───────── */
 
   var saveTimer = null;
+  var quotaWarned = false;
   function saveSoon() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
       try { localStorage.setItem(STORE, JSON.stringify(state)); }
-      catch (e) { /* 사진이 커서 저장 공간이 모자랄 때는 조용히 넘어간다 */ }
+      catch (e) {
+        if (!quotaWarned) {
+          quotaWarned = true;
+          toast('사진이 커서 자동 저장이 안 됐어요. 사진을 빼거나 줄여 주세요.');
+        }
+      }
     }, 380);
   }
 
