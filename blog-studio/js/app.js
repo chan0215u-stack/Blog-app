@@ -318,7 +318,8 @@
     return {
       kw: $('#dKw').value.trim(),
       name: $('#dName').value.trim(),
-      title: $('#dTitle').value.trim() || $('#eTitle').value.trim() || '',
+      /* 소재 제목칸만 — 에디터에 열려 있는 다른 글 제목이 섞이지 않게 (#eTitle 폴백 제거) */
+      title: $('#dTitle').value.trim(),
       type: $('#dType').value,
       info: $('#dInfo').value.trim(),
       good: $('#dGood').value.trim(),
