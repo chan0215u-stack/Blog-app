@@ -1019,6 +1019,8 @@ window.CS_STUDIO = (function () {
     c2.clearRect(0, 0, SZ, SZ);
     c2.drawImage(ncv, 0, 0);
     cv.dataset.edited = '1';
+    dropPng(cv);
+    primePng(cv, 420);
   }
   function currentCanvas(i) {
     const s = state.slides[i];
@@ -1042,11 +1044,23 @@ window.CS_STUDIO = (function () {
       const info = document.createElement('div');
       info.className = 'slide-info';
       info.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')} / ${state.slides.length}</span>`;
+      const acts = document.createElement('div');
+      acts.className = 'slide-acts';
+      const view = document.createElement('button');
+      view.className = 'btn xs ghost'; view.textContent = '크게 보기';
+      view.addEventListener('click', () => {
+        const blob = pngCache.get(cv);
+        if (blob) { openAlbumViewer([{ blob, name: fileName(i) }]); return; }
+        cv.toBlob(b => { if (b) openAlbumViewer([{ blob: b, name: fileName(i) }]); }, 'image/png');
+      });
       const dl = document.createElement('button');
-      dl.className = 'btn xs ghost'; dl.textContent = 'PNG';
-      dl.addEventListener('click', () => downloadCanvas(currentCanvas(i) || cv, i));
-      info.appendChild(dl);
+      dl.className = 'btn xs ghost'; dl.textContent = saveLabel;
+      dl.addEventListener('click', () => saveCard(cv, i));
+      acts.appendChild(view);
+      acts.appendChild(dl);
+      info.appendChild(acts);
       card.appendChild(info);
+      primePng(cv, 160 + i * 40);
 
       const edit = document.createElement('div');
       edit.className = 'slide-edit';
@@ -1101,16 +1115,152 @@ window.CS_STUDIO = (function () {
     const d = new Date(), p = n => String(n).padStart(2, '0');
     return `chan-card-${t}-${p(d.getMonth() + 1)}${p(d.getDate())}-${String(i + 1).padStart(2, '0')}.png`;
   }
-  function downloadCanvas(cv, i) {
+  /* ── PNG 저장 · 아이폰 사진 앨범 직행 ──
+     아이폰 사파리는 <a download>로는 '파일' 앱에 들어가요.
+     그래서 공유 시트(navigator.share)를 먼저 띄워 '이미지 저장' 한 번으로 사진 앨범에 넣고,
+     공유가 없는 환경(데스크톱 등)에서만 예전처럼 파일로 내려받아요. */
+  const UA = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isTouch = (() => { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } })();
+  const shareReady = (() => { try { return !!(navigator.share && navigator.canShare && window.File); } catch (e) { return false; } })();
+  /* 폰에서만 공유 시트를 써요 — 데스크톱에서 갑자기 공유 창이 뜨면 번거로워서요 */
+  const useShareSheet = shareReady && (isIOS || isTouch);
+  const saveLabel = useShareSheet ? '사진 저장' : 'PNG';
+
+  /* 공유 시트는 '탭' 안에서 바로 열려야 해서(아이폰은 미루면 막혀요) PNG를 미리 만들어 둬요 */
+  const pngCache = new WeakMap();
+  const pngTimer = new WeakMap();
+  function primePng(cv, delay) {
+    if (!cv || !cv.toBlob) return;
+    clearTimeout(pngTimer.get(cv));
+    pngTimer.set(cv, setTimeout(() => {
+      try { cv.toBlob(b => { if (b) pngCache.set(cv, b); }, 'image/png'); } catch (e) {}
+    }, delay == null ? 160 : delay));
+  }
+  function dropPng(cv) { pngCache.delete(cv); }
+
+  function toFile(blob, name) { return new File([blob], name, { type: 'image/png' }); }
+  function canShareFiles(files) {
+    try { return useShareSheet && navigator.canShare({ files }); } catch (e) { return false; }
+  }
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  /* items: [{ blob, name }] — 한 장이든 여러 장이든 같은 길로 저장해요 */
+  function savePng(items) {
+    if (!items || !items.length) return;
+    const files = items.map(it => toFile(it.blob, it.name));
+    const label = items.length > 1 ? '카드뉴스 ' + items.length + '장' : '카드뉴스';
+    if (canShareFiles(files)) {
+      let p = null;
+      try { p = navigator.share({ files, title: '챈카이브 ' + label }); }
+      catch (e) { p = Promise.reject(e); }
+      Promise.resolve(p).catch(err => {
+        const name = (err && err.name) || '';
+        if (name === 'AbortError') return;                 // 사용자가 공유 시트를 닫음 — 조용히 끝내요
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          /* 탭 흐름이 끊겨 공유가 막힌 경우 → 길게 눌러 저장하는 뷰어로 안내 */
+          openAlbumViewer(items);
+          return;
+        }
+        items.forEach((it, k) => setTimeout(() => downloadBlob(it.blob, it.name), k * 300));
+        window.CS_APP.toast('공유가 안 돼서 파일로 내려받아요');
+      });
+      return;
+    }
+    items.forEach((it, k) => setTimeout(() => downloadBlob(it.blob, it.name), k * 300));
+    window.CS_APP.toast(items.length > 1 ? 'PNG ' + items.length + '장을 내려받아요' : 'PNG 저장 · ' + items[0].name);
+  }
+
+  /* 카드 한 장 저장 */
+  function saveCard(cv, i) {
+    if (!cv) return;
+    const name = fileName(i);
+    const cached = pngCache.get(cv);
+    if (cached) { savePng([{ blob: cached, name }]); return; }
     cv.toBlob(blob => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fileName(i);
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      window.CS_APP.toast('PNG 저장 · ' + fileName(i));
+      if (!blob) { window.CS_APP.toast('PNG를 만들지 못했어요 — 다시 눌러 주세요'); return; }
+      pngCache.set(cv, blob);
+      savePng([{ blob, name }]);
     }, 'image/png');
+  }
+
+  /* 카드 전체 저장 */
+  function saveAllCards() {
+    const canvases = $$('#slides .slide-card canvas');
+    if (!canvases.length) { window.CS_APP.toast('먼저 카드뉴스를 만들어 주세요'); return; }
+    const items = [];
+    let left = canvases.length;
+    const done = () => {
+      if (--left > 0) return;
+      items.sort((a, b) => a.order - b.order);
+      savePng(items.map(({ blob, name }) => ({ blob, name })));
+    };
+    canvases.forEach((cv, i) => {
+      const name = fileName(i);
+      const cached = pngCache.get(cv);
+      if (cached) { items.push({ order: i, blob: cached, name }); done(); return; }
+      cv.toBlob(blob => {
+        if (blob) { pngCache.set(cv, blob); items.push({ order: i, blob, name }); }
+        done();
+      }, 'image/png');
+    });
+  }
+
+  /* 앨범용 크게 보기 — 아이폰에서 이미지를 길게 눌러 '사진에 저장'하는 마지막 수단 */
+  let albumEl = null;
+  let albumUrls = [];
+  function albumViewer() {
+    if (albumEl) return albumEl;
+    albumEl = document.createElement('div');
+    albumEl.className = 'album-view';
+    albumEl.innerHTML =
+      '<div class="av-bar"><b id="avTitle">카드 이미지</b>' +
+      '<span class="av-btns"><button type="button" data-av="share">공유·저장</button>' +
+      '<button type="button" data-av="close">닫기</button></span></div>' +
+      '<p class="av-tip">이미지를 <b>길게 눌러</b> ‘사진에 저장’을 고르면 아이폰 사진 앨범에 들어가요. 위 <b>공유·저장</b>을 눌러 공유 시트에서 저장할 수도 있어요.</p>' +
+      '<div class="av-list"></div>';
+    document.body.appendChild(albumEl);
+    albumEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-av]');
+      if (!b) { if (e.target === albumEl) closeAlbumViewer(); return; }
+      if (b.dataset.av === 'close') closeAlbumViewer();
+      if (b.dataset.av === 'share' && albumEl._items) savePng(albumEl._items);
+    });
+    return albumEl;
+  }
+  function openAlbumViewer(items) {
+    if (!items || !items.length) return;
+    const el = albumViewer();
+    const list = el.querySelector('.av-list');
+    albumUrls.forEach(u => URL.revokeObjectURL(u));
+    albumUrls = [];
+    el._items = items;
+    el.querySelector('#avTitle').textContent = items.length > 1 ? '카드 ' + items.length + '장' : '카드 이미지';
+    list.innerHTML = '';
+    items.forEach(it => {
+      const u = URL.createObjectURL(it.blob);
+      albumUrls.push(u);
+      const img = document.createElement('img');
+      img.src = u;
+      img.alt = it.name;
+      list.appendChild(img);
+    });
+    el.classList.add('on');
+    document.documentElement.style.overflow = 'hidden';
+  }
+  function closeAlbumViewer() {
+    if (!albumEl) return;
+    albumEl.classList.remove('on');
+    albumEl.querySelector('.av-list').innerHTML = '';
+    albumUrls.forEach(u => URL.revokeObjectURL(u));
+    albumUrls = [];
+    document.documentElement.style.overflow = '';
   }
 
   /* ── 영상 ── */
@@ -1566,6 +1716,15 @@ window.CS_STUDIO = (function () {
   /* ── 초기화 ── */
   function init() {
     renderThumbs();
+    /* 저장 버튼 글자·힌트를 기기에 맞춰 바꿔요 */
+    try {
+      const all = $('#btnSaveAll');
+      if (all) all.textContent = useShareSheet ? '전체 사진 저장' : '전체 PNG 저장';
+      const hint = $('#slideSaveHint');
+      if (hint) hint.textContent = useShareSheet
+        ? '카드의 [사진 저장]을 누르면 공유 시트가 열려요 — 거기서 ‘이미지 저장’(여러 장은 ‘N개 이미지 저장’)을 누르면 아이폰 사진 앨범에 바로 들어가요.'
+        : 'PNG 파일로 내려받아요. 폰에서 사진 앨범에 넣으려면 공유 시트가 열리는 브라우저(사파리·크롬)로 열어 주세요.';
+    } catch (e) {}
     $('#btnBuildCards').addEventListener('click', () => {
       if (!$('#sTitle').value.trim() && !$('#sBody').value.trim()) { window.CS_APP.toast('제목이나 본문을 먼저 넣어 주세요'); return; }
       ensureFonts().then(() => {
@@ -1574,12 +1733,7 @@ window.CS_STUDIO = (function () {
         $('#slides').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
-    $('#btnSaveAll').addEventListener('click', () => {
-      const canvases = state.slides.map((_, i) => currentCanvas(i)).filter(Boolean);
-      if (!canvases.length) { window.CS_APP.toast('먼저 카드뉴스를 만들어 주세요'); return; }
-      canvases.forEach((cv, i) => setTimeout(() => downloadCanvas(cv, i), i * 420));
-      window.CS_APP.toast('PNG ' + canvases.length + '장을 저장할게요');
-    });
+    $('#btnSaveAll').addEventListener('click', saveAllCards);
     $('#btnCardsToVideo').addEventListener('click', () => {
       $('#vidSrcTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.vsrc === 'cards'));
       $('#vidPhotos').classList.add('hidden');
