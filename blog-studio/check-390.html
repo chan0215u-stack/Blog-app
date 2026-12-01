@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>blog-studio · 390 검증</title>
+<style>
+  html,body{margin:0;background:#1B1A18}
+  #stage{padding:12px}
+  iframe{display:block;width:390px;height:844px;border:0;background:#F5F6F8;border-radius:8px}
+  #out{color:#8E887C;font:11px/1.4 ui-monospace,monospace;white-space:pre-wrap;padding:10px;display:none}
+</style>
+</head>
+<body>
+<div id="stage"><iframe id="app" src="index.html?debug=1"></iframe></div>
+<pre id="out">…</pre>
+<script>
+  var q = new URLSearchParams(location.search);
+  var f = document.getElementById('app'), out = document.getElementById('out');
+  if (q.get('h')) f.style.height = q.get('h') + 'px';
+  f.src = 'index.html?debug=1&v=' + Date.now();
+  window.app = function () { return f.contentWindow; };
+  window.addEventListener('message', function () {});
+  setInterval(function () {
+    try {
+      var w = f.contentWindow, d = f.contentDocument;
+      out.textContent = 'w=' + w.innerWidth + ' h=' + w.innerHeight +
+        ' errors=' + JSON.stringify((w.__errs || []).slice(0, 6));
+    } catch (e) { out.textContent = 'ERR ' + e; }
+  }, 700);
+</script>
+</body>
+</html>
