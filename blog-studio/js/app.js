@@ -2114,18 +2114,6 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
         if (item) queueToClip(item);
         return;
       }
-      const q = e.target.closest('[data-q]');
-      if (q) {
-        const a = q.dataset.qa;
-        if (a === 'copy') copyQueue(q.dataset.q);
-        else if (a === 'edit') editQueue(q.dataset.q);
-        else if (a === 'up') moveQueue(q.dataset.q, -1);
-        else if (a === 'down') moveQueue(q.dataset.q, 1);
-        else if (a === 'thread') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openThread(item); }
-        else if (a === 'clip') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openClipScript(item); }
-        else if (a === 'publish') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) confirmPublish(item); }
-        return;
-      }
       const da = e.target.closest('[data-doneact]');
       if (da) {
         const act = da.dataset.doneact, id = da.dataset.q;
@@ -2156,6 +2144,18 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
           return;
         }
         if (act === 'clip') { if (p && p.clip) openClipScript(p); return; }
+        return;
+      }
+      const q = e.target.closest('[data-q]');
+      if (q) {
+        const a = q.dataset.qa;
+        if (a === 'copy') copyQueue(q.dataset.q);
+        else if (a === 'edit') editQueue(q.dataset.q);
+        else if (a === 'up') moveQueue(q.dataset.q, -1);
+        else if (a === 'down') moveQueue(q.dataset.q, 1);
+        else if (a === 'thread') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openThread(item); }
+        else if (a === 'clip') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openClipScript(item); }
+        else if (a === 'publish') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) confirmPublish(item); }
         return;
       }
       const sp = e.target.closest('[data-sp]');
