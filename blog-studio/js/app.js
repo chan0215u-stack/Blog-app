@@ -478,7 +478,9 @@
     const t = typeTpl();
     const name = d.name || TODO('제품·장소 이름');
     const kw = d.kw || TODO('메인 키워드');
-    const S = t.sections;
+    /* 정보형 중 날짜·일정 계열(공휴일·축제 등)은 '대상·혜택·신청' 틀이 안 맞아 따로 짭니다 */
+    const infoCal = d.type === 'info' && INFO_CALENDAR_RE.test([d.kw, d.title].join(' '));
+    const S = infoCal ? ['한눈에 보는 일정', '월별 · 구간 정리', '알아둘 점', '마무리'] : t.sections;
     const info = d.info.split('\n').map(l => l.trim()).filter(Boolean);
     const tips = TODO('웨이팅·주차·포장·관리법 같은 실용 팁');
     const qa = d.q.length ? 'Q. ' + d.q[0] + '\nA. ' + TODO('짧은 답') : TODO('자주 묻는 질문 하나와 답');
@@ -489,7 +491,8 @@
       item: [`${kw} 찾다 보면 ${name}이 계속 눈에 밟혀서 결국 샀어요.`, TODO('필요했던 상황·비교하다 고른 이유 한 줄'), '며칠 써 보고 느낀 것만 적어 둡니다.'],
       fit: [`${kw} 때문에 옷장을 뒤적이다가 ${name}을 꺼내 입어봤어요.`, TODO('뛴 날씨·거리처럼 계기가 된 상황 한 줄'), '입어본 느낌 위주로 적어 둡니다.'],
       trip: [`${kw} 정리하다가 ${name} 사진을 다시 보게 됐어요.`, TODO('가게 된 계기·함께 간 사람 한 줄'), '기억에 남는 것만 적어 둡니다.'],
-      info: [`${kw}, 12월에 챙길 것만 추려서 적어 둡니다.`, TODO('확인한 기준일·자료 출처 한 줄'), '숫자만 봐도 되게 정리했어요.']
+      info: [`${kw}, 12월에 챙길 것만 추려서 적어 둡니다.`, TODO('확인한 기준일·자료 출처 한 줄'), '숫자만 봐도 되게 정리했어요.'],
+      infoCal: [`${kw}, 내년 일정만 추려서 적어 둡니다.`, TODO('확인한 기준일·자료 출처 한 줄 — 정부·천문연 등'), '달력만 봐도 되게 정리했어요.']
     };
 
     const bodies = {
@@ -534,11 +537,17 @@
         [TODO('신청 사이트·창구와 순서 세 줄')],
         [TODO('놓치기 쉬운 점'), d.bad ? d.bad : '', qa],
         [TODO('한 줄 평'), TODO('A vs B 질문 — 예: 지금 신청 vs 연초, 어느 쪽?')]
+      ],
+      infoCal: [
+        ['일수·기간: ' + TODO('총 며칠인지, 언제부터 언제까지')],
+        info.length ? info : [TODO('월별 일정을 한 줄씩 (확인한 자료만)')],
+        [TODO('주말 겹침·대체휴일처럼 헷갈리는 점'), d.bad ? d.bad : '', qa],
+        [TODO('한 줄 정리'), TODO('A vs B 질문 — 예: 5월 연차 vs 9월 연차, 어느 쪽?')]
       ]
     };
 
-    const head = intros[d.type] || intros.item;
-    const body = bodies[d.type] || bodies.item;
+    const head = infoCal ? intros.infoCal : (intros[d.type] || intros.item);
+    const body = infoCal ? bodies.infoCal : (bodies[d.type] || bodies.item);
     const blocks = S.map((sec, i) => sec + '\n' + (body[i] || []).filter(Boolean).join('\n'));
 
     const tagBase = kw.replace(/[\s\[\]]/g, '');
