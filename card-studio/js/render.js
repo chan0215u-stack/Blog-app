@@ -507,25 +507,31 @@
     return sizes.map(function (s) { return Math.round(s * k); });
   }
 
-  /* opt: { minLines: 자동 줄바꿈 허용 줄 수, maxLines: 최대 줄 수, hardMax: 이 높이까지만 } */
+  /* opt: { minLines: 자동 줄바꿈 기본 허용 줄 수, maxLines: 최대 줄 수, hardMax: 이 높이까지만 }
+     1순위는 사용자가 넣은 줄 수를 그대로 지키는 크기(글자를 조금 줄여서라도),
+     2순위는 높이에 맞는 크기, 그것도 없으면 가장 작은 크기로 그린 뒤 자른다. */
   function fitBlock(ctx, text, maxW, maxH, sizes, lineH, weight, family, opt) {
     opt = opt || {};
     var want = countParas(text);
-    var maxL = Math.max(1, Math.min(opt.maxLines || 99, Math.max(want, opt.minLines || 1)));
-    var cap = Math.min(opt.hardMax || maxH, H);
+    var maxL = opt.maxLines || 99;
+    var hardMax = Math.min(opt.hardMax || maxH, H);
     var minSize = sizes[sizes.length - 1];
-    var need = Math.min(want, maxL) * minSize * lineH;
-    var eff = Math.max(maxH, Math.min(need, cap));
-    var res = null;
+    var need = Math.min(Math.max(want, opt.minLines || 1), maxL) * minSize * lineH;
+    var eff = Math.max(maxH, Math.min(need, hardMax));
+    var exact = null, wrapped = null, smallest = null;
     for (var i = 0; i < sizes.length; i++) {
       var s = sizes[i];
       ctx.font = font(s, weight, family);
       var lines = wrapText(ctx, text, maxW);
       var lh = s * lineH;
-      res = { size: s, lines: lines, lh: lh, h: lines.length * lh, weight: weight, family: family, lineH: lineH, maxLines: maxL };
-      if (res.h <= eff) return res;
+      var f = { size: s, lines: lines, lh: lh, h: lines.length * lh, weight: weight, family: family, lineH: lineH, maxLines: maxL, want: want };
+      smallest = f;
+      if (f.h <= eff) {
+        if (!wrapped) wrapped = f;
+        if (!exact && lines.length <= want) { exact = f; break; }
+      }
     }
-    return res;
+    return exact || wrapped || smallest;
   }
 
   function clipFit(fit, maxL) {
@@ -627,7 +633,7 @@
 
     var tf = fitBlock(ctx, c.title || '', CW, 400, scaleSizes([96, 90, 84, 78, 72, 66, 60, 54, 48], fa.k), 1.3, tW, tFam,
       { minLines: 2, maxLines: 6, hardMax: 470 });
-    clipFit(tf, Math.max(1, Math.floor(440 / tf.lh)));
+    clipFit(tf, Math.max(1, Math.floor(470 / tf.lh)));
     if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
@@ -741,7 +747,7 @@
     var y = 180;
     var tf = fitBlock(ctx, c.title || '', CW, 360, scaleSizes([86, 78, 70, 63, 56, 50, 46], fa.k), 1.34, tW, tFam,
       { minLines: 2, maxLines: 6, hardMax: 440 });
-    clipFit(tf, Math.max(1, Math.floor(420 / tf.lh)));
+    clipFit(tf, Math.max(1, Math.floor(440 / tf.lh)));
     if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
@@ -840,7 +846,7 @@
 
     var tf = fitBlock(ctx, c.title || '', CW, 260, scaleSizes([50, 46, 42, 38, 34, 30, 27], fa.k), 1.32, tW, tFam,
       { minLines: 2, maxLines: 5, hardMax: 330 });
-    clipFit(tf, Math.max(1, Math.floor(300 / tf.lh)));
+    clipFit(tf, Math.max(1, Math.floor(330 / tf.lh)));
     if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
@@ -905,7 +911,7 @@
     var bottom = brandY - 48;
     var tf = fitBlock(ctx, c.title || '', CW, 380, scaleSizes([94, 86, 78, 70, 62, 56], fa.k), 1.26, tW, tFam,
       { minLines: 2, maxLines: 5, hardMax: 470 });
-    clipFit(tf, Math.max(1, Math.floor(440 / tf.lh)));
+    clipFit(tf, Math.max(1, Math.floor(470 / tf.lh)));
     var titleH = tf.lines.length ? tf.h : 0;
     var titleTop = bottom - titleH;
 
@@ -959,7 +965,7 @@
 
     var tf = fitBlock(ctx, c.title || '', CW, 520, scaleSizes([96, 88, 80, 72, 64, 58, 52], fa.k), 1.3, tW, tFam,
       { minLines: 2, maxLines: 6, hardMax: 620 });
-    clipFit(tf, Math.max(1, Math.floor(590 / tf.lh)));
+    clipFit(tf, Math.max(1, Math.floor(620 / tf.lh)));
     var bf = null;
     if (c.body) {
       bf = fitBlock(ctx, c.body, CW, 210, scaleSizes([34, 32, 30, 28, 26], fa.k), 1.78, bW, bFam,
