@@ -682,12 +682,20 @@ ${factRule}
   }
 
   /* 장문 프롬프트 대신 한 줄로 감자(피클)에게 시키는 문장 */
+  /* 제목은 소재 입력의 제목칸 → 키워드 기본 제목 순서로만. 에디터에 남아 있는 다른 글 제목를
+     섞으면 키워드와 제목이 어긋나서 피클이 엉뚱한 제목로 받습니다. */
+  function titleForLine(d) {
+    const own = clean(($('#dTitle') || {}).value || '');
+    if (own) return own;
+    const row = D.keywords.find(k => k.k === clean(d.kw));
+    return row && row.titles && row.titles[0] ? row.titles[0] : '';
+  }
   function renderOneLine() {
     const el = $('#oneLineOut');
     if (!el) return;
     const d = draftInput();
     const kw = clean(d.kw);
-    el.value = kw ? oneLineAsk(kw, d.title) : '';
+    el.value = kw ? oneLineAsk(kw, titleForLine(d)) : '';
   }
   ['#dKw', '#dTitle', '#dType', '#dName'].forEach(s => {
     const el = $(s);
@@ -698,7 +706,7 @@ ${factRule}
   if (oneLineBtn) oneLineBtn.addEventListener('click', async () => {
     const d = draftInput();
     if (!clean(d.kw)) { toast('키워드를 먼저 넣어 주세요'); $('#dKw').focus(); return; }
-    const line = oneLineAsk(d.kw, d.title);
+    const line = oneLineAsk(d.kw, titleForLine(d));
     if ($('#oneLineOut')) $('#oneLineOut').value = line;
     const ok = await copyText(line);
     if (ok) toast('한 줄 요청을 복사했어요 · 감자에게 그대로 붙여넣기', 2400);
