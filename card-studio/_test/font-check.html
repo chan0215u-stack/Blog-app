@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>card-studio · 글씨체 캔버스 검사</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Poor+Story&family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&family=Nanum+Myeongjo:wght@400;700;800&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Nanum+Pen+Script&family=Black+Han+Sans&family=Jua&family=Inter:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../css/fonts.css">
+<style>
+  html,body{margin:0;background:#161513;color:#E9E3D6;font:12px/1.5 ui-monospace,Menlo,monospace}
+  .wrap{padding:14px}
+  pre{margin:0 0 14px;white-space:pre-wrap}
+  .row{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #2C2A26}
+  .row i{width:130px;flex:0 0 auto;font-style:normal;color:#9C968A}
+  .row canvas{background:#FAF8F3}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <pre id="out">checking…</pre>
+  <div id="list"></div>
+</div>
+<script>
+(function () {
+  var SAMPLE = '가나다라 마바사 Aa 123';
+  var LIST = [
+    ['pretendard', 'Pretendard Variable', '"Pretendard Variable", Pretendard, sans-serif'],
+    ['notosans', 'Noto Sans KR', '"Noto Sans KR", sans-serif'],
+    ['notoserif', 'Noto Serif KR', '"Noto Serif KR", serif'],
+    ['gowunbatang', 'Gowun Batang', '"Gowun Batang", serif'],
+    ['gowundodum', 'Gowun Dodum', '"Gowun Dodum", sans-serif'],
+    ['maruburi', 'MaruBuri', '"MaruBuri", serif'],
+    ['nanummyeongjo', 'Nanum Myeongjo', '"Nanum Myeongjo", serif'],
+    ['gmkt', 'GmarketSans', '"GmarketSans", sans-serif'],
+    ['ibmplex', 'IBM Plex Sans KR', '"IBM Plex Sans KR", sans-serif'],
+    ['nanumpen', 'Nanum Pen Script', '"Nanum Pen Script", cursive'],
+    ['poorstory', 'Poor Story', '"Poor Story", cursive'],
+    ['blackhan', 'Black Han Sans', '"Black Han Sans", sans-serif'],
+    ['jua', 'Jua', 'Jua, sans-serif'],
+    ['wildgag', 'WILDgag', '"WILDgag", sans-serif'],
+    ['chosungu', 'ChosunGu', '"ChosunGu", sans-serif'],
+    ['kkubulim', 'KkuBulLim', '"KkuBulLim", cursive']
+  ];
+
+  function pixels(fontSpec) {
+    var c = document.createElement('canvas');
+    c.width = 600; c.height = 90;
+    var g = c.getContext('2d');
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 600, 90);
+    g.fillStyle = '#1A1A18';
+    g.font = fontSpec;
+    g.fillText(SAMPLE, 8, 60);
+    var d = g.getImageData(0, 0, 600, 90).data;
+    var h = 0, ink = 0;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i] < 240) ink++;
+      h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) >>> 0;
+    }
+    return { hash: h, ink: ink, cv: c };
+  }
+
+  function measure(spec) {
+    var c = document.createElement('canvas').getContext('2d');
+    c.font = spec;
+    return c.measureText(SAMPLE).width;
+  }
+
+  async function run() {
+    var results = [];
+    var fallback = pixels('400 40px "NoSuchFontZZ", serif');
+    var fallbackW = measure('400 40px "NoSuchFontZZ", serif');
+
+    for (var i = 0; i < LIST.length; i++) {
+      var id = LIST[i][0], fam = LIST[i][1], css = LIST[i][2];
+      var loaded = 0;
+      try {
+        var faces = await document.fonts.load('400 40px "' + fam + '"', SAMPLE);
+        loaded = faces ? faces.length : 0;
+      } catch (e) { loaded = -1; }
+      var check = false;
+      try { check = document.fonts.check('400 40px "' + fam + '"'); } catch (e) { }
+
+      var px = pixels('400 40px ' + css);
+      var w = measure('400 40px ' + css);
+      var differs = px.hash !== fallback.hash && Math.abs(px.ink - fallback.ink) > 40;
+      results.push({
+        id: id, family: fam, loaded: loaded, check: check,
+        width: Math.round(w * 10) / 10,
+        widthFallback: Math.round(fallbackW * 10) / 10,
+        widthDiff: Math.round((w - fallbackW) * 10) / 10,
+        pixelsDiffer: differs
+      });
+
+      var row = document.createElement('div');
+      row.className = 'row';
+      var lab = document.createElement('i');
+      lab.textContent = id + ' · ' + (differs ? 'OK' : 'FALLBACK');
+      row.appendChild(lab);
+      row.appendChild(px.cv);
+      document.getElementById('list').appendChild(row);
+    }
+
+    var bad = results.filter(function (r) { return !r.pixelsDiffer; }).map(function (r) { return r.id; });
+    document.getElementById('out').textContent =
+      'fonts: ' + results.length + ' / fallback-rendering: ' + (bad.length ? bad.join(',') : 'none') + '\n' +
+      JSON.stringify(results, null, 1);
+    window.__fontReport = { results: results, bad: bad };
+    document.title = 'fontcheck ' + (bad.length ? 'BAD:' + bad.length : 'ALL-OK');
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(run);
+  } else { setTimeout(run, 1500); }
+})();
+</script>
+</body>
+</html>

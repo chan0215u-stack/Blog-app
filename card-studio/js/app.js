@@ -289,14 +289,17 @@
     renderTableEditor();
     paintDoodleThumbs();
     updateFieldVisibility();
+    syncStyle();
   }
 
   function updateFieldVisibility() {
     var card = state.cards[idx];
     if (!card) return;
     $('#fieldDoodle').hidden = card.template !== 'note';
-    $('#fieldPhoto').hidden = card.template !== 'photo';
+    var usesPhoto = card.template === 'photo' || card.bg === 'photo';
+    $('#fieldPhoto').hidden = !usesPhoto;
     $('#clearPhoto').hidden = !card.photo;
+    $('#bgPhotoClear').hidden = !card.photo;
   }
 
   /* 표 편집 */
@@ -388,6 +391,205 @@
       });
       row.appendChild(b);
     });
+  }
+
+  /* ───────── 스타일: 글씨체 · 글자색 · 배경 ───────── */
+
+  var SWATCHES = [
+    ['#232019', '먹색'], ['#FFFFFF', '화이트'], ['#1E2B45', '네이비'],
+    ['#7C2F3C', '와인레드'], ['#5B6B3B', '올리브그린'], ['#6D4F39', '브라운'],
+    ['#8C8578', '그레이'], ['#C2643F', '테라코타']
+  ];
+
+  var COLOR_ROWS = [
+    { key: 'colorTitle', label: '제목', dflt: '#232019' },
+    { key: 'colorBody', label: '본문', dflt: '#4B4438' },
+    { key: 'colorPoint', label: '포인트', dflt: '#232019' }
+  ];
+
+  function currentCard() { return state.cards[idx]; }
+
+  function eachCard(fn) {
+    if (state.bulk) state.cards.forEach(fn);
+    else { var c = currentCard(); if (c) fn(c); }
+  }
+
+  function setStyle(key, value) {
+    eachCard(function (c) { c[key] = value; });
+    saveSoon();
+    updateFieldVisibility();
+    syncStyle();
+    paintNow();
+  }
+
+  function buildFonts() {
+    var wrap = $('#fontList');
+    wrap.innerHTML = '';
+    R.FONT_ORDER.forEach(function (id) {
+      var f = R.FONTS[id];
+      if (!f) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'font-btn';
+      b.dataset.font = id;
+      var sample = document.createElement('b');
+      sample.textContent = '가나다 Aa';
+      sample.style.fontFamily = f.css || '"Gowun Batang", serif';
+      var nm = document.createElement('span');
+      nm.textContent = f.name;
+      b.appendChild(sample);
+      b.appendChild(nm);
+      b.title = f.name + (f.note ? ' · ' + f.note : '');
+      b.addEventListener('click', function () {
+        eachCard(function (c) { c.font = id; });
+        saveSoon();
+        syncStyle();
+        paintNow().then(function () {
+          if (!f.family) return;
+          var ok = false;
+          try { ok = document.fonts.check('400 40px "' + f.family + '"'); } catch (e) { ok = false; }
+          if (!ok) toast(f.name + ' 글씨체를 못 불러왔어요. 잠시 뒤 다시 확인해 주세요.');
+        });
+      });
+      wrap.appendChild(b);
+    });
+  }
+
+  function buildColors() {
+    COLOR_ROWS.forEach(function (row) {
+      var host = $('#' + row.key);
+      host.innerHTML = '';
+
+      var head = document.createElement('div');
+      head.className = 'cg-head';
+      var lab = document.createElement('span');
+      lab.className = 'cg-lbl';
+      lab.textContent = row.label;
+      var reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'cg-reset';
+      reset.textContent = '기본';
+      reset.addEventListener('click', function () { setStyle(row.key, null); });
+      head.appendChild(lab);
+      head.appendChild(reset);
+      host.appendChild(head);
+
+      var strip = document.createElement('div');
+      strip.className = 'cg-row';
+      SWATCHES.forEach(function (s) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sw' + (s[0] === '#FFFFFF' ? ' light' : '');
+        b.dataset.color = s[0];
+        b.title = s[1];
+        b.setAttribute('aria-label', row.label + ' ' + s[1]);
+        b.style.background = s[0];
+        b.addEventListener('click', function () { setStyle(row.key, s[0]); });
+        strip.appendChild(b);
+      });
+
+      var pick = document.createElement('label');
+      pick.className = 'sw pick';
+      pick.title = row.label + ' 색 직접 고르기';
+      var inp = document.createElement('input');
+      inp.type = 'color';
+      inp.value = row.dflt;
+      inp.dataset.key = row.key;
+      inp.addEventListener('input', function () { setStyle(row.key, inp.value); });
+      pick.appendChild(inp);
+      strip.appendChild(pick);
+      host.appendChild(strip);
+    });
+  }
+
+  function buildBgs() {
+    var wrap = $('#bgList');
+    wrap.innerHTML = '';
+    R.BACKGROUNDS.forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bg-sw';
+      btn.dataset.bg = b.id;
+      var chip = document.createElement('i');
+      if (b.img) {
+        chip.style.background = '#ddd url(' + b.img + ') center/cover no-repeat';
+      } else {
+        chip.style.background = b.sw || '#eee';
+      }
+      var nm = document.createElement('span');
+      nm.textContent = b.name;
+      btn.appendChild(chip);
+      btn.appendChild(nm);
+      btn.addEventListener('click', function () {
+        var card = currentCard();
+        if (b.id === 'photo' && (!card.photo || !state.bulk)) {
+          $('#filePhoto').click();
+          return;
+        }
+        eachCard(function (c) { c.bg = b.id; });
+        saveSoon();
+        updateFieldVisibility();
+        syncStyle();
+        paintNow();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function syncStyle() {
+    var card = currentCard();
+    if (!card) return;
+    var hasImg = !!(card.photo && imgs[card.id]);
+    var pal = R.paletteOf(card, hasImg);
+
+    $$('.font-btn').forEach(function (b) {
+      b.classList.toggle('on', (card.font || 'auto') === b.dataset.font);
+    });
+
+    var eff = { colorTitle: pal.ink, colorBody: pal.soft, colorPoint: pal.point };
+    COLOR_ROWS.forEach(function (row) {
+      var host = $('#' + row.key);
+      var cur = String(eff[row.key] || '').toUpperCase();
+      var matched = false;
+      $$('.sw[data-color]', host).forEach(function (b) {
+        var m = b.dataset.color.toUpperCase() === cur;
+        b.classList.toggle('on', m);
+        if (m) matched = true;
+      });
+      var pick = $('.sw.pick', host);
+      if (pick) {
+        pick.style.background = matched ? '' : cur;
+        pick.classList.toggle('filled', !matched && !!cur);
+      }
+      var inp = $('input[type="color"]', host);
+      if (inp && /^#[0-9a-f]{6}$/i.test(cur)) inp.value = cur.toLowerCase();
+    });
+
+    var bgId = card.bg || 'auto';
+    var custom = String(bgId).charAt(0) === '#';
+    $$('.bg-sw').forEach(function (b) {
+      b.classList.toggle('on', !custom && b.dataset.bg === bgId);
+    });
+    var bc = $('#bgColor');
+    if (bc) {
+      if (custom) bc.value = bgId.toLowerCase();
+      else if (pal.bg && pal.bg.fill) bc.value = pal.bg.fill.toLowerCase();
+    }
+    $('#bgPhotoClear').hidden = !card.photo;
+  }
+
+  function preloadBgImages() {
+    var map = {};
+    var jobs = R.imagePresets().map(function (b) {
+      return new Promise(function (res) {
+        var im = new Image();
+        im.decoding = 'async';
+        im.onload = function () { map[b.id] = im; res(); };
+        im.onerror = function () { res(); };
+        im.src = b.img;
+      });
+    });
+    return Promise.all(jobs).then(function () { R.setBgImages(map); });
   }
 
   /* 템플릿 목록 */
@@ -509,6 +711,7 @@
     idx = i;
     renderCardList();
     syncFields();
+    syncStyle();
     schedule();
     if (state.cards[idx].photo) loadImg(state.cards[idx]).then(schedule);
   }
@@ -740,7 +943,7 @@
         tab = t.dataset.tab;
         $$('.tab').forEach(function (x) { x.classList.toggle('on', x === t); });
         $$('.panel').forEach(function (p) { p.classList.toggle('on', p.dataset.panel === tab); });
-        if (tab === 'style') paintThumbs();
+        if (tab === 'style') { paintThumbs(); syncStyle(); }
         if (tab === 'cards') renderCardList();
       });
     });
@@ -750,7 +953,29 @@
         state.bulk = b.dataset.bulk === '1';
         $$('.switch button').forEach(function (x) { x.classList.toggle('on', x === b); });
         saveSoon();
+        syncStyle();
       });
+    });
+
+    $('#fontReset').addEventListener('click', function () { setStyle('font', 'auto'); });
+    $('#bgReset').addEventListener('click', function () { setStyle('bg', 'auto'); });
+
+    $('#bgColor').addEventListener('input', function (e) {
+      var hex = e.target.value;
+      eachCard(function (c) { c.bg = hex; });
+      saveSoon();
+      $$('.bg-sw').forEach(function (b) { b.classList.remove('on'); });
+      paintNow();
+    });
+
+    $('#bgPhotoPick').addEventListener('click', function () { $('#filePhoto').click(); });
+    $('#bgPhotoClear').addEventListener('click', function () {
+      eachCard(function (c) { c.photo = null; delete imgs[c.id]; });
+      if (currentCard().bg === 'photo') currentCard().bg = 'auto';
+      saveSoon();
+      updateFieldVisibility();
+      syncStyle();
+      schedule();
     });
 
     $('#prevCard').addEventListener('click', function () {
@@ -761,8 +986,11 @@
     });
 
     $('#addCard').addEventListener('click', function () {
-      var tpl = state.cards[idx].template;
-      state.cards.splice(idx + 1, 0, blankCard(tpl));
+      var src = state.cards[idx];
+      var tpl = src.template;
+      var card = blankCard(tpl);
+      ['font', 'colorTitle', 'colorBody', 'colorPoint', 'bg'].forEach(function (k) { card[k] = src[k]; });
+      state.cards.splice(idx + 1, 0, card);
       idx = idx + 1;
       renderCardList();
       syncFields();
@@ -781,9 +1009,10 @@
       compressImage(f).then(function (data) {
         var card = state.cards[idx];
         card.photo = data;
+        card.bg = 'photo';
         delete imgs[card.id];
         updateFieldVisibility();
-        loadImg(card).then(function () { saveSoon(); schedule(); });
+        loadImg(card).then(function () { saveSoon(); syncStyle(); schedule(); });
       }).catch(function (err) { toast((err && err.message) || '사진을 넣지 못했어요'); });
       e.target.value = '';
     });
@@ -839,18 +1068,44 @@
   function init() {
     buildTemplates();
     buildDoodles();
+    buildFonts();
+    buildColors();
+    buildBgs();
     bind();
     $$('.switch button').forEach(function (b) {
       b.classList.toggle('on', (b.dataset.bulk === '1') === !!state.bulk);
     });
     renderCardList();
     syncFields();
+    syncStyle();
     paint();
     paintDoodleThumbs();
-    ensureFonts().then(paint);
+
+    /* 폰트는 늦게 도착해서 처음에만 다른 글씨로 그려지는 일이 있다. 도착할 때마다 다시 그린다. */
+    preloadBgImages().then(function () { return ensureFonts(); }).then(paint);
+    if (document.fonts) {
+      if (document.fonts.ready) document.fonts.ready.then(function () { paint(); syncStyle(); });
+      if (document.fonts.addEventListener) {
+        document.fonts.addEventListener('loadingdone', function () { paint(); });
+      }
+    }
     if (state.cards[0] && state.cards[0].photo) loadImg(state.cards[0]).then(paint);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  /* 검증·디버깅용 최소 핸들(화면에는 영향 없음) */
+  window.__cs = {
+    get state() { return state; },
+    get idx() { return idx; },
+    select: function (i) { select(i); },
+    paint: function () { return paintNow(); },
+    set: function (i, key, value) {
+      if (!state.cards[i]) return;
+      state.cards[i][key] = value;
+      syncFields();
+      paintNow();
+    }
+  };
 })();
