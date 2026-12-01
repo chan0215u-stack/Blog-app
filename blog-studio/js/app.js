@@ -2317,7 +2317,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
         <div class="dh-m">대기열에서 뺐어요 · 1일 1블로그 <b>D+${d.streak}</b> · 남은 대기 ${queueOpen().length}편</div>
       </div>
       <div class="sec-label" style="margin-top:16px">스레드 글</div>
-      <textarea class="textarea" id="chA" style="min-height:124px;font-size:13px" spellcheck="false">${esc(threadOnce(q))}</textarea>
+      <textarea class="textarea" id="chA" style="min-height:170px;font-size:13px" spellcheck="false">${esc(threadOnce(q))}</textarea>
       <div class="btn-row" style="margin-top:6px">
         <button class="btn point" data-doneact="copyThread" data-q="${q.id}">복사</button>
         ${q.clip ? `<button class="btn ghost" data-doneact="clip" data-q="${q.id}" style="flex:0 0 108px">🎬 클립 대본</button>` : ''}
