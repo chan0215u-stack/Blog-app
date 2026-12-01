@@ -512,8 +512,8 @@
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, y);
       if (c.unit) {
-        ctx.font = font(num.unitSize, '400', F.sans);
-        ctx.fillStyle = '#6E6E68';
+        ctx.font = font(num.unitSize, '500', F.sans);
+        ctx.fillStyle = '#4A4A45';
         ctx.fillText(c.unit, M + num.width + num.gap, y + num.size * 0.62);
       }
       y += num.size * 1.02 + 40;
@@ -638,8 +638,8 @@
 
     if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 96, 21, '500', F.sans, 3.6, 'rgba(35,32,25,.5)');
 
-    if (m.brand) drawTracked(ctx, m.brand, M, H - 90, 22, '500', F.sans, 2.4, 'rgba(35,32,25,.6)');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 90, 20, '400', F.sans, 1.6, 'rgba(35,32,25,.4)', 'right');
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 116, 22, '500', F.sans, 2.4, 'rgba(35,32,25,.6)');
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 116, 20, '400', F.sans, 1.6, 'rgba(35,32,25,.4)', 'right');
 
     var tf = fitBlock(ctx, c.title || '', CW, 520, [96, 88, 80, 72, 64, 58], 1.3, '700', F.batang);
     clipFit(tf, 3);
@@ -650,7 +650,7 @@
     }
     var gap = bf ? 44 : 0;
     var total = tf.h + gap + (bf ? bf.h : 0);
-    var top = Math.max(300, 528 - total / 2);
+    var top = Math.max(300, 548 - total / 2);
 
     drawFit(ctx, tf, M, top, INK);
     if (bf && bf.h) {
