@@ -542,30 +542,74 @@
     const blocks = S.map((sec, i) => sec + '\n' + (body[i] || []).filter(Boolean).join('\n'));
 
     const tagBase = kw.replace(/[\s\[\]]/g, '');
-    const tags = ['#' + tagBase, '#' + tagBase + '후기'].concat(d.type === 'fit' ? ['#겨울러닝', '#러닝복장'] : []).join(' ');
+    /* 정보형은 '#키워드후기' 대신 '#키워드정리' — 후기 태그가 어울리지 않습니다 */
+    const tags = ['#' + tagBase, '#' + tagBase + (d.type === 'info' ? '정리' : '후기')].concat(d.type === 'fit' ? ['#겨울러닝', '#러닝복장'] : []).join(' ');
 
     return head.join('\n') + '\n\n' + blocks.join('\n\n') + '\n\n' + tags;
   }
 
+  /* ── 글 유형 분기 (2026-12-01) ──
+     정보·제도 글에 '후기·추천' 서브 키워드와 [제품·장소] 자리가 그대로 붙어 나오던 문제를 고칩니다.
+     체험단·후기(맛집·카페·제품·여행·운동)는 기존 그대로, 정보형만 정보형 보조어로 바꿉니다. */
+  const INFO_FILING_RE = /(지원|급여|수당|연금|공제|환급|보조|바우처|신청|접수|공모|공고|제도|혜택|감면|면제|납부|보험|대출|청약|기부|포인트|적립|쿠폰)/;
+  const INFO_CALENDAR_RE = /(공휴일|연휴|휴일|일정|날짜|달력|축제|행사|개막|마감|시즌|모집|개강|출시|발표|기간)/;
+
+  function infoSubKeywords(d) {
+    const kw = d.kw || TODO('메인 키워드');
+    /* 직접 넣은 보조 키워드가 있으면 그것만 — 없으면 키워드 맥락에 맞는 보조어 */
+    if (clean(d.name)) return [clean(d.name)];
+    const src = [d.kw, d.title].join(' ');
+    const ctx = INFO_FILING_RE.test(src) ? ['조건', '신청방법']
+      : INFO_CALENDAR_RE.test(src) ? ['일정', '정리']
+      : ['정리'];
+    return uniq(ctx.map(w => clean(kw + ' ' + w))).filter(Boolean);
+  }
+
+  function subKeywords(d) {
+    if (d.type !== 'info') return [d.name, d.kw + ' 후기', d.kw + ' 추천'].filter(Boolean);
+    return infoSubKeywords(d);
+  }
+
+  /* 프롬프트 대신 감자(피클)에게 한 줄로 시키는 문장 */
+  function oneLineAsk(kw, title) {
+    const k = clean(kw) || TODO('키워드');
+    const t = clean(title);
+    return '"' + k + '" 키워드로 블로그 글 써줘' + (t ? ' (제목: ' + t + ')' : '');
+  }
+
   function buildPrompt(d) {
     const t = typeTpl();
+    const isInfo = d.type === 'info';
+    const srcText = [d.kw, d.title].join(' ');
+    const sections = isInfo && INFO_CALENDAR_RE.test(srcText)
+      ? ['한눈에 보는 일정', '월별 · 구간 정리', '알아둘 점', '마무리']
+      : t.sections;
     const kwRow = D.keywords.find(k => k.k === d.kw);
     const kwInfo = kwRow
       ? `- 실측(2026-11-30, 블랙키위): 월 검색 ${num(kwRow.total)}건 / 월 블로그 발행 ${num(kwRow.posts)}건 / 경쟁강도 ${(kwRow.posts / kwRow.total).toFixed(2)} (${gradeOf(kwRow.posts / kwRow.total)}급)`
       : '- 실측 수치는 앱 키워드 탭에서 골라 붙여 주세요.';
+    const memoHead = isInfo ? '[확인한 정보 메모 — 이 내용만 사실로 씁니다]' : '[실제 경험 메모 — 이 내용만 사실로 씁니다]';
+    const introLine = isInfo
+      ? '1. 서론 3~4줄 (왜 이걸 정리했는지 → 독자가 얻는 결론 1줄). 긴 배경 설명은 1번 섹션으로 넘김.'
+      : '1. 서론 3~4줄 (인사 → 방문·사용 계기 → 핵심 결론 1줄). 긴 개인 스토리는 1번 섹션으로 넘김.';
+    const lineRule = isInfo
+      ? '4. 각 섹션은 1~2문장마다 줄바꿈. 기간·금액·대상은 💰 금액: / 📅 기간: 처럼 항목별 한 줄.'
+      : '4. 각 섹션은 1~2문장마다 줄바꿈. 주소·영업시간·가격은 📍 주소: / 🕒 영업시간: / 💰 가격: 처럼 항목별 한 줄.';
+    const factRule = isInfo
+      ? '- 기간·금액·조건은 공고·공식 사이트 원문에서 확인된 값만. 확인 안 되면 [확인 필요].'
+      : '- 가격·영업시간·스펙은 확인된 값만. 확인 안 되면 [확인 필요].';
     const forbid = '결론부터 말하면, 광고 문구보다 솔직하게, 체험단으로 다녀왔지만, 솔직히 말씀드리면, 지금부터 소개해, 오늘은 ~에 대해 알아보겠습니다, 많은 분들이 궁금해하시는, 정리하면, 크게 N가지로 나눠, 이번 글에서는, 마지막으로, 이상으로, ~인 셈이죠, ~라고 보시면 됩니다, ~할 이유는 충분, ~한 분께 추천합니다, 정말, 너무나도, 압도적, 완벽한, 무조건, 필수템, 눈에 걸리는 건, 매력 포인트';
     return `챈카이브(chan0_0u) 블로그 원고를 아래 조건으로 써 주세요. 기록에 없는 사실은 절대 지어내지 말고, 모르면 [확인 필요]로 남겨 주세요.
 
 [키워드]
 ${d.kw || TODO('메인 키워드')}
 ${kwInfo}
-- 서브 키워드: ${d.name ? d.name + ', ' : ''}${d.kw} 후기, ${d.kw} 추천
+- 서브 키워드: ${subKeywords(d).join(', ')}
 
 [글 유형] ${t.label}
 [확정 제목] ${d.title || TODO('30~35자 제목')}
-[제품·장소] ${d.name || TODO('이름')}
-
-[실제 경험 메모 — 이 내용만 사실로 씁니다]
+${isInfo ? '' : `[제품·장소] ${d.name || TODO('이름')}\n`}
+${memoHead}
 기본 정보:
 ${d.info || '(없음)'}
 좋았던 점:
@@ -575,11 +619,11 @@ ${d.bad || '(없음)'}
 ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네이버 AI 관련질문 3종: (앱에서 수집한 원문 질문을 넣어 주세요)'}
 
 [구조]
-1. 서론 3~4줄 (인사 → 방문·사용 계기 → 핵심 결론 1줄). 긴 개인 스토리는 1번 섹션으로 넘김.
+${introLine}
 2. 상단 목차 요약 박스 금지. 바로 본문.
 3. 소제목 3~5개, 키워드 포함 15자 이내 명사형만 (문장형 '~해요'·'~이유'·'— 설명' 금지).
-   권장: ${t.sections.join(' / ')}
-4. 각 섹션은 1~2문장마다 줄바꿈. 주소·영업시간·가격은 📍 주소: / 🕒 영업시간: / 💰 가격: 처럼 항목별 한 줄.
+   권장: ${sections.join(' / ')}
+${lineRule}
 5. 마무리: 담백한 한 줄 평 + A vs B 댓글 유도 질문.
 6. 맨 마지막에 #태그를 붙여 공백으로 구분한 한 줄 (태그 안에는 띄어쓰기 금지).
 
@@ -598,7 +642,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
 [사실·개인정보]
 - 병원·근무지·실명·연락처·주소·계좌 등 개인정보 금지.
 - 가본 적 없는 곳을 다녀온 것처럼 쓰지 말 것. 안 가봤으면 정보형(업소 정보·동선 정리)으로.
-- 가격·영업시간·스펙은 확인된 값만. 확인 안 되면 [확인 필요].
+${factRule}
 
 [출력]
 ① 원고 (제목 + 본문 + 태그 한 줄)
@@ -634,7 +678,32 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
     if (!genCache) return;
     const v = genMode === 'skeleton' ? genCache.skel : genMode === 'prompt' ? genCache.prompt : Object.values(genCache.thread).slice(0, 2).join('\n\n────────\n\n') + (genCache.thread.c ? '\n\n[첫 댓글]\n' + genCache.thread.c : '');
     $('#genOut').value = scrub(v);
+    renderOneLine();
   }
+
+  /* 장문 프롬프트 대신 한 줄로 감자(피클)에게 시키는 문장 */
+  function renderOneLine() {
+    const el = $('#oneLineOut');
+    if (!el) return;
+    const d = draftInput();
+    const kw = clean(d.kw);
+    el.value = kw ? oneLineAsk(kw, d.title) : '';
+  }
+  ['#dKw', '#dTitle', '#dType', '#dName'].forEach(s => {
+    const el = $(s);
+    if (el) el.addEventListener('input', renderOneLine);
+    if (el) el.addEventListener('change', renderOneLine);
+  });
+  const oneLineBtn = $('#btnOneLine');
+  if (oneLineBtn) oneLineBtn.addEventListener('click', async () => {
+    const d = draftInput();
+    if (!clean(d.kw)) { toast('키워드를 먼저 넣어 주세요'); $('#dKw').focus(); return; }
+    const line = oneLineAsk(d.kw, d.title);
+    if ($('#oneLineOut')) $('#oneLineOut').value = line;
+    const ok = await copyText(line);
+    if (ok) toast('한 줄 요청을 복사했어요 · 감자에게 그대로 붙여넣기', 2400);
+  });
+
   $('#genTabs').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     genMode = b.dataset.gen;
@@ -2053,7 +2122,23 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
   function gzRefresh() {
     const out = $('#gzOut');
     if (out && !out.classList.contains('hidden')) out.value = buildGamzaPrompt(gamzaInput());
+    renderGzOneLine();
   }
+  function renderGzOneLine() {
+    const el = $('#gzOneLine');
+    if (!el) return;
+    const kw = clean(($('#gzKw') || {}).value || '');
+    el.value = kw ? oneLineAsk(kw, '') : '';
+  }
+  const gzOneLineBtn = $('#btnGzOneLine');
+  if (gzOneLineBtn) gzOneLineBtn.addEventListener('click', async () => {
+    const g = gamzaInput();
+    if (!g.kw) { toast('키워드를 먼저 넣어 주세요'); $('#gzKw').focus(); return; }
+    const line = oneLineAsk(g.kw, '');
+    if ($('#gzOneLine')) $('#gzOneLine').value = line;
+    const ok = await copyText(line);
+    if (ok) toast('한 줄 요청을 복사했어요 · 감자에게 그대로 붙여넣기', 2400);
+  });
   GZ_FIELDS.forEach(s => { const el = $(s); if (el) el.addEventListener('input', gzRefresh); });
   $('#btnGzPreview').addEventListener('click', () => {
     const out = $('#gzOut'); if (!out) return;
@@ -2070,7 +2155,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
   /* ══════════ 초기화 ══════════ */
   function init() {
     renderKeywords(); renderRefs(); renderDropped(); buildDatalist();
-    loadCurrent(); updateTitleCount(); updateTitleIdeas(); updateDiag();
+    loadCurrent(); updateTitleCount(); updateTitleIdeas(); updateDiag(); renderOneLine(); renderGzOneLine();
     renderIndex(); renderRoutine(); renderDayBadge();
     renderHome(); renderKwToday(); renderQueue(); renderSponsor(); renderBench(); renderMonthCard();
     setWriteView('draft'); setGrowthView('sponsor');
