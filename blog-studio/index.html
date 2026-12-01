@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F5F6F8">
-<meta name="description" content="챈카이브 블로그 스튜디오 — 황금 키워드, 원고 뼈대, 블스피 자가진단, 카드뉴스·클립 제작">
+<meta name="description" content="챈카이브 블로그 스튜디오 — 황금 키워드, 원고 뼈대, 블스피 자가진단, 클립 제작">
 <title>챈카이브 블로그 스튜디오</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=Black+Han+Sans&family=Jua&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261202-28">
+<link rel="stylesheet" href="css/app.css?v=20261202-30">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2317181C'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FF5A36' font-family='sans-serif' font-weight='900'%3EC%3C/text%3E%3C/svg%3E">
 <script>
 /* ?debug=1 일 때만: 콘솔 에러를 모아 check-390 검증 페이지에서 보여줍니다 */
@@ -143,15 +143,19 @@
   <section class="tab" id="tab-write">
     <div class="page-title">
       <h2>원고·제작</h2>
-      <p>키워드 하나로 뼈대 → 카드뉴스 → 클립까지</p>
+      <p>키워드 하나로 뼈대 → 원고 → 클립까지</p>
     </div>
 
     <div class="seg seg-scroll" id="writeTabs">
       <button class="on" data-w="draft">원고</button>
-      <button data-w="card">카드뉴스</button>
       <button data-w="clip">클립</button>
       <button data-w="queue">대기열</button>
     </div>
+
+    <a class="studio-link" href="https://chan0215u-stack.github.io/Blog-app/card-studio/" target="_blank" rel="noopener">
+      <span class="lb">🎨 카드 스튜디오 열기</span>
+      <span class="sub">카드뉴스는 여기서 ↗</span>
+    </a>
 
     <!-- 원고 -->
     <div id="w-draft" class="subview">
@@ -322,7 +326,7 @@
         </div>
         <div class="btn-row" style="margin-top:8px">
           <button class="btn ghost" id="btnSaveDraft">임시저장에 넣기</button>
-          <button class="btn ghost" id="btnCardFromDraft">카드뉴스로 →</button>
+          <button class="btn ghost" id="btnCardFromDraft">🎨 카드 스튜디오로 ↗</button>
         </div>
       </div>
 
@@ -332,88 +336,11 @@
       </details>
     </div>
 
-    <!-- 카드뉴스 -->
-    <div id="w-card" class="subview hidden">
-      <div class="card" style="margin-top:12px">
-        <div class="card-h"><h3>원본</h3><span class="hint" id="studioSrcLabel">원고 탭 내용</span></div>
-        <div class="seg" id="studioSrcTabs">
-          <button class="on" data-src="draft">원고 탭</button>
-          <button data-src="manual">직접 입력</button>
-        </div>
-        <div class="field" style="margin-top:10px"><label>제목</label><input class="input" id="sTitle" placeholder="카드 표지 제목"></div>
-        <div class="field"><label>본문</label>
-          <textarea class="textarea" id="sBody" style="min-height:120px;font-size:13px" spellcheck="false" placeholder="원고 탭에서 '카드뉴스로 →'를 누르면 자동으로 들어와요"></textarea>
-        </div>
-        <div class="row">
-          <div class="field"><label>푸터 주제</label><input class="input" id="sTopic" placeholder="FOOD" value="FOOD"></div>
-          <div class="field"><label>카드 장수</label>
-            <select class="select" id="sCount"><option value="4">표지 + 3장</option><option value="5" selected>표지 + 4장</option><option value="6">표지 + 5장</option></select>
-          </div>
-        </div>
-        <div class="btn-row">
-          <button class="btn ghost" id="btnPullDraft">원고 가져오기</button>
-          <button class="btn" id="btnBuildCards">카드뉴스 만들기</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h3>스타일</h3><span class="hint">6종</span></div>
-        <div class="style-grid" id="styleGrid"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h3>글씨체 · 배경</h3><span class="hint">카드에 바로 적용</span></div>
-        <div class="row">
-          <div class="field"><label>글씨체</label>
-            <select class="select" id="fontSel">
-              <option value="auto">스타일 기본</option>
-              <option value="pretendard">Pretendard 고딕</option>
-              <option value="serif">Noto Serif 명조</option>
-              <option value="black">Black Han Sans 타이틀</option>
-              <option value="jua">Jua 둥근체</option>
-              <option value="gowun">Gowun Dodum 담백체</option>
-              <option value="pen">나눔손글씨 펜</option>
-            </select>
-          </div>
-          <div class="field"><label>배경화면</label>
-            <select class="select" id="bgSel">
-              <option value="theme">스타일 기본</option>
-              <option value="cream">페이퍼 크림</option>
-              <option value="midnight">미드나잇</option>
-              <option value="blue">클린 블루</option>
-              <option value="sage">세이지</option>
-              <option value="photo">내 사진</option>
-            </select>
-          </div>
-        </div>
-        <label class="file-drop" for="bgPhoto" id="bgPhotoDrop" style="display:none">
-          <b>배경 사진 올리기</b>
-          <span>폰 사진첩에서 한 장 · 카드 배경으로 깔려요</span>
-        </label>
-        <input type="file" id="bgPhoto" accept="image/*" class="hidden">
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h3>카드 미리보기</h3><span class="hint" id="slideHint">만들기를 누르면 나와요</span></div>
-        <p class="help" style="margin:-2px 0 10px">카드 아래 칸에서 글자를 고치면 카드·PNG에 바로 반영돼요. <b>|</b> 표는 자동으로 <b>VS 비교·표</b>로, 주의·아쉬운 문장은 <b>강조 카드</b>로 그려요 — 카드마다 칩으로 직접 바꿀 수 있어요.</p>
-        <div class="slides" id="slides"></div>
-        <div class="btn-row" style="margin-top:12px" id="slideActions">
-          <button class="btn soft" id="btnSaveAll" disabled>전체 PNG 저장</button>
-          <button class="btn ghost" id="btnCardsToVideo" disabled>클립으로 →</button>
-        </div>
-        <p class="help save-hint" id="slideSaveHint">PNG 파일로 내려받아요.</p>
-      </div>
-    </div>
-
     <!-- 클립 -->
     <div id="w-clip" class="subview hidden">
       <div class="card" style="margin-top:12px">
         <div class="card-h"><h3>클립 만들기</h3><span class="hint">9:16 · 서버 없이</span></div>
-        <div class="seg" id="vidSrcTabs">
-          <button class="on" data-vsrc="cards">카드뉴스</button>
-          <button data-vsrc="photos">내 사진</button>
-        </div>
-        <div id="vidPhotos" class="hidden" style="margin-top:12px">
+        <div id="vidPhotos" style="margin-top:2px">
           <label class="file-drop" for="photoInput" style="display:block">
             <b>사진 고르기 (여러 장)</b>
             <span>3~8장 · 9:16으로 꽉 차게 담아요</span>
@@ -462,7 +389,7 @@
         <div class="progress"><i id="recBar"></i></div>
         <div class="help" id="recStatus">30초 안에 끝나요. 생성 중에는 이 탭을 벗어나지 마세요.</div>
         <div class="video-stage" id="videoStage" style="margin-top:12px">
-          <div class="ph">아직 만든 클립이 없어요<br>카드뉴스나 사진을 넣고 <b>클립 생성</b></div>
+          <div class="ph">아직 만든 클립이 없어요<br>사진을 넣고 <b>클립 생성</b></div>
         </div>
         <div class="btn-row" style="margin-top:10px">
           <a class="btn soft" id="btnDownloadVideo" download style="pointer-events:none;opacity:.4">영상 저장</a>
@@ -696,12 +623,12 @@
   </div>
 </div>
 
-<script src="js/board.js?v=20261202-28"></script>
-<script src="js/data.js?v=20261202-28"></script>
-<script src="js/published.js?v=20261202-28"></script>
-<script src="js/queue.js?v=20261202-28"></script>
-<script src="js/queue-extra.js?v=20261202-28"></script>
-<script src="js/studio.js?v=20261202-28"></script>
-<script src="js/app.js?v=20261202-28"></script>
+<script src="js/board.js?v=20261202-30"></script>
+<script src="js/data.js?v=20261202-30"></script>
+<script src="js/published.js?v=20261202-30"></script>
+<script src="js/queue.js?v=20261202-30"></script>
+<script src="js/queue-extra.js?v=20261202-30"></script>
+<script src="js/clip.js?v=20261202-30"></script>
+<script src="js/app.js?v=20261202-30"></script>
 </body>
 </html>

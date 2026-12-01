@@ -88,12 +88,12 @@
   /* ══════════ 탭 ══════════ */
   const VIEW_MAP = {
     home: ['home'], kw: ['kw'], write: ['write'], growth: ['growth'],
-    draft: ['write', 'draft'], studio: ['write', 'card'], queue: ['write', 'queue'], clip: ['write', 'clip'],
+    draft: ['write', 'draft'], queue: ['write', 'queue'], clip: ['write', 'clip'],
     index: ['growth', 'index'], routine: ['growth', 'routine'], bench: ['growth', 'bench'], sponsor: ['growth', 'sponsor']
   };
   function setWriteView(v) {
     $$('#writeTabs button').forEach(b => b.classList.toggle('on', b.dataset.w === v));
-    ['draft', 'card', 'clip', 'queue'].forEach(k => {
+    ['draft', 'clip', 'queue'].forEach(k => {
       const el = $('#w-' + k); if (el) el.classList.toggle('hidden', k !== v);
     });
   }
@@ -939,7 +939,7 @@ ${factRule}
       { id: 'c6', ok: kwCount >= 4 && kwCount <= 6 && hits.length === 0, label: '⑥ 키워드 4~6회 · 금지어 0건', why: `${kwCount}회 / 금지 ${hits.reduce((a, h) => a + h.n, 0)}건` },
       { id: 'c7', ok: hasQ && hasLink, label: '⑦ 말투 · 내부링크 1건 · A vs B 질문', why: (hasQ ? '질문 O' : '질문 X') + ' / ' + (hasLink ? '링크 O' : '링크 X') },
       { id: 'c8', ok: tagOk, label: "⑧ 맨 아래 '#' 태그 한 줄", why: tagOk ? `태그 ${tagCount}개` : '없음' },
-      { id: 'c9', ok: cases || !!manual.c9, label: '⑨ 썸네일 규격 · 카드뉴스 · 이미지 7~10장', why: cases ? '카드뉴스 생성됨' : '카드·영상 탭에서 만들면 자동 체크', manual: true },
+      { id: 'c9', ok: cases || !!manual.c9, label: '⑨ 썸네일 규격 · 카드뉴스 · 이미지 7~10장', why: cases ? '카드뉴스 생성됨' : '카드 스튜디오에서 PNG 저장 후 체크', manual: true },
       { id: 'c10', ok: !/\d{2,3}-\d{3,4}-\d{4}|[\w.+-]+@[\w-]+\.[\w.]+/.test(text) && !/병원|요양|행복주택/.test(text), label: '⑩ 개인정보 0% · 사실 지어내기 금지', why: '직접 확인' },
       { id: 'c11', ok: !!manual.c11, label: '⑪ 이전 글 1위 대비 개선점 반영', why: '확인 후 체크' , manual: true }
     ];
@@ -1319,7 +1319,7 @@ ${factRule}
     const done = getRoutine();
     const steps = [
       { t: '스레드 본문 + 첫 댓글 링크', s: '@chanchive112 · 본문엔 링크 빼고 첫 댓글에', act: 'copy' },
-      { t: '네이버 클립 15초 업로드', s: '카드·영상 탭에서 만든 클립 그대로', act: 'studio' },
+      { t: '네이버 클립 15초 업로드', s: '사진으로 만든 클립 그대로', act: 'clip' },
       { t: '24시간 순위 확인', s: '블로그탭 + 통합, 어제 대비', act: 'index' },
       { t: '서이추 100명 채우기', s: '오늘 몇 명 했는지 아래 카운터에', act: 'counter' }
     ];
@@ -1327,7 +1327,7 @@ ${factRule}
       <button class="step${done[i] ? ' done' : ''}" data-step="${i}">
         <span class="box">✓</span>
         <span class="lb"><b>${esc(s.t)}</b><span>${esc(s.s)}</span></span>
-        <span class="go">${s.act === 'copy' ? '복사' : s.act === 'studio' ? '이동' : s.act === 'index' ? '이동' : '체크'}</span>
+        <span class="go">${s.act === 'copy' ? '복사' : s.act === 'counter' ? '체크' : '이동'}</span>
       </button>`).join('');
     $('#routineScore').textContent = done.filter(Boolean).length + ' / 4';
     $('#routineDate').textContent = dateKey() + (now().getDay() === 0 ? ' · 일요일은 블로그 휴식일' : '') + ' · 자정에 새로 시작해요';
@@ -1397,81 +1397,33 @@ ${factRule}
     if (await copyText($('#threadOut').value)) toast('복사했어요');
   });
 
-  /* ══════════ 스튜디오 연동 ══════════ */
-  /* 원고 가져오기: 지금 에디터 글 + 대기열 원고를 골라서 한 번에 채워요 */
-  function pullSheetHtml() {
-    const title = ($('#eTitle').value || $('#dTitle').value || '').trim();
-    const body = $('#eBody').value || '';
-    const kwi = $('#dKw').value.trim();
-    const order = queueOrder();
-    const rows = order.map((id, i) => {
-      const q = queueAll().find(x => x.id === id);
-      if (!q) return '';
-      return `<button type="button" class="pull-row" data-pullq="${q.id}">
-        <span class="pull-no">${i + 1}</span>
-        <span class="pull-main">
-          <span class="pull-title">${esc(q.title)}</span>
-          <span class="pull-meta">
-            <span class="pull-badge kw">${esc(q.kw)}</span>
-            <span class="pull-badge">${esc(typeLabel(q))}</span>
-            <span class="pull-badge topic">${topicOfQueue(q)}</span>
-            <span>${num(q.chars)}자</span>
-          </span>
-        </span>
-        <span class="pull-arrow">›</span>
-      </button>`;
-    }).join('');
-    return `
-      ${body.trim() ? `
-      <div class="pull-sec"><span>현재 원고 에디터 글</span><span>${num(noSpace(body).length)}자</span></div>
-      <button type="button" class="pull-row cur" data-pulleditor="1">
-        <span class="pull-no">✎</span>
-        <span class="pull-main">
-          <span class="pull-title">${esc(title || '제목 없이 쓴 원고')}</span>
-          <span class="pull-meta">
-            ${kwi ? `<span class="pull-badge kw">${esc(kwi)}</span>` : ''}
-            <span class="pull-badge">에디터</span>
-            <span class="pull-badge topic">${typeTpl().topic}</span>
-            <span>${num(noSpace(body).length)}자</span>
-          </span>
-        </span>
-        <span class="pull-arrow">›</span>
-      </button>` : ''}
-      <div class="pull-sec"><span>대기열 원고</span><span>${order.length}편</span></div>
-      ${rows}
-      <p class="help" style="margin:14px 0 0">한 줄을 누르면 제목·본문과 푸터 주제까지 카드뉴스 칸에 바로 들어가요.</p>`;
+  /* ══════════ 카드 스튜디오(새 도구)로 넘기기 ══════════
+  /* 구버전 카드뉴스 탭은 없앴고, 카드는 card-studio에서 만들어요 */
+  const CARD_STUDIO_URL = 'https://chan0215u-stack.github.io/Blog-app/card-studio/';
+  function openCardStudio() {
+    const a = document.createElement('a');
+    a.href = CARD_STUDIO_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    document.body.appendChild(a); a.click(); a.remove();
   }
-  function openPullSheet() { openSheet('📥 원고 가져오기', pullSheetHtml()); }
-  function pullToStudio(title, body, topic, keyword) {
-    if (window.CS_STUDIO) window.CS_STUDIO.setSource(title, body, topic, keyword);
-    closeSheet();
-  }
-  function pullQueueItem(id) {
-    const q = queueAll().find(x => x.id === id);
-    if (!q) { toast('원고를 찾지 못했어요'); return; }
-    const topic = topicOfQueue(q);
-    pullToStudio(q.title, q.body || '', topic, q.kw);
-    toast('「' + q.kw + '」 원고를 가져왔어요 · ' + topic, 2400);
-  }
-  function pullEditor() {
-    const title = $('#eTitle').value || $('#dTitle').value;
-    const body = $('#eBody').value;
-    if (!body.trim()) { toast('원고 탭이 비어 있어요'); return; }
-    pullToStudio(title, body, typeTpl().topic, $('#dKw').value.trim());
-    toast('에디터 원고를 가져왔어요');
+  /* 새 탭을 열기 전에(제스처 안에서) 바로 복사해 두기 — execCommand는 동기라 확실해요 */
+  function copyNow(text) {
+    if (!text) return false;
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+      return ok;
+    } catch (e) { return false; }
   }
   $('#btnCardFromDraft').addEventListener('click', () => {
-    const body = $('#eBody').value;
-    if (!body.trim()) { openPullSheet(); return; }
-    pullToStudio($('#eTitle').value || $('#dTitle').value, body, typeTpl().topic, $('#dKw').value.trim());
-    goTab('studio');
-    toast('카드 스튜디오로 원고를 넘겼어요');
-  });
-  $('#btnPullDraft').addEventListener('click', () => { openPullSheet(); });
-  $('#sheetBody').addEventListener('click', e => {
-    const pq = e.target.closest('[data-pullq]');
-    if (pq) { pullQueueItem(pq.dataset.pullq); return; }
-    if (e.target.closest('[data-pulleditor]')) pullEditor();
+    const body = $('#eBody').value.trim();
+    const title = ($('#eTitle').value || $('#dTitle').value || '').trim();
+    const text = [title, body].filter(t => t).join('\n\n');
+    const copied = text ? copyNow(text) : false;
+    openCardStudio();
+    if (copied) toast('원고를 복사했어요 · 카드 스튜디오 본문 칸에 붙여넣기', 2800);
+    else if (text) toast('카드 스튜디오를 열었어요 · 원고는 전체 복사로 가져가세요', 2800);
+    else toast('카드 스튜디오를 열었어요', 2400);
   });
 
   /* ══════════ 잠금 ══════════ */
@@ -2403,12 +2355,8 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
   }
   function queueToClip(q) {
     if (!q.clip) { toast('대본이 없어요'); return; }
-    const tpl = D.templates[q.type] || D.templates.item;
-    try { if (window.CS_STUDIO) window.CS_STUDIO.setSource(q.title, q.body, tpl.topic, q.kw); } catch (e) {}
     const caps = $('#photoCaptions');
     if (caps) caps.value = q.clip.cuts.map(c => c[1]).join('\n');
-    $$('#vidSrcTabs button').forEach(b => b.classList.toggle('on', b.dataset.vsrc === 'photos'));
-    const photos = $('#vidPhotos'); if (photos) photos.classList.remove('hidden');
     closeSheet();
     goTab('clip');
     toast('클립 탭으로 넘겼어요 · 사진 고르고 생성만 누르면 돼요', 2600);
@@ -2637,7 +2585,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
     renderHome(); renderKwToday(); renderQueue(); renderSponsor(); renderBench(); renderMonthCard();
     setWriteView('draft'); setGrowthView('sponsor');
     if (LS.get('lock', null)) { $('#lockScreen').classList.add('on'); renderPin(); }
-    if (window.CS_STUDIO) window.CS_STUDIO.init();
+    if (window.CS_CLIP) window.CS_CLIP.init();
     const c = LS.get('current', null);
     if (c && c.body) $('#eBody').value = c.body;
     updateDiag();
