@@ -2666,5 +2666,5 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
     });
   }
   init();
-  window.CS_APP = { analyze, draftInput, goTab, setWriteView, setGrowthView, toast, LS, get genCache() { return genCache; } };
+  window.CS_APP = { analyze, draftInput, goTab, setWriteView, setGrowthView, toast, LS, goldPrompt, chatterDrafts, chatterAskPrompt, queueAskText, isSponsorItem, get genCache() { return genCache; } };
 })();
