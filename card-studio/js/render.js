@@ -84,7 +84,7 @@
     { id: 'speckle', name: '스톤', fill: '#F0EBE1', speckle: true,
       sw: 'radial-gradient(#DED6C5 1.2px, transparent 1.3px) 0 0/5px 5px, #F0EBE1' },
     { id: 'dark', name: '다크', fill: '#191816', dark: true, sw: '#191816' },
-    { id: 'photo', name: '내 사진', photo: true,
+    { id: 'photo', name: '내 사진', photo: true, dark: true,
       sw: 'linear-gradient(135deg,#CFC7B8,#8B8474)' }
   ];
   var BG_MAP = {};
