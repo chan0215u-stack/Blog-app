@@ -110,6 +110,17 @@ var five = { template: 'note', title: '1\n2\n3\n4\n5', body: '', num: '', unit: 
 var d5 = countDrawn(five);
 ok('제목 5줄도 잘리지 않음', ['1', '2', '3', '4', '5'].every(function (s) { return d5.indexOf(s) >= 0; }), JSON.stringify(d5));
 
+/* 제목이 길어도 숫자·본문이 사라지지 않아야 한다 */
+var heavy = {
+  template: 'note', font: 'gowunbatang', doodle: 'none', unit: '원 / 1년', num: '36만', table: [],
+  title: '구독 하나 정리하고\n요금제 바꾸고\n남은 돈은\n적금으로 넘겼다',
+  body: '줄바꿈을 넣은 본문입니다.\n엔터를 친 자리에서 그대로 끊겨요.\n자동으로 접히는 건 한 줄이 너무 길 때뿐입니다.'
+};
+var dh = countDrawn(heavy);
+var bodyDrawn = dh.filter(function (s) { return s.indexOf('줄바꿈') >= 0 || s.indexOf('엔터를') >= 0 || s.indexOf('자동으로') >= 0; });
+ok('긴 제목에서도 본문이 그려짐', bodyDrawn.length >= 2, JSON.stringify(dh));
+ok('긴 제목에서도 숫자가 그려짐', dh.indexOf('36만') >= 0, JSON.stringify(dh));
+
 console.log('# 빈 카드 / 긴 카드');
 ['note', 'magazine', 'fintech', 'photo'].forEach(function (t) {
   try {

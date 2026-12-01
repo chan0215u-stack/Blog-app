@@ -651,29 +651,33 @@
     var footY = H - 196;
     var contentTop = tb + 100;
 
-    var d = 1, plan = null;
-    for (var step = 0; step < 7; step++) {
-      var ns = Math.max(78, Math.round(126 * d));
-      var rowH = Math.max(58, Math.round(72 * d));
-      var tableH = rows.length * rowH;
-      var tableY = footY - tableH;
-      var innerBot = rows.length ? tableY - 46 : footY;
-      var num = null;
-      if (c.num) num = measureNum(ctx, c.num, c.unit, CW * 0.72, ns, fa.on ? fa.wT : '700', fa.on ? tFam : F.batang, bFam, 0.3);
+    /* 본문이 쓸 높이를 먼저 어림하고, 그만큼을 남기고 숫자 크기를 정한다 */
+    var bodyProbe = null;
+    if (c.body) {
+      bodyProbe = fitBlock(ctx, c.body, CW, 200, scaleSizes([33, 31, 29, 27, 25], fa.k), 1.9, bW, bFam,
+        { minLines: 3, maxLines: 8, hardMax: 320 });
+    }
+    var bodyTarget = bodyProbe ? Math.min(bodyProbe.h, bodyProbe.lh * 6) : 0;
+    var bodyWant = Math.min(bodyTarget, 175);
+
+    var rowH = rows.length ? 72 : 0;
+    var tableH = rows.length * rowH;
+    var tableY = footY - tableH;
+    var innerBot = rows.length ? tableY - 46 : footY;
+
+    var plan = null;
+    for (var ns = 126; ns >= 56; ns -= 6) {
+      var num = c.num ? measureNum(ctx, c.num, c.unit, CW * 0.72, ns, fa.on ? fa.wT : '700', fa.on ? tFam : F.batang, bFam, 0.3) : null;
       var numH = num ? num.totalHeight + 34 : 0;
       var bodyTop = contentTop + numH;
       var avail = innerBot - bodyTop;
       plan = { num: num, rowH: rowH, tableY: tableY, tableH: tableH, bodyTop: bodyTop, avail: avail };
-      if (!c.body || avail >= 96 || step === 6) break;
-      d -= 0.07;
+      if (!c.body || avail >= bodyWant || ns <= 56) break;
     }
 
     if (!rows.length && c.num && c.body && plan.num) {
-      var probe = fitBlock(ctx, c.body, CW, 210, scaleSizes([36, 34, 32, 30, 28, 26], fa.k), 1.9, bW, bFam,
-        { minLines: 3, maxLines: 6, hardMax: 300 });
-      clipFit(probe, 3);
-      /* 본문은 최소 두 줄은 자리를 남겨 둔다 */
-      var keep = Math.min(probe.h, probe.lh * 2);
+      /* 숫자 + 본문을 아래에 묶어 둔다(본문이 실제로 그려질 만큼만 자리를 잡는다) */
+      var keep = Math.min(bodyTarget || 120, Math.max(plan.avail, 0) || 120);
       var blockH = plan.num.totalHeight + 40 + keep;
       var blockTop = Math.max(contentTop, footY - blockH);
       plan.numTop = blockTop;
