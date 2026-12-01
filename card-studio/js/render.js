@@ -340,7 +340,7 @@
     if (tpl === 'poster') {
       var acc = POSTER_ACCENT[bg.id];
       if (acc) {
-        d = { ink: acc.ink, soft: acc.soft, mute: acc.mute, line: rgba(acc.ink, 0.26), frame: rgba(acc.ink, 0.34), point: acc.point };
+        d = { ink: acc.ink, soft: acc.soft, mute: acc.mute, line: rgba(acc.ink, 0.34), frame: rgba(acc.ink, 0.34), point: acc.point };
       } else {
         d = { ink: d.ink, soft: d.soft, mute: d.mute, line: d.line, frame: d.frame, point: dark ? '#F8DF9B' : '#B3472A' };
       }
@@ -922,7 +922,7 @@
       }
 
       ctx.fillStyle = p.line;
-      ctx.fillRect(x, y + cellH - 12, colW, 1);
+      ctx.fillRect(x, y + cellH - 12, colW, 1.4);
     });
   }
 
@@ -933,7 +933,7 @@
 
     rows.forEach(function (r, i) {
       var y = top + i * rowH;
-      if (i) { ctx.fillStyle = p.line; ctx.fillRect(M, y, CW, 1.2); }
+      if (i) { ctx.fillStyle = p.line; ctx.fillRect(M, y, CW, 1.6); }
 
       var ks = Math.round(92 * fm.kT);
       ctx.font = font(ks, fm.tW, fm.t);
