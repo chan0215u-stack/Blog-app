@@ -354,6 +354,11 @@
   }
 
   /* 낙서 선택 */
+  var DOODLE_LABEL = {
+    none: '낙서 없음', house: '집', key: '열쇠', star: '별', check: '체크',
+    arrow: '화살표', heart: '하트', pin: '핀', book: '책', coin: '동전', bulb: '전구'
+  };
+
   function buildDoodles() {
     var row = $('#doodleRow');
     row.innerHTML = '';
@@ -362,7 +367,8 @@
       b.type = 'button';
       b.className = 'doodle-btn';
       b.dataset.doodle = name;
-      b.setAttribute('aria-label', name === 'none' ? '낙서 없음' : '낙서 ' + name);
+      b.setAttribute('aria-label', '낙서: ' + (DOODLE_LABEL[name] || name));
+      b.title = DOODLE_LABEL[name] || name;
       var cv = document.createElement('canvas');
       cv.width = 44; cv.height = 44;
       b.appendChild(cv);
