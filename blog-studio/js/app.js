@@ -26,6 +26,10 @@
       return x ? Object.assign({}, q, { thread: x.t || '', comment: x.c || '', clip: x.k || null }) : Object.assign({}, q, { thread: '', comment: '', clip: null });
     });
   }
+  /* 대기 원고 유형 → 카드뉴스 푸터 주제 */
+  const TOPIC_OF = { info: 'INFO', fit: 'RUN', food: 'FOOD', cafe: 'CAFE', trip: 'TRIP', item: 'LIFE' };
+  const topicOfQueue = q => TOPIC_OF[q.type] || (D.templates[q.type] || {}).topic || 'LIFE';
+  const typeLabel = q => (D.templates[q.type] || {}).label || '원고';
 
   function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -1273,20 +1277,80 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
   });
 
   /* ══════════ 스튜디오 연동 ══════════ */
-  $('#btnCardFromDraft').addEventListener('click', () => {
-    const title = $('#eTitle').value || $('#dTitle').value;
-    const body = $('#eBody').value;
-    if (!body.trim()) { toast('원고를 먼저 작성해 주세요'); return; }
-    window.CS_STUDIO.setSource(title, body, typeTpl().topic, $('#dKw').value.trim());
-    goTab('studio');
-    toast('카드 스튜디오로 원고를 넘겼어요');
-  });
-  $('#btnPullDraft').addEventListener('click', () => {
+  /* 원고 가져오기: 지금 에디터 글 + 대기열 원고를 골라서 한 번에 채워요 */
+  function pullSheetHtml() {
+    const title = ($('#eTitle').value || $('#dTitle').value || '').trim();
+    const body = $('#eBody').value || '';
+    const kwi = $('#dKw').value.trim();
+    const order = queueOrder();
+    const rows = order.map((id, i) => {
+      const q = queueAll().find(x => x.id === id);
+      if (!q) return '';
+      return `<button type="button" class="pull-row" data-pullq="${q.id}">
+        <span class="pull-no">${i + 1}</span>
+        <span class="pull-main">
+          <span class="pull-title">${esc(q.title)}</span>
+          <span class="pull-meta">
+            <span class="pull-badge kw">${esc(q.kw)}</span>
+            <span class="pull-badge">${esc(typeLabel(q))}</span>
+            <span class="pull-badge topic">${topicOfQueue(q)}</span>
+            <span>${num(q.chars)}자</span>
+          </span>
+        </span>
+        <span class="pull-arrow">›</span>
+      </button>`;
+    }).join('');
+    return `
+      ${body.trim() ? `
+      <div class="pull-sec"><span>현재 원고 에디터 글</span><span>${num(noSpace(body).length)}자</span></div>
+      <button type="button" class="pull-row cur" data-pulleditor="1">
+        <span class="pull-no">✎</span>
+        <span class="pull-main">
+          <span class="pull-title">${esc(title || '제목 없이 쓴 원고')}</span>
+          <span class="pull-meta">
+            ${kwi ? `<span class="pull-badge kw">${esc(kwi)}</span>` : ''}
+            <span class="pull-badge">에디터</span>
+            <span class="pull-badge topic">${typeTpl().topic}</span>
+            <span>${num(noSpace(body).length)}자</span>
+          </span>
+        </span>
+        <span class="pull-arrow">›</span>
+      </button>` : ''}
+      <div class="pull-sec"><span>대기열 원고</span><span>${order.length}편</span></div>
+      ${rows}
+      <p class="help" style="margin:14px 0 0">한 줄을 누르면 제목·본문과 푸터 주제까지 카드뉴스 칸에 바로 들어가요.</p>`;
+  }
+  function openPullSheet() { openSheet('📥 원고 가져오기', pullSheetHtml()); }
+  function pullToStudio(title, body, topic, keyword) {
+    if (window.CS_STUDIO) window.CS_STUDIO.setSource(title, body, topic, keyword);
+    closeSheet();
+  }
+  function pullQueueItem(id) {
+    const q = queueAll().find(x => x.id === id);
+    if (!q) { toast('원고를 찾지 못했어요'); return; }
+    const topic = topicOfQueue(q);
+    pullToStudio(q.title, q.body || '', topic, q.kw);
+    toast('「' + q.kw + '」 원고를 가져왔어요 · ' + topic, 2400);
+  }
+  function pullEditor() {
     const title = $('#eTitle').value || $('#dTitle').value;
     const body = $('#eBody').value;
     if (!body.trim()) { toast('원고 탭이 비어 있어요'); return; }
-    window.CS_STUDIO.setSource(title, body, typeTpl().topic, $('#dKw').value.trim());
-    toast('원고를 가져왔어요');
+    pullToStudio(title, body, typeTpl().topic, $('#dKw').value.trim());
+    toast('에디터 원고를 가져왔어요');
+  }
+  $('#btnCardFromDraft').addEventListener('click', () => {
+    const body = $('#eBody').value;
+    if (!body.trim()) { openPullSheet(); return; }
+    pullToStudio($('#eTitle').value || $('#dTitle').value, body, typeTpl().topic, $('#dKw').value.trim());
+    goTab('studio');
+    toast('카드 스튜디오로 원고를 넘겼어요');
+  });
+  $('#btnPullDraft').addEventListener('click', () => { openPullSheet(); });
+  $('#sheetBody').addEventListener('click', e => {
+    const pq = e.target.closest('[data-pullq]');
+    if (pq) { pullQueueItem(pq.dataset.pullq); return; }
+    if (e.target.closest('[data-pulleditor]')) pullEditor();
   });
 
   /* ══════════ 잠금 ══════════ */

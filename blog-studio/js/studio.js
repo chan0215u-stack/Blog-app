@@ -1548,7 +1548,6 @@ window.CS_STUDIO = (function () {
     $('#sTitle').value = title || '';
     $('#sBody').value = body || '';
     state.kicker = (keyword || '').trim();
-    if (topic) { $('#sTopic').value = topic; state.topic = topic; }
     // 유형 추정으로 스타일 추천
     const guess = /러닝|운동|F45|하이록스|스트레칭/.test((title || '') + (body || '')) ? 'neon'
       : /카페|빵|베이커리|디저트/.test((title || '') + (body || '')) ? 'espresso'
@@ -1560,6 +1559,8 @@ window.CS_STUDIO = (function () {
       const st = STYLES[guess];
       if (st) $('#sTopic').value = st.topic;
     } catch (e) {}
+    // 넘겨받은 푸터 주제(INFO·RUN·FOOD·LIFE …)는 스타일 기본값보다 우선해요
+    if (topic) { state.topic = String(topic).toUpperCase(); $('#sTopic').value = state.topic; }
   }
 
   /* ── 초기화 ── */
