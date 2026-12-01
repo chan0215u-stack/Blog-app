@@ -185,6 +185,7 @@
     var tpl = R.TEMPLATES.filter(function (t) { return t.id === card.template; })[0];
     $('#tplName').textContent = tpl ? tpl.name : '';
     $('#saveAllLabel').textContent = '전체 ' + state.cards.length + '장 저장';
+    warm();
   }
 
   function paintThumbs() {
@@ -536,8 +537,11 @@
       var block = document.createElement('div');
       block.className = 'vblock';
       var im = document.createElement('img');
-      im.src = url;
       im.alt = '카드 ' + (i + 1);
+      /* 아이폰에서 길게 눌러 '사진에 저장'이 되도록 blob 대신 data URL을 쓴다 */
+      var fr = new FileReader();
+      fr.onload = function () { im.src = fr.result; };
+      fr.readAsDataURL(f);
       var a = document.createElement('a');
       a.href = url;
       a.download = f.name;
@@ -559,36 +563,100 @@
     $('#viewerBody').innerHTML = '';
   }
 
+  /* 만든 PNG를 미리 만들어 둔다. 아이폰은 탭 순간(제스처 안)에만 공유 시트를 열 수 있어서,
+     누를 때 곧바로 share()를 부를 수 있어야 공유 시트가 뜬다. */
+  var pngCache = {};
+  var warmTimer = null;
+
+  function sig(card) {
+    return [card.id, card.template, card.eyebrow, card.title, card.body, card.num, card.unit,
+      (card.table || []).map(function (r) { return r.k + '\u0001' + r.v; }).join('\u0002'),
+      card.doodle, (card.photo || '').length, state.brand, state.cards.length].join('\u0003');
+  }
+
+  function warm() {
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(function () {
+      var card = state.cards[idx];
+      if (!card) return;
+      var s = sig(card);
+      if (pngCache[idx] && pngCache[idx].sig === s) return;
+      loadImg(card).then(function (img) {
+        return makePNG(card, idx, img);
+      }).then(function (blob) {
+        pngCache[idx] = { sig: s, blob: blob };
+      }).catch(function () { });
+    }, 850);
+  }
+
+  function readyFiles(list) {
+    var files = [];
+    for (var k = 0; k < list.length; k++) {
+      var i = list[k];
+      var card = state.cards[i];
+      if (!card || !pngCache[i] || pngCache[i].sig !== sig(card)) return null;
+      files.push(new File([pngCache[i].blob], 'card-' + pad(i + 1) + '.png', { type: 'image/png' }));
+    }
+    return files.length ? files : null;
+  }
+
+  function canShareFiles(files) {
+    try { return !!(navigator.canShare && navigator.canShare({ files: files })); }
+    catch (e) { return false; }
+  }
+
+  function generateAll(list) {
+    var files = [];
+    var chain = Promise.resolve();
+    list.forEach(function (i) {
+      chain = chain.then(function () {
+        var card = state.cards[i];
+        var s = sig(card);
+        return loadImg(card).then(function (img) {
+          return makePNG(card, i, img).then(function (blob) {
+            pngCache[i] = { sig: s, blob: blob };
+            files.push(new File([blob], 'card-' + pad(i + 1) + '.png', { type: 'image/png' }));
+          });
+        });
+      });
+    });
+    return chain.then(function () { return files; });
+  }
+
   function saveCards(list) {
     if (busy) return;
+
+    /* 1) 이미 만들어 둔 PNG가 있으면 탭한 그 자리에서 공유 시트를 연다 */
+    var ready = readyFiles(list);
+    var calledShare = false;
+    if (ready && navigator.share && canShareFiles(ready)) {
+      busy = true;
+      try {
+        var p = navigator.share({ files: ready, title: '카드뉴스' });
+        calledShare = true;
+        if (p && p.then) {
+          p.then(function () { busy = false; toast(ready.length + '장 저장했어요'); })
+            .catch(function (err) {
+              busy = false;
+              if (err && err.name === 'AbortError') return;
+              showViewer(ready);
+            });
+        } else { busy = false; toast(ready.length + '장 저장했어요'); }
+      } catch (e) {
+        busy = false;
+        calledShare = false;
+      }
+      if (calledShare) return;
+    }
+
+    /* 2) 아니면 만들어서 크게 보기(길게 눌러 저장)로 */
     busy = true;
     var label = $('#saveAllLabel').textContent;
     $('#saveOne').disabled = true;
     $('#saveAll').disabled = true;
     $('#saveAllLabel').textContent = '만드는 중…';
 
-    var files = [];
-    var chain = Promise.resolve();
-    list.forEach(function (i) {
-      chain = chain.then(function () {
-        var card = state.cards[i];
-        return loadImg(card).then(function (img) {
-          return makePNG(card, i, img).then(function (blob) {
-            files.push(new File([blob], 'card-' + pad(i + 1) + '.png', { type: 'image/png' }));
-          });
-        });
-      });
-    });
-
-    chain.then(function () {
-      if (navigator.canShare && navigator.canShare({ files: files })) {
-        return navigator.share({ files: files, title: '카드뉴스' }).then(function () {
-          toast(files.length + '장 저장했어요');
-        }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          showViewer(files);
-        });
-      }
+    generateAll(list).then(function (files) {
       showViewer(files);
     }).catch(function (e) {
       toast('저장하지 못했어요. ' + ((e && e.message) || ''));
@@ -716,6 +784,11 @@
     preview.addEventListener('click', function () {
       if (busy) return;
       var card = state.cards[idx];
+      var cached = pngCache[idx];
+      if (cached && cached.sig === sig(card)) {
+        showViewer([new File([cached.blob], 'card-' + pad(idx + 1) + '.png', { type: 'image/png' })]);
+        return;
+      }
       busy = true;
       loadImg(card).then(function (img) { return makePNG(card, idx, img); }).then(function (blob) {
         showViewer([new File([blob], 'card-' + pad(idx + 1) + '.png', { type: 'image/png' })]);
