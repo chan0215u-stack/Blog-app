@@ -12,7 +12,7 @@
     serif: '"Nanum Myeongjo", "AppleMyungjo", serif',
     dodum: '"Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
     sans: '"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
-    hand: '"Gaegu", "Nanum Pen Script", "Segoe Script", cursive',
+    hand: '"Nanum Pen Script", "Segoe Script", cursive',
     num: '"Inter", "Helvetica Neue", Arial, sans-serif'
   };
 
@@ -302,15 +302,15 @@
     strokeSketch(ctx, [[46, 58], [1032, 50], [1026, 1032], [52, 1026]],
       { close: true, rnd: r, jit: 1.0, width: 1.6, alpha: 0.34 });
 
-    drawTracked(ctx, 'no.' + pad(m.index), M, 124, 30, '400', F.hand, 1.2, 'rgba(35,32,25,.5)');
-    if (m.date) drawTracked(ctx, m.date, W - M, 130, 26, '400', F.hand, 1.2, 'rgba(35,32,25,.32)', 'right');
+    drawTracked(ctx, 'no.' + pad(m.index), M, 122, 33, '400', F.hand, 1.2, 'rgba(35,32,25,.52)');
+    if (m.date) drawTracked(ctx, m.date, W - M, 128, 28, '400', F.hand, 1.2, 'rgba(35,32,25,.34)', 'right');
 
     var hasDoodle = c.doodle && c.doodle !== 'none';
     if (hasDoodle) drawDoodle(ctx, c.doodle, W - M - 124, 138, 124, m.index * 5 + 1);
 
     var y = 196;
     if (c.eyebrow) {
-      drawTracked(ctx, c.eyebrow, M, y, 30, '400', F.hand, 1.4, 'rgba(35,32,25,.55)');
+      drawTracked(ctx, c.eyebrow, M, y - 4, 34, '400', F.hand, 1.4, 'rgba(35,32,25,.58)');
       y += 50;
     }
 
@@ -382,8 +382,8 @@
     if (rows.length) drawNoteTable(ctx, rows, M, plan.tableY, CW, plan.rowH, r);
 
     strokeSketch(ctx, [[M, H - 168], [M + 112, H - 172]], { rnd: r, jit: 1.1, width: 2, alpha: 0.42 });
-    if (m.brand) drawTracked(ctx, m.brand, M, H - 142, 32, '400', F.hand, 1.0, 'rgba(35,32,25,.68)');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 136, 26, '400', F.hand, 1.0, 'rgba(35,32,25,.33)', 'right');
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 146, 35, '400', F.hand, 1.0, 'rgba(35,32,25,.7)');
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 140, 28, '400', F.hand, 1.0, 'rgba(35,32,25,.35)', 'right');
   }
 
   function drawNoteTable(ctx, rows, x, y, w, rowH, r) {

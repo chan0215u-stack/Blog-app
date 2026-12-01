@@ -117,7 +117,7 @@
     var specs = [
       '700 96px "Gowun Batang"', '400 40px "Gowun Batang"',
       '400 40px "Gowun Dodum"',
-      '400 30px "Gaegu"', '700 30px "Gaegu"',
+      '400 34px "Nanum Pen Script"',
       '400 40px "Nanum Myeongjo"', '700 86px "Nanum Myeongjo"',
       '400 32px "IBM Plex Sans KR"', '500 32px "IBM Plex Sans KR"',
       '600 34px "IBM Plex Sans KR"', '700 50px "IBM Plex Sans KR"', '700 94px "IBM Plex Sans KR"',
