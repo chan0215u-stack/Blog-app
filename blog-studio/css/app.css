@@ -507,3 +507,94 @@ details.card[open]{padding-bottom:18px}
   .rank .kw2{font-size:13px}
   .mv{font-size:9.5px;padding:2px 5px}
 }
+
+/* ══════════ 대시보드 · 협찬 · 달력 (2026-12-01) ══════════ */
+.seg.mini{display:inline-flex;gap:0;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:var(--surface)}
+.seg.mini button{border:0;background:transparent;padding:4px 9px;font-size:11.5px;font-weight:800;color:var(--ink-3);cursor:pointer}
+.seg.mini button.on{background:var(--ink);color:#fff}
+
+.stat2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.stat2 .k{font-size:11px;color:var(--ink-3);font-weight:700}
+.stat2 .v{font-size:22px;font-weight:900;letter-spacing:-.02em;margin-top:1px}
+.stat2 .d{font-size:10.5px;color:var(--ink-3);font-weight:700;margin-top:1px}
+.stat2 .d.up{color:var(--green)} .stat2 .d.down{color:var(--red)}
+
+.bars{display:flex;align-items:flex-end;gap:6px;height:104px;margin:14px 0 6px;padding:0 2px}
+.bars .bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+.bars .bar b{font-size:9.5px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.bars .bar i{display:block;width:100%;max-width:26px;border-radius:5px 5px 2px 2px;background:var(--surface-3);min-height:6px}
+.bars .bar.today i{background:var(--point)}
+.bars .bar.live i{background:var(--amber)}
+.bars .bar span{font-size:9.5px;color:var(--ink-3);font-weight:700}
+
+.sp-list2{margin-top:10px;display:flex;flex-direction:column;gap:0}
+.sp-row2{display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-top:1px solid var(--rule-2)}
+.sp-row2:first-child{border-top:0}
+.sp-row2 .sp-main{flex:1;min-width:0}
+.sp-row2 .sp-name{font-size:13px;font-weight:800;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.sp-row2 .sp-meta{font-size:11px;color:var(--ink-3);margin-top:2px;line-height:1.45}
+.sp-row2 .sp-amt{font-size:12.5px;font-weight:900;white-space:nowrap;padding-top:1px}
+.sp-row2 .dday{flex:0 0 auto}
+
+.badge.sp{background:var(--point-dim);color:var(--point);font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px;display:inline-block;white-space:nowrap}
+.badge.st{background:var(--surface-3);color:var(--ink-2);font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px;white-space:nowrap}
+
+.dday{font-size:10.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:var(--surface-3);color:var(--ink-2);white-space:nowrap;display:inline-block}
+.dday.today{background:var(--red);color:#fff}
+.dday.soon{background:var(--amber-dim);color:var(--amber)}
+.dday.later{background:var(--blue-dim);color:var(--blue)}
+.dday.past{opacity:.5}
+
+.dl-day{display:flex;align-items:center;gap:8px;margin:10px 0 4px}
+.dl-day span:last-child{font-size:11px;color:var(--ink-3);font-weight:800}
+.dl-row{display:flex;align-items:baseline;gap:7px;padding:5px 0;border-bottom:1px solid var(--rule-2);flex-wrap:wrap}
+.dl-row:last-child{border-bottom:0}
+.dl-row b{font-size:12.5px}
+.dl-row span{font-size:11px;color:var(--ink-3);flex:1;min-width:0}
+
+.cal-nav{display:flex;align-items:center;gap:6px}
+.cal-nav button{border:1px solid var(--rule);background:var(--surface);border-radius:8px;width:26px;height:26px;font-size:13px;font-weight:900;color:var(--ink-2);cursor:pointer}
+.cal-nav span{font-size:12px;font-weight:800;min-width:34px;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+.cal-dow{font-size:10px;font-weight:800;color:var(--ink-3);text-align:center;padding-bottom:2px}
+.cal-cell{position:relative;aspect-ratio:1/1.05;border-radius:9px;background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;border:1px solid transparent}
+.cal-cell.empty{background:transparent;cursor:default}
+.cal-cell .cd{font-size:11.5px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.cal-cell.past .cd{color:var(--ink-3)}
+.cal-cell.has{background:#fff;border-color:var(--rule)}
+.cal-cell.today{border-color:var(--point);background:var(--point-dim)}
+.cal-cell.today .cd{color:var(--point)}
+.cell-marks,.cmarks{display:flex;gap:2px;align-items:center;height:11px}
+.cmark{display:inline-block;font-size:8.5px;line-height:1;font-style:normal}
+.cmark.post{width:4px;height:4px;border-radius:50%;background:var(--blue)}
+.cmark.sp{font-size:8px}
+.cmark.due{font-size:8px}
+.cal-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:10px;color:var(--ink-3);font-weight:700}
+.cal-legend span{display:inline-flex;align-items:center;gap:3px}
+
+.day-row{padding:10px 0;border-bottom:1px solid var(--rule-2)}
+.day-row:last-child{border-bottom:0}
+.day-row .dr-t{font-size:13px;font-weight:800;line-height:1.45;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.day-row .dr-m{font-size:11px;color:var(--ink-3);margin-top:3px;line-height:1.5}
+.day-row .dr-a{font-size:11px;font-weight:800;color:var(--blue);display:inline-block;margin-top:4px}
+
+.qmore{margin-top:8px;border-top:1px dashed var(--rule);padding-top:8px}
+.qmore > summary{font-size:11.5px;font-weight:800;color:var(--ink-2);cursor:pointer;list-style:none}
+.qmore > summary::-webkit-details-marker{display:none}
+.qmore > summary::after{content:" ＋";color:var(--ink-3)}
+.qmore[open] > summary::after{content:" –"}
+.qmore .textarea{margin-top:7px}
+.qmore .btn-row{margin-top:6px}
+.qmore .btn.xs{flex:1;font-size:11px;padding:6px 6px}
+
+.chk-list{display:flex;flex-direction:column;gap:0;margin-top:8px}
+label.chk{display:flex;align-items:flex-start;gap:7px;padding:5px 0;font-size:12px;line-height:1.4;cursor:pointer}
+label.chk input{margin-top:2px;accent-color:var(--point);flex:0 0 auto}
+label.chk input:checked + span{color:var(--ink-3);text-decoration:line-through}
+.chk-mini{display:grid;grid-template-columns:1fr;gap:0;margin-top:2px}
+.chk-mini label.chk{font-size:11.5px}
+
+.tgl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:9px 11px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);cursor:pointer}
+.tgl input{width:16px;height:16px;accent-color:var(--point)}
+.tgl span{font-size:13px;font-weight:800}
+.tgl i{font-size:10.5px;color:var(--ink-3);font-style:normal;font-weight:600;flex:1 1 100%;padding-left:24px}

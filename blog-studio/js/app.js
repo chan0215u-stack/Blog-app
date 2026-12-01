@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const D = window.CS_DATA;
+  const B = window.CS_BOARD || null;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const LS = {
@@ -322,7 +323,8 @@
       info: $('#dInfo').value.trim(),
       good: $('#dGood').value.trim(),
       bad: $('#dBad').value.trim(),
-      q: [$('#dQ1').value.trim(), $('#dQ2').value.trim(), $('#dQ3').value.trim()].filter(Boolean)
+      q: [$('#dQ1').value.trim(), $('#dQ2').value.trim(), $('#dQ3').value.trim()].filter(Boolean),
+      sp: spDraftState()
     };
   }
 
@@ -625,7 +627,7 @@ ${isInfo ? '확인한 내용' : '좋았던 점'}:
 ${d.good || '(없음)'}
 ${isInfo ? '애매한 부분·주의할 점' : '아쉬운 점·속마음'}:
 ${d.bad || '(없음)'}
-${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네이버 AI 관련질문 3종: (앱에서 수집한 원문 질문을 넣어 주세요)'}
+${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네이버 AI 관련질문 3종: (앱에서 수집한 원문 질문을 넣어 주세요)'}${d.sp && d.sp.on ? `\n\n[협찬 필수]\n${[d.sp.kw ? '지정 키워드: ' + d.sp.kw : '', d.sp.req ? '필수 조건: ' + d.sp.req : ''].filter(Boolean).join('\n') || '(업체 지정 조건을 적어 주세요)'}\n본문에 자연스럽게 다 넣고, 마지막에 체크리스트 O/X로 정리.` : ''}
 
 [구조]
 ${introLine}
@@ -1734,22 +1736,374 @@ ${factRule}
           <div class="qrank">${i + 1}</div>
           <div class="qmain">
             <div class="qtitle">${esc(q.title)}</div>
-            <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span></div>
+            <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span>${isSponsorItem(q) ? '<span class="badge sp">🎁 협찬</span>' : ''}</div>
             <div class="qacts"><button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button><button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button><button class="btn xs soft" data-q="${q.id}" data-qa="clip" ${q.clip ? '' : 'disabled'}>🎬 대본</button><button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button><button class="btn xs done" data-q="${q.id}" data-qa="publish">✅ 발행 완료</button></div>
+            ${queueMoreHtml(q)}
           </div>
         </div>`).join('') : '<div class="help">대기 원고가 없어요</div>'}
       <button class="btn ghost block" style="margin-top:10px" data-goto="queue">대기열 전체 보기</button>`;
 
     const sp = sponsorState();
-    const won = sp.filter(x => x.st === '당첨' || x.st === '업로드');
-    const total = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
     const next = sp.filter(x => x.st !== '업로드').slice(0, 1)[0];
-    $('#homeSponsor').innerHTML = `
-      <div class="card-h"><h3>협찬 금액</h3><span class="hint">11~12월 누적</span></div>
-      <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원 · ${won.length}건</div></div>
-      <div class="mini-note">${next ? `다음 일정 <b>${esc(next.n)}</b> · ${esc(next.date || next.due || '')}` : '예정된 일정이 없어요'}</div>
-      <button class="btn ghost block" style="margin-top:10px" data-goto="sponsor">협찬 관리</button>`;
+    void next;
+    renderHomeWeek(); renderHomeSponsor(); renderHomeDeadline(); renderHomeCalendar();
   }
+
+  /* ══════════ 대시보드 · 협찬 · 달력 (2026-12-01 개편) ══════════ */
+  let spMonth = null, calMonth = null;
+
+  function ddayChip(n) {
+    return `<span class="dday ${B ? B.ddayTone(n) : ''}">${B ? B.ddayLabel(n) : 'D-' + n}</span>`;
+  }
+  function won(n) { return num(n) + '원'; }
+
+  /* ── 이번 주 방문자 ── */
+  function renderHomeWeek() {
+    const el = $('#homeWeek'); if (!el || !B) return;
+    const w = B.weekStats();
+    const max = Math.max.apply(null, w.recent.map(x => x.v)) || 1;
+    const dow = ['일', '월', '화', '수', '목', '금', '토'];
+    const live = w.recent.filter(x => x.live)[0];
+    const lastNote = w.recent.filter(x => x.note).slice(-1)[0];
+    const diff = w.thisWeek.avg - w.lastWeek.avg;
+    el.innerHTML = `
+      <div class="card-h"><h3>이번 주 방문자</h3><span class="hint">${B.md(w.thisRange.split('~')[0])}~${B.md(w.thisRange.split('~')[1])}</span></div>
+      <div class="stat2">
+        <div><div class="k">이번 주 합계</div><div class="v">${num(w.thisWeek.total)}</div><div class="d">${w.thisWeek.days}일 집계</div></div>
+        <div><div class="k">하루 평균</div><div class="v">${num(w.thisWeek.avg)}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">지난 주 ${num(w.lastWeek.avg)} (${diff >= 0 ? '+' : ''}${diff})</div></div>
+      </div>
+      <div class="bars">${w.recent.map(x => {
+        const dt = B.parse(x.d), h = Math.max(8, Math.round(x.v / max * 100));
+        return `<div class="bar ${x.live ? 'live' : ''}${x.d === B.todayKey() ? ' today' : ''}" title="${B.md(x.d)} ${x.v}명">
+          <b>${x.v}</b><i style="height:${h}%"></i><span>${dow[dt.getDay()]}</span></div>`;
+      }).join('')}</div>
+      <div class="mini-note">${lastNote ? esc(lastNote.note) + ' · ' : ''}${live ? B.md(live.d) + ' ' + live.v + '명은 점심 집계라 마감 뒤에 한 번 더 볼게요' : '최근 9일 마감 기준'}</div>`;
+  }
+
+  /* ── 협찬 금액 (월 전환) ── */
+  function renderHomeSponsor() {
+    const el = $('#homeSponsor'); if (!el || !B) return;
+    const months = Object.keys(B.sponsors);
+    const cur = spMonth && B.sponsors[spMonth] ? spMonth : months[months.length - 1];
+    const m = B.sponsors[cur];
+    const tot = B.monthTotal(cur);
+    const rows = m.items.map(x => {
+      const dd = x.due ? B.dday(x.due) : null;
+      return `<div class="sp-row2">
+        <div class="sp-main">
+          <div class="sp-name">${esc(x.n)} <span class="badge st">${esc(x.st)}</span></div>
+          <div class="sp-meta">${esc(x.ch)} · ${esc(x.dateLabel)}${x.due ? ' · 마감 ' + B.md(x.due) : ''}${x.note ? ' · ' + esc(x.note) : ''}</div>
+        </div>
+        <div class="sp-amt">${x.amt ? won(x.amt) : esc(x.amtLabel || '금액 미정')}</div>
+        ${dd != null && dd >= 0 && dd <= 14 ? ddayChip(dd) : ''}
+      </div>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="card-h"><h3>협찬 금액</h3>
+        <div class="seg mini" id="spMonthSeg">${months.map(k => `<button data-spm="${k}" class="${k === cur ? 'on' : ''}">${B.sponsors[k].label}</button>`).join('')}</div>
+      </div>
+      <div class="sp-total"><div class="num">${num(tot.total)}</div><div class="unit">원 · ${tot.count}건</div></div>
+      <div class="mini-note">${esc(m.caption)}${tot.rangeOnly.length ? ' · ' + esc(tot.rangeOnly.join(', ')) + '은 금액 확정 전' : ''}</div>
+      <div class="sp-list2">${rows}</div>`;
+    $$('#spMonthSeg button').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); spMonth = b.dataset.spm; renderHomeSponsor();
+    }));
+  }
+
+  /* ── 발표 · 마감 임박 / 확정 방문 ── */
+  function renderHomeDeadline() {
+    const el = $('#homeDeadline'); if (!el || !B) return;
+    const rows = B.deadlines
+      .map(x => Object.assign({}, x, { dd: B.dday(x.date) }))
+      .filter(x => x.dd >= 0 && x.dd <= 7)
+      .sort((a, b) => a.date < b.date ? -1 : 1);
+    const groups = {};
+    rows.forEach(x => { (groups[x.date] = groups[x.date] || []).push(x); });
+    el.innerHTML = `
+      <div class="card-h"><h3>발표 · 마감 임박</h3><span class="hint">${B.md(B.todayKey())} 기준</span></div>
+      ${Object.keys(groups).length ? Object.keys(groups).map(d => `
+        <div class="dl-day">${ddayChip(B.dday(d))}<span>${B.md(d)}</span></div>
+        ${groups[d].map(x => `<div class="dl-row"><b>${esc(x.n)}</b><span>${esc(x.ch)} · ${esc(x.kind)}${x.amt ? ' · ' + won(x.amt) : ''}</span></div>`).join('')}
+      `).join('') : '<div class="help">이번 주 안에 마감하는 건이 없어요</div>'}
+      <div class="sec-label" style="margin-top:14px">확정 방문 일정</div>
+      ${B.visits.map(v => `<div class="dl-row">${ddayChip(B.dday(v.date))}<b>${esc(v.n)}</b><span>${B.md(v.date)} ${esc(v.time)} · ${esc(v.ch)} · 리뷰마감 ${B.md(v.due)}</span></div>`).join('')}`;
+  }
+
+  /* ── 발행 달력 ── */
+  function calEntries() {
+    const map = {};
+    const add = (date, item) => { if (!date) return; (map[date] = map[date] || []).push(item); };
+    (D.posts || []).forEach(p => {
+      const parts = String(p.date || '').split('/');
+      if (parts.length < 2) return;
+      const dk = '2026-' + String(parts[0]).padStart(2, '0') + '-' + String(parts[1]).padStart(2, '0');
+      add(dk, {
+        title: p.kw, kw: p.kw, note: p.note || '',
+        url: p.id ? 'https://m.blog.naver.com/chan0_0u/' + p.id : '',
+        sp: B ? B.sponsorMatch(p.kw) : false, rank: p.blog
+      });
+    });
+    seedDone().forEach(x => add(x.date, {
+      title: x.title, kw: x.kw, note: '발행 완료', url: x.url || '',
+      sp: isSponsorItem(x), done: true
+    }));
+    if (B) {
+      B.visits.forEach(v => add(v.date, { title: v.n, note: '협찬 방문 ' + v.time, sp: true, visit: true }));
+      B.deadlines.forEach(x => add(x.date, { title: x.n, note: x.ch + ' · ' + x.kind, due: true }));
+    }
+    return map;
+  }
+  function openDaySheet(date, list) {
+    const rows = list.length ? list.map(x => `
+      <div class="day-row">
+        <div class="dr-t">${x.sp ? '<span class="badge sp">🎁 협찬</span>' : ''}${x.visit ? '<span class="badge st">방문</span>' : ''}${x.due ? '<span class="badge st">마감</span>' : ''}${esc(x.title)}</div>
+        <div class="dr-m">${esc(x.note || '')}${x.rank ? ' · 블로그탭 ' + x.rank + '위' : ''}</div>
+        ${x.url ? `<a class="dr-a" href="${esc(x.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
+      </div>`).join('') : '<div class="help">이 날은 기록이 없어요</div>';
+    openSheet((B ? B.md(date) : date) + ' 기록', rows);
+  }
+  function renderHomeCalendar() {
+    const el = $('#homeCalendar'); if (!el || !B) return;
+    const tk = B.todayKey();
+    const mk = calMonth || tk.slice(0, 7);
+    const mo = B.monthDays(mk);
+    const map = calEntries();
+    const cells = [];
+    for (let i = 0; i < mo.first.getDay(); i++) cells.push('<div class="cal-cell empty"></div>');
+    mo.days.forEach(d => {
+      const list = map[d] || [];
+      const posts = list.filter(x => !x.visit && !x.due);
+      const sp = list.some(x => x.sp);
+      const due = list.some(x => x.due);
+      const dd = B.dday(d);
+      cells.push(`<div class="cal-cell ${d === tk ? 'today' : ''} ${posts.length ? 'has' : ''} ${dd < 0 ? 'past' : ''}" data-day="${d}" role="button" tabindex="0" aria-label="${B.md(d)}">
+        <span class="cd">${Number(d.slice(8))}</span>
+        <span class="cmarks">${posts.length ? '<i class="cmark post"></i>' : ''}${sp ? '<i class="cmark sp">🎁</i>' : ''}${due ? '<i class="cmark due">⏰</i>' : ''}</span>
+      </div>`);
+    });
+    el.innerHTML = `
+      <div class="card-h"><h3>발행 달력</h3>
+        <div class="cal-nav"><button data-cal="-1" aria-label="지난 달">‹</button><span>${mo.label}</span><button data-cal="1" aria-label="다음 달">›</button></div>
+      </div>
+      <div class="cal-grid">${['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells.join('')}</div>
+      <div class="cal-legend"><span><i class="cmark post"></i>발행</span><span>🎁 협찬</span><span>⏰ 마감</span><span>눌러서 상세 보기</span></div>`;
+    $$('#homeCalendar .cal-nav button').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault();
+      const p = mk.split('-').map(Number);
+      const nd = new Date(p[0], p[1] - 1 + Number(b.dataset.cal), 1);
+      calMonth = nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0');
+      renderHomeCalendar();
+    }));
+    $$('#homeCalendar .cal-cell[data-day]').forEach(c => c.addEventListener('click', () => openDaySheet(c.dataset.day, map[c.dataset.day] || [])));
+  }
+
+  /* ── 협찬 표시 · 체크리스트 ── */
+  function isSponsorItem(q) {
+    const manual = LS.get('spQueue', []);
+    if (manual.indexOf(q.id) >= 0) return true;
+    return !!(B && B.sponsorMatch((q.title || '') + ' ' + (q.kw || '')));
+  }
+  function toggleSponsorQueue(id) {
+    const list = LS.get('spQueue', []).slice();
+    const i = list.indexOf(id);
+    if (i >= 0) list.splice(i, 1); else list.push(id);
+    LS.set('spQueue', list);
+    renderQueue(); renderHome();
+    toast(i >= 0 ? '협찬 표시를 해제했어요' : '🎁 협찬 글로 표시했어요');
+  }
+  function spCheckState(id) {
+    const all = LS.get('spCheck', {});
+    return Array.isArray(all[id]) ? all[id] : [];
+  }
+  function saveSpCheck(id, arr) {
+    const all = LS.get('spCheck', {});
+    all[id] = arr; LS.set('spCheck', all);
+  }
+  function checklistHtml(q) {
+    if (!B) return '';
+    const state = spCheckState(q.id);
+    const done = B.checklist.filter((t, i) => state.indexOf(i) >= 0).length;
+    return `<details class="qmore"><summary>🎁 협찬 필수 체크리스트 ${done}/${B.checklist.length}</summary>
+      <div class="chk-list">${B.checklist.map((t, i) => `<label class="chk"><input type="checkbox" data-chk="${q.id}" value="${i}" ${state.indexOf(i) >= 0 ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>
+    </details>`;
+  }
+  function queueMoreHtml(q) {
+    const sp = isSponsorItem(q);
+    return `<details class="qmore"><summary>✍️ 보완 요청 · 🧭 이유 묻기</summary>
+      <textarea class="textarea" data-qin="${q.id}" style="min-height:64px;font-size:12.5px" placeholder="수정할 점이나 궁금한 문장을 적어 주세요 (예: 3번 소제목이 어색해요 / 이 가격 어디서 확인했어요?)"></textarea>
+      <div class="btn-row" style="margin-top:6px">
+        <button class="btn xs soft" data-qa="ask-fix" data-q="${q.id}">보완 요청 복사</button>
+        <button class="btn xs soft" data-qa="ask-why" data-q="${q.id}">이유 묻기 복사</button>
+      </div>
+      <div class="btn-row" style="margin-top:6px">
+        <button class="btn xs ghost" data-qa="ask-thread" data-q="${q.id}">🧵 수다글 요청 복사</button>
+        <button class="btn xs ghost" data-qa="sponsor" data-q="${q.id}">${sp ? '🎁 협찬 해제' : '🎁 협찬 표시'}</button>
+      </div>
+    </details>${sp ? checklistHtml(q) : ''}`;
+  }
+
+  /* ── 스레드 수다글 초안 ── */
+  function chatterDrafts(q) {
+    const kw = q.kw || String(q.title || '').split(',')[0] || '이 글';
+    const body = q.body || '';
+    const facts = body.split('\n').map(t => t.trim())
+      .filter(l => l.length >= 8 && l.length <= 58 && /[0-9]/.test(l) && l.indexOf('|') < 0)
+      .slice(0, 2);
+    const askBy = {
+      info: '올해 챙기실 분 있나요?', fit: '이 조합 어떠세요?', food: '가보신 분 계세요?',
+      cafe: '어느 자리가 좋으셨어요?', item: '써보신 분 계세요?', trip: '다녀오실 계획 있나요?'
+    };
+    const ask = askBy[q.type] || '어떻게 하고 계세요?';
+    const hook = q.title ? String(q.title).replace(/^[^,]*,?\s*/, '').slice(0, 40) : kw + ' 정리';  
+    const a = [
+      '오늘 ' + kw + ' 정리해서 올렸어요.',
+      facts[0] || hook,
+      facts[1] || '적어두고 나니 다음에 또 찾게 되더라고요.',
+      '궁금한 거 있으면 댓글로 물어봐 주세요.'
+    ].filter(Boolean).join('\n');
+    const b = [
+      kw + ', 저는 이번에 제대로 한 번 정리해 봤어요.',
+      facts[0] || '숫자랑 조건부터 확인했어요.',
+      ask
+    ].join('\n');
+    return { a, b };
+  }
+  function chatterAskPrompt(q) {
+    return `"${q.title || q.kw || ''}" 글 발행했어. 스친들한테 올릴 스레드 수다글 써줘.\n` +
+      '- 최근 @chanchive112 스레드에서 반응 좋았던 수다형·질문형 레퍼런스를 참고해서\n' +
+      '- 4~6줄, 구어체, AI 티 안 나게(정리하면·마지막으로·이번 글에서는 금지)\n' +
+      '- 숫자 한두 개는 넣고, 마지막 줄은 답하기 쉬운 질문으로\n' +
+      '- 본문에 링크는 빼고 첫 댓글에 블로그 링크 틀만\n' +
+      '수다형 / 질문형 2종으로 써줘.';
+  }
+  function openChatterSheet(q) {
+    const d = chatterDrafts(q);
+    openSheet('🧵 스친들과 이야기할 스레드 수다글', `
+      <div class="done-hero"><div class="dh-t">${esc(q.title || q.kw || '')}</div><div class="dh-m">발행한 글 주제로 만든 수다글 초안이에요. 그대로 쓰거나 감자에게 다듬어 달라고 해요.</div></div>
+      <div class="sec-label" style="margin-top:14px">수다형</div>
+      <textarea class="textarea" id="chA" style="min-height:118px;font-size:13px" spellcheck="false">${esc(d.a)}</textarea>
+      <div class="btn-row" style="margin-top:6px"><button class="btn point" data-chatact="copyA">수다형 복사</button></div>
+      <div class="sec-label" style="margin-top:14px">질문형</div>
+      <textarea class="textarea" id="chB" style="min-height:92px;font-size:13px" spellcheck="false">${esc(d.b)}</textarea>
+      <div class="btn-row" style="margin-top:6px"><button class="btn soft" data-chatact="copyB">질문형 복사</button></div>
+      <div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-chatact="ask" data-q="${q.id}">감자에게 최신 레퍼런스 포함 요청 복사</button></div>
+      <p class="help">본문에는 링크를 빼고, 첫 댓글에 글 주소를 넣는 방식이에요.</p>`);
+  }
+
+  /* ── 보완 · 이유 묻기 · 수다글 요청 문구 ── */
+  function queueAskText(q, kind) {
+    const note = (document.querySelector('[data-qin="' + q.id + '"]') || {}).value || '';
+    const memo = String(note).trim();
+    const head = `"${q.title || q.kw || ''}" 원고`;
+    if (kind === 'fix') {
+      return head + '를 보완해 줄래?\n' + (memo ? '고칠 점: ' + memo + '\n' : '고칠 점: (위에 적은 내용)\n') +
+        '지금 문장 호흡과 말투(~요 체 수다체)는 유지하고, 바뀐 부분만 짚어서 다시 써 줘.';
+    }
+    if (kind === 'why') {
+      return head + '에서 ' + (memo ? '"' + memo + '" ' : '이 문장 ') + '부분이 왜 들어갔는지 설명해 줘.\n' +
+        '어떤 기준(경험 기록·확인한 자료)으로 쓴 건지, 빼도 되는지, 다른 표현으로 바꾸면 어떤지까지 한 번에. ';
+    }
+    return head + ' 발행하고 스친들한테 올릴 스레드 수다글 써 줘. 최근 반응 좋았던 수다형·질문형 레퍼런스 참고해서 4~6줄, AI 티 안 나게, 마지막 줄은 답하기 쉬운 질문으로.';
+  }
+
+  /* ── 협찬 글 작성: 필수 가이드 + 황금키워드 요청 ── */
+  function spDraftState() {
+    return {
+      on: !!($('#dSponsor') && $('#dSponsor').checked),
+      kw: ($('#dSpKw') || {}).value ? $('#dSpKw').value.trim() : '',
+      req: ($('#dSpReq') || {}).value ? $('#dSpReq').value.trim() : ''
+    };
+  }
+  function renderSpBox() {
+    const on = !!($('#dSponsor') && $('#dSponsor').checked);
+    const box = $('#spBox');
+    if (box) box.classList.toggle('hidden', !on);
+    const chk = $('#dSpChk');
+    if (chk && B) {
+      const state = LS.get('dSpCheck', []);
+      chk.innerHTML = B.checklist.map((t, i) => `<label class="chk"><input type="checkbox" data-dchk="${i}" ${state.indexOf(i) >= 0 ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('');
+    }
+  }
+  function goldPrompt() {
+    const d = draftInput();
+    const t = (D.templates[d.type] || D.templates.item).label;
+    const memo = [d.info, d.good, d.bad].filter(Boolean).join('\n') || d.title || d.kw;
+    const sp = d.sp;
+    const guide = sp && sp.on
+      ? [sp.kw ? '지정 키워드: ' + sp.kw : '', sp.req ? '필수 조건: ' + sp.req : ''].filter(Boolean).join('\n')
+      : '';
+    return `챈카이브(chan0_0u) 블로그 원고를 써 줘. 기록에 없는 사실은 지어내지 말고, 모르면 [확인 필요]로 남겨 줘.
+
+[내용]
+${memo || '(내용을 아직 안 적었어요 — 키워드만 보고 정리해 줘)'}
+[주제] ${t}
+${guide ? '[협찬 글]\n' + guide + '\n' : ''}
+1) 이 내용으로 상위노출 되는 황금 키워드를 발굴해 줘 — 후보 3개를 월 검색량·발행량·경쟁강도 숫자로 비교하고 추천 1개와 이유.
+2) 추천 키워드를 맨 앞에 넣어 30~35자 제목 3개 → 1개 확정.
+3) 네이버 모바일 맞춤 원고: 1~2문장마다 줄바꿈, 소제목 3~5개(키워드 포함 15자 이내 명사형), 상단 목차 요약 없음, 공백 제외 1,500~2,500자.
+4) 말투는 ~요 체 수다체 60~70% + 짧은 ~습니다 변주, 괄호 속마음 1~3개. AI 상투어 금지(결론부터 말하면/정리하면/이번 글에서는/마지막으로/많은 분들이 궁금해하시는).
+5) 마무리에 담백한 한 줄 평 + A vs B 댓글 유도 질문, 맨 아래 #태그 한 줄.
+${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마지막에 체크리스트 O/X로 정리.\n' : ''}
+[출력] ① 추천 키워드와 이유 ② 확정 제목 ③ 원고(제목+본문+태그) ④ 복붙본 ⑤ 스레드 수다글 2종`;
+  }
+
+  /* ── New: 보완·이유·협찬·수다글 핸들러 ── */
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-chatact]');
+    if (!c) return;
+    const act = c.dataset.chatact;
+    if (act === 'copyA') {
+      const ok = await copyText(($('#chA') || {}).value || '');
+      if (ok) toast('수다형을 복사했어요');
+    } else if (act === 'copyB') {
+      const ok = await copyText(($('#chB') || {}).value || '');
+      if (ok) toast('질문형을 복사했어요');
+    } else if (act === 'more') {
+      const q = postById(c.dataset.q) || queueAll().find(x => x.id === c.dataset.q) || {};
+      openChatterSheet(q);
+    } else if (act === 'ask') {
+      const q = postById(c.dataset.q) || queueAll().find(x => x.id === c.dataset.q) || {};
+      const ok = await copyText(chatterAskPrompt(q));
+      if (ok) toast('감자에게 요청할 문구를 복사했어요', 2400);
+    }
+  });
+  document.addEventListener('change', e => {
+    const chk = e.target.closest('[data-chk]');
+    if (chk) {
+      const id = chk.dataset.chk, i = Number(chk.value);
+      const arr = spCheckState(id).slice();
+      const at = arr.indexOf(i);
+      if (chk.checked && at < 0) arr.push(i);
+      if (!chk.checked && at >= 0) arr.splice(at, 1);
+      saveSpCheck(id, arr);
+      const sum = chk.closest('details') && chk.closest('details').querySelector('summary');
+      if (sum && B) sum.textContent = '🎁 협찬 필수 체크리스트 ' + arr.length + '/' + B.checklist.length;
+      return;
+    }
+    const dchk = e.target.closest('[data-dchk]');
+    if (dchk) {
+      const i = Number(dchk.dataset.dchk);
+      const arr = LS.get('dSpCheck', []).slice();
+      const at = arr.indexOf(i);
+      if (dchk.checked && at < 0) arr.push(i);
+      if (!dchk.checked && at >= 0) arr.splice(at, 1);
+      LS.set('dSpCheck', arr);
+    }
+  });
+  (function bindSponsorWrite() {
+    const tg = $('#dSponsor');
+    if (tg) tg.addEventListener('change', () => { renderSpBox(); });
+    const gold = $('#btnAskGold');
+    if (gold) gold.addEventListener('click', async () => {
+      const d = draftInput();
+      if (!d.kw && !d.info && !d.good && !d.bad && !d.title) {
+        toast('내용이나 키워드를 먼저 적어 주세요');
+        return;
+      }
+      const ok = await copyText(goldPrompt());
+      if (ok) toast('황금키워드 발굴 요청을 복사했어요 · 감자에게 붙여넣기', 2600);
+    });
+  })();
 
   /* ── 대기열 ── */
   function queueOrder() {
@@ -1797,7 +2151,7 @@ ${factRule}
         </div>
         <div class="qmain">
           <div class="qtitle">${i + 1}. ${esc(q.title)}</div>
-          <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span>${tagN ? `<span>태그 ${tagN}</span>` : ''}</div>
+          <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span>${tagN ? `<span>태그 ${tagN}</span>` : ''}${isSponsorItem(q) ? '<span class="badge sp">🎁 협찬</span>' : ''}</div>
           <div class="qacts">
             <button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button>
             <button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button>
@@ -1805,6 +2159,7 @@ ${factRule}
             <button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button>
             <button class="btn xs done" data-q="${q.id}" data-qa="publish">✅ 발행 완료</button>
           </div>
+          ${queueMoreHtml(q)}
         </div>
       </div>`;
     }).join('') || '<div class="help">대기 원고가 없어요</div>';
@@ -1822,11 +2177,12 @@ ${factRule}
         <div class="qmain">
           <div class="qtitle">✅ ${esc(x.title)}</div>
           <div class="qmeta">
-            <span>${esc(x.date || '')}</span><span>${esc(x.kw || '')}</span>
+            <span>${esc(x.date || '')}</span><span>${esc(x.kw || '')}</span>${isSponsorItem(x) ? '<span class="badge sp">🎁 협찬</span>' : ''}
             ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--blue);font-weight:800">글 열기 ↗</a>` : ''}
           </div>
           <div class="qacts">
             <button class="btn xs soft" data-doneact="thread" data-q="${x.id}" ${x.thread ? '' : 'disabled'}>🧵 스레드</button>
+            <button class="btn xs soft" data-doneact="chatter" data-q="${x.id}">🧵 수다글</button>
             <button class="btn xs soft" data-doneact="clip" data-q="${x.id}" ${x.clip ? '' : 'disabled'}>🎬 대본</button>
             <button class="btn xs ghost" data-doneact="restore" data-q="${x.id}">대기열로</button>
           </div>
@@ -1891,6 +2247,14 @@ ${factRule}
           <button class="btn soft" data-doneact="saveUrl" data-q="${q.id}" style="flex:0 0 62px">저장</button>
         </div>
       </div>
+      <div class="sec-label" style="margin-top:16px">스친들과 이야기할 스레드 수다글</div>
+      <textarea class="textarea" id="chA" style="min-height:104px;font-size:13px" spellcheck="false">${esc(chatterDrafts(q).a)}</textarea>
+      <div class="btn-row" style="margin-top:6px">
+        <button class="btn soft" data-chatact="copyA">수다형 복사</button>
+        <button class="btn ghost" data-chatact="more" data-q="${q.id}" style="flex:0 0 92px">질문형도</button>
+      </div>
+      <button class="btn ghost block" style="margin-top:8px" data-chatact="ask" data-q="${q.id}">감자에게 최신 스레드 레퍼런스 포함 요청 복사</button>
+      <p class="help">본문에는 링크를 빼고, 첫 댓글에 글 주소를 넣는 방식이에요.</p>
       <button class="btn ghost block" data-doneact="undo" data-q="${q.id}" style="margin-top:10px">되돌리기 (대기열로)</button>`);
   }
 
@@ -2174,7 +2538,7 @@ ${factRule}
   function init() {
     renderKeywords(); renderRefs(); renderDropped(); buildDatalist();
     loadCurrent(); updateTitleCount(); updateTitleIdeas(); updateDiag(); renderOneLine(); renderGzOneLine();
-    renderIndex(); renderRoutine(); renderDayBadge();
+    renderIndex(); renderRoutine(); renderDayBadge(); renderSpBox();
     renderHome(); renderKwToday(); renderQueue(); renderSponsor(); renderBench(); renderMonthCard();
     setWriteView('draft'); setGrowthView('sponsor');
     if (LS.get('lock', null)) { $('#lockScreen').classList.add('on'); renderPin(); }
@@ -2250,6 +2614,7 @@ ${factRule}
           return;
         }
         if (act === 'clip') { if (p && p.clip) openClipScript(p); return; }
+        if (act === 'chatter') { openChatterSheet(postById(id) || {}); return; }
         return;
       }
       const q = e.target.closest('[data-q]');
@@ -2262,6 +2627,13 @@ ${factRule}
         else if (a === 'thread') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openThread(item); }
         else if (a === 'clip') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openClipScript(item); }
         else if (a === 'publish') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) confirmPublish(item); }
+        else if (a === 'sponsor') toggleSponsorQueue(q.dataset.q);
+        else if (a === 'ask-fix' || a === 'ask-why' || a === 'ask-thread') {
+          const item = queueAll().find(x => x.id === q.dataset.q);
+          if (!item) return;
+          const kind = a === 'ask-fix' ? 'fix' : a === 'ask-why' ? 'why' : 'thread';
+          copyText(queueAskText(item, kind)).then(ok => ok && toast(kind === 'fix' ? '보완 요청 문구를 복사했어요' : kind === 'why' ? '이유 묻는 문구를 복사했어요' : '수다글 요청 문구를 복사했어요', 2400));
+        }
         return;
       }
       const sp = e.target.closest('[data-sp]');

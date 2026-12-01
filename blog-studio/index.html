@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=Black+Han+Sans&family=Jua&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261202-09">
+<link rel="stylesheet" href="css/app.css?v=20261202-12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2317181C'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FF5A36' font-family='sans-serif' font-weight='900'%3EC%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -39,11 +39,17 @@
 
     <div class="card" id="homeToday"></div>
 
+    <div class="card" id="homeWeek"></div>
+
     <div class="card" id="homeKw"></div>
 
     <div class="card" id="homeQueue"></div>
 
     <div class="card" id="homeSponsor"></div>
+
+    <div class="card" id="homeDeadline"></div>
+
+    <div class="card" id="homeCalendar"></div>
   </section>
 
   <!-- ══════════ 키워드 ══════════ -->
@@ -205,6 +211,15 @@
           <input class="input" id="dTitle" placeholder="30~35자 · 키워드를 맨 앞에">
           <div class="help" id="dTitleIdeas"></div>
         </div>
+        <label class="tgl" for="dSponsor"><input type="checkbox" id="dSponsor"><span>🎁 협찬 글</span><i>업체 지정 키워드·필수 조건이 자동으로 프롬프트에 들어가요</i></label>
+        <div id="spBox" class="hidden" style="margin-top:10px">
+          <div class="field"><label>업체 지정 키워드</label><input class="input" id="dSpKw" placeholder="예: 부천 속눈썹 젠브로우"></div>
+          <div class="field"><label>협찬 필수 조건</label>
+            <textarea class="textarea" id="dSpReq" style="min-height:78px" placeholder="사진 10장 이상 / 동영상 15초 / 네이버 지도 등록 / 스폰서 배너 / 영업시간·주차 / 리뷰 마감일"></textarea>
+          </div>
+          <div class="chk-mini" id="dSpChk"></div>
+        </div>
+        <button class="btn soft block" id="btnAskGold" style="margin-top:10px;text-align:left;line-height:1.35">🎯 감자에게 황금키워드 발굴 · 모바일 원고 요청 (복사)</button>
         <details>
           <summary>메모 · AI 질문 넣기</summary>
           <div class="field" style="margin-top:10px"><label>기본 정보 (주소·영업시간·가격·스펙)</label>
@@ -659,11 +674,12 @@
   </div>
 </div>
 
-<script src="js/data.js?v=20261202-09"></script>
-<script src="js/published.js?v=20261202-09"></script>
-<script src="js/queue.js?v=20261202-09"></script>
-<script src="js/queue-extra.js?v=20261202-09"></script>
-<script src="js/studio.js?v=20261202-09"></script>
-<script src="js/app.js?v=20261202-09"></script>
+<script src="js/board.js?v=20261202-12"></script>
+<script src="js/data.js?v=20261202-12"></script>
+<script src="js/published.js?v=20261202-12"></script>
+<script src="js/queue.js?v=20261202-12"></script>
+<script src="js/queue-extra.js?v=20261202-12"></script>
+<script src="js/studio.js?v=20261202-12"></script>
+<script src="js/app.js?v=20261202-12"></script>
 </body>
 </html>
