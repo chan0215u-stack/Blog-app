@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F2EFE7">
+<meta name="description" content="1080 카드뉴스 제작 — 미색 종이 펜선, 매거진, 클린 숫자, 사진 풀블리드">
+<title>카드 스튜디오</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Gaegu:wght@400;700&family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&family=Inter:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css?v=20261201-1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FAF8F3'/%3E%3Cpath d='M5 24 L13 8 L20 21 L27 12' fill='none' stroke='%23232019' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="top">
+  <div class="brandline">
+    <svg class="mark" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+      <path d="M3 18 L9 6 L15 16 L21 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>카드 스튜디오</h1>
+  </div>
+  <button class="txt-btn" id="btnReset" type="button">새로</button>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="canvas-wrap">
+      <canvas id="preview" width="1080" height="1080" aria-label="카드 미리보기"></canvas>
+    </div>
+    <div class="stage-bar">
+      <button id="prevCard" class="nav-btn" type="button" aria-label="이전 장">←</button>
+      <div class="stage-idx"><b id="idxNow">01</b><span>/</span><span id="idxTotal">04</span><i id="tplName">노트</i></div>
+      <button id="nextCard" class="nav-btn" type="button" aria-label="다음 장">→</button>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-tab="content" type="button" role="tab">내용</button>
+    <button class="tab" data-tab="style" type="button" role="tab">스타일</button>
+    <button class="tab" data-tab="cards" type="button" role="tab">장</button>
+  </nav>
+
+  <section class="panel on" data-panel="content">
+    <div class="field">
+      <label class="lbl" for="fBrand">브랜드 <em>카드 맨 아래 이름</em></label>
+      <div class="preset-row">
+        <button class="preset" data-brand="99년생 부부의 내집일지" type="button">99년생 부부의 내집일지</button>
+        <button class="preset" data-brand="챈log" type="button">챈log</button>
+      </div>
+      <input id="fBrand" class="in" type="text" placeholder="브랜드명" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="fEyebrow">머리글 <em>작게 들어가는 한 줄</em></label>
+      <input id="fEyebrow" class="in" type="text" placeholder="예: 내집일지 · 고정비" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="fTitle">제목 <em id="titleCount"></em></label>
+      <textarea id="fTitle" class="in area" rows="2" placeholder="한 장에 한 문장. 줄바꿈은 Enter"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="fBody">부제 · 본문</label>
+      <textarea id="fBody" class="in area" rows="4" placeholder="읽히는 만큼만"></textarea>
+    </div>
+
+    <div class="field two">
+      <div>
+        <label class="lbl" for="fNum">강조 숫자</label>
+        <input id="fNum" class="in" type="text" inputmode="decimal" placeholder="36만" autocomplete="off">
+      </div>
+      <div>
+        <label class="lbl" for="fUnit">단위</label>
+        <input id="fUnit" class="in" type="text" placeholder="원 / 1년" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="lbl-row">
+        <span class="lbl">표 <em>선택</em></span>
+        <button class="txt-btn sm" id="addRow" type="button">+ 행</button>
+      </div>
+      <div id="tableRows" class="table-rows"></div>
+    </div>
+
+    <div class="field" id="fieldDoodle">
+      <label class="lbl">낙서 <em>노트 템플릿에만</em></label>
+      <div class="doodles" id="doodleRow"></div>
+    </div>
+
+    <div class="field" id="fieldPhoto">
+      <label class="lbl">사진 <em>사진 템플릿 배경</em></label>
+      <div class="photo-row">
+        <button class="btn ghost" id="pickPhoto" type="button">사진 올리기</button>
+        <button class="txt-btn sm" id="clearPhoto" type="button" hidden>빼기</button>
+      </div>
+      <p class="hint">사진을 올리면 배경이 꽉 채워지고 그 위에 흰 글씨가 얹혀요.</p>
+      <input type="file" id="filePhoto" accept="image/*" hidden>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="style">
+    <div class="field">
+      <span class="lbl">적용 범위</span>
+      <div class="switch" id="bulkSwitch">
+        <button data-bulk="0" class="on" type="button">이 장만</button>
+        <button data-bulk="1" type="button">전체 장</button>
+      </div>
+    </div>
+    <div id="tplList" class="tpl-list"></div>
+    <p class="hint">미리보기는 지금 장의 내용으로 그린 거예요.</p>
+  </section>
+
+  <section class="panel" data-panel="cards">
+    <div id="cardList" class="card-list"></div>
+    <button class="btn block" id="addCard" type="button">+ 장 추가</button>
+    <p class="hint">순서는 ↑ ↓ 로 옮겨요. 지운 장은 되돌릴 수 없어요.</p>
+  </section>
+</main>
+
+<div class="savebar">
+  <button class="btn ghost" id="saveOne" type="button">1장 PNG</button>
+  <button class="btn solid" id="saveAll" type="button"><span id="saveAllLabel">전체 4장 저장</span></button>
+</div>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-head">
+    <p>이미지를 길게 눌러 사진 앱에 저장</p>
+    <button class="txt-btn" id="viewerClose" type="button">닫기</button>
+  </div>
+  <div class="viewer-body" id="viewerBody"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/render.js?v=20261201-1"></script>
+<script src="js/app.js?v=20261201-1"></script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+/* card-studio — app.css
+   종이·펜선 톤. 둥근 흰 박스·알약 뱃지·이모지 없음. 전부 헤어라인과 각진 면. */
+
+:root{
+  --bg:#F2EFE7;
+  --bg-soft:#FBFAF6;
+  --ink:#201E1A;
+  --ink-2:#5A554B;
+  --ink-3:#8C8678;
+  --line:#D5CEBD;
+  --line-2:#BEB6A2;
+  --paper:#F6F2E8;
+  --alert:#A8442A;
+  --pad:16px;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Gowun Dodum","Apple SD Gothic Neo",-apple-system,system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;border-radius:0}
+input,textarea{font:inherit;color:inherit;border-radius:0;-webkit-appearance:none;appearance:none}
+h1,h2,p{margin:0}
+canvas{display:block}
+
+/* ── 상단 ── */
+.top{
+  position:sticky;top:0;z-index:30;
+  display:flex;align-items:center;justify-content:space-between;
+  height:52px;padding:0 var(--pad);
+  background:rgba(242,239,231,.94);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.brandline{display:flex;align-items:center;gap:8px}
+.mark{color:var(--ink);flex:0 0 auto}
+.top h1{font:700 16px/1 "Gowun Batang",serif;letter-spacing:.01em}
+.txt-btn{border:0;background:none;font:400 12.5px/1 "Gowun Dodum";color:var(--ink-2);padding:8px 2px}
+.txt-btn.sm{font-size:11.5px}
+
+/* ── 미리보기 ── */
+.stage{padding:14px var(--pad) 0;background:var(--bg-soft);border-bottom:1px solid var(--line)}
+.canvas-wrap{display:flex;justify-content:center}
+#preview{
+  width:min(100%, 38vh, 354px);height:auto;
+  border:1px solid rgba(32,30,26,.14);
+  background:#FFFFFF;
+}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 0 8px}
+.nav-btn{width:48px;height:34px;color:var(--ink-2);font-size:15px;letter-spacing:.02em}
+.nav-btn:active{color:var(--ink)}
+.stage-idx{display:flex;align-items:center;gap:5px;font:400 12px/1 "Gowun Dodum";color:var(--ink-3)}
+.stage-idx b{font:700 14px/1 "Gowun Dodum";color:var(--ink)}
+.stage-idx i{font-style:normal;margin-left:9px;padding-left:9px;border-left:1px solid var(--line-2);color:var(--ink-2)}
+
+/* ── 탭 ── */
+.tabs{
+  position:sticky;top:52px;z-index:20;
+  display:flex;background:var(--bg);
+  border-bottom:1px solid var(--line);
+}
+.tab{
+  flex:1;padding:12px 0 10px;border-bottom:2px solid transparent;
+  font:400 13px/1 "Gowun Dodum";color:var(--ink-3);
+}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}
+
+/* ── 패널 ── */
+.panel{display:none;padding:0 var(--pad) 40px}
+.panel.on{display:block}
+
+.field{padding:15px 0;border-bottom:1px solid var(--line)}
+.field:last-child{border-bottom:0}
+.field.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+.lbl{display:flex;align-items:baseline;gap:8px;margin-bottom:9px;
+  font:400 11px/1.2 "Gowun Dodum";letter-spacing:.07em;color:var(--ink-2)}
+.lbl em{font-style:normal;font-size:10.5px;letter-spacing:.02em;color:var(--ink-3)}
+.lbl-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.lbl-row .lbl{margin-bottom:0}
+
+.in{
+  display:block;width:100%;padding:9px 2px;
+  border:0;border-bottom:1px solid var(--line-2);background:transparent;
+  font:400 16px/1.5 "Gowun Dodum";color:var(--ink);
+  outline:none;
+}
+.in::placeholder{color:#B4AC9B}
+.in:focus{border-bottom-color:var(--ink)}
+.area{resize:none;overflow:hidden;line-height:1.62}
+
+.preset-row{display:flex;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+.preset{
+  border:1px solid var(--line-2);padding:7px 10px;
+  font:400 12px/1 "Gowun Dodum";color:var(--ink-2);
+}
+.preset.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+/* 표 */
+.table-rows{display:flex;flex-direction:column}
+.trow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.trow .in{border-bottom:0;padding:10px 0;font-size:15px}
+.trow .in:first-child{flex:1;min-width:0}
+.trow .in:nth-child(2){width:40%;text-align:right;color:var(--ink-2)}
+.x{width:32px;height:32px;flex:0 0 auto;color:var(--ink-3);font-size:16px;line-height:1}
+.x:active{color:var(--alert)}
+
+/* 낙서 */
+.doodles{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+.doodle-btn{width:46px;height:46px;flex:0 0 auto;border:1px solid var(--line-2);background:#FAF8F3}
+.doodle-btn canvas{width:100%;height:100%}
+.doodle-btn.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* 사진 */
+.photo-row{display:flex;align-items:center;gap:10px}
+
+/* 스위치 */
+.switch{display:flex;border:1px solid var(--line-2)}
+.switch button{flex:1;padding:9px 0;font:400 12.5px/1 "Gowun Dodum";color:var(--ink-2)}
+.switch button.on{background:var(--ink);color:var(--paper)}
+
+/* 템플릿 */
+.tpl-list{border-top:1px solid var(--line);margin-top:6px}
+.tpl{display:flex;align-items:center;gap:14px;width:100%;padding:12px 2px;
+  border-bottom:1px solid var(--line);text-align:left}
+.tpl-canvas{width:76px;height:76px;flex:0 0 auto;border:1px solid var(--line-2);background:#fff}
+.tpl-info{flex:1;min-width:0}
+.tpl-info b{display:block;font:700 13.5px/1.3 "Gowun Batang";color:var(--ink);margin-bottom:4px}
+.tpl-info span{display:block;font:400 11.5px/1.5 "Gowun Dodum";color:var(--ink-3)}
+.tpl::after{content:"";width:9px;height:9px;flex:0 0 auto;border:1px solid var(--line-2)}
+.tpl.on::after{background:var(--ink);border-color:var(--ink)}
+
+/* 장 목록 */
+.card-list{border-top:1px solid var(--line)}
+.crow{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.crow.on{background:#EAE4D6;box-shadow:inset 2px 0 0 var(--ink)}
+.cnum{width:36px;padding:12px 0;text-align:left;font:700 12px/1 "Gowun Dodum";color:var(--ink-3)}
+.crow.on .cnum{color:var(--ink)}
+.ctitle{flex:1;min-width:0;text-align:left;padding:12px 0;font:400 13px/1.4 "Gowun Dodum";color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbtn{width:30px;height:38px;flex:0 0 auto;color:var(--ink-2);font-size:13px}
+.cbtn:disabled{opacity:.22}
+.cbtn.del{color:var(--alert)}
+
+/* 버튼 */
+.btn{
+  font:400 13px/1 "Gowun Dodum";padding:14px;border:1px solid var(--ink);
+  background:transparent;color:var(--ink);
+}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn.block{width:100%;margin-top:18px}
+.btn:disabled{opacity:.45}
+
+/* 저장 바 */
+.savebar{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  display:flex;gap:8px;padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));
+  background:rgba(242,239,231,.97);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+}
+.savebar .btn{flex:1}
+#saveAll{flex:1.5}
+
+.hint{font:400 11.5px/1.65 "Gowun Dodum";color:var(--ink-3);margin:10px 0 0}
+
+/* 뷰어 */
+.viewer{position:fixed;inset:0;z-index:60;background:#131211;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.viewer-head{
+  position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;background:#131211;border-bottom:1px solid #2A2723;color:#EDE7DA;
+}
+.viewer-head p{font:400 12.5px/1.3 "Gowun Dodum";letter-spacing:.02em}
+.viewer-head .txt-btn{color:#EDE7DA}
+.viewer-body{padding:14px 16px 44px}
+.vblock img{width:100%;height:auto;display:block;border:1px solid #2A2723}
+.vblock a{display:block;margin:8px 0 26px;color:#9A9284;font:400 11px/1 "Gowun Dodum";text-decoration:underline;text-underline-offset:3px}
+body.viewing{overflow:hidden}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  z-index:70;max-width:78vw;padding:10px 16px;text-align:center;
+  background:var(--ink);color:var(--paper);font:400 12.5px/1.4 "Gowun Dodum";
+}
+
+/* 데스크톱에서는 폰 폭으로 */
+@media (min-width:600px){
+  body{background:#E8E3D7}
+  .top,main{max-width:520px;margin:0 auto}
+  main{background:var(--bg);border-left:1px solid var(--line);border-right:1px solid var(--line);
+    min-height:calc(100vh - 52px)}
+  .top{background:var(--bg);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .savebar{left:50%;right:auto;transform:translateX(-50%);width:520px}
+  .viewer-body{max-width:520px;margin:0 auto}
+}

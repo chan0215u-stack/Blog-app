@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>card-studio · 390 미리보기</title>
+<style>
+  html,body{margin:0;background:#2A2723;color:#DCD6C8;font:12px/1.5 ui-monospace,monospace}
+  .wrap{display:flex;gap:28px;padding:22px;align-items:flex-start}
+  iframe{width:390px;height:844px;border:0;background:#fff;flex:0 0 auto}
+  pre{margin:0;white-space:pre-wrap;max-width:760px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <iframe id="app" src="./index.html?debug=1"></iframe>
+  <pre id="out">loading…</pre>
+</div>
+<script>
+(function(){
+  var f=document.getElementById('app'), out=document.getElementById('out');
+  function tick(){
+    try{
+      var w=f.contentWindow, d=f.contentDocument;
+      var cv=d.getElementById('preview');
+      var info={
+        viewport:w.innerWidth+'x'+w.innerHeight,
+        canvas:cv?cv.width+'x'+cv.height:null,
+        page:(d.getElementById('idxNow')||{}).textContent+' / '+(d.getElementById('idxTotal')||{}).textContent,
+        template:(d.getElementById('tplName')||{}).textContent,
+        errors:(w.__errs||[]).slice(0,10),
+        png:cv?cv.toDataURL('image/png').length:0
+      };
+      out.textContent=JSON.stringify(info,null,1);
+    }catch(e){ out.textContent='ERR '+e; }
+  }
+  setInterval(tick,700); tick();
+  window.pickPage=function(i){ f.contentDocument.querySelectorAll('.card-list .ctitle')[i].click(); tick(); };
+})();
+</script>
+</body>
+</html>
