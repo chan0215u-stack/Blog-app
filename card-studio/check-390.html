@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>card-studio · 390 검증</title>
+<style>
+  html,body{margin:0;background:#1B1A18}
+  iframe{display:block;width:390px;height:844px;border:0;background:#F2EFE7}
+  #out{color:#8E887C;font:11px/1.4 ui-monospace,monospace;white-space:pre-wrap;padding:10px}
+</style>
+</head>
+<body>
+<iframe id="app" src="index.html?debug=1&t=1"></iframe>
+<pre id="out">…</pre>
+<script>
+  var f = document.getElementById('app'), out = document.getElementById('out');
+  f.src = 'index.html?debug=1&fresh=' + Date.now();
+  window.app = function () { return f.contentWindow; };
+  setInterval(function () {
+    try {
+      var w = f.contentWindow, d = f.contentDocument;
+      out.textContent = 'w=' + w.innerWidth + ' h=' + w.innerHeight +
+        ' idx=' + (window.app().__cs ? window.app().__cs.idx : '?') +
+        ' errors=' + JSON.stringify((w.__errs || []).slice(0, 6));
+    } catch (e) { out.textContent = 'ERR ' + e; }
+  }, 800);
+</script>
+</body>
+</html>
