@@ -120,7 +120,7 @@
       '400 30px "Gaegu"', '700 30px "Gaegu"',
       '400 40px "Noto Serif KR"', '700 80px "Noto Serif KR"', '900 90px "Noto Serif KR"',
       '300 32px "Noto Sans KR"', '400 32px "Noto Sans KR"', '500 32px "Noto Sans KR"',
-      '600 34px "Noto Sans KR"', '700 46px "Noto Sans KR"', '800 92px "Noto Sans KR"',
+      '600 34px "Noto Sans KR"', '700 46px "Noto Sans KR"', '700 94px "Noto Sans KR"', '900 94px "Noto Sans KR"',
       '700 100px "Inter"', '800 100px "Inter"'
     ];
     return Promise.all(specs.map(function (s) {
