@@ -681,6 +681,11 @@ ${factRule}
     if (!d.title) d.title = suggestedTitle(d);
     genCache = { d, skel: buildSkeleton(d), prompt: buildPrompt(d), thread: buildThread(d) };
     renderGen();
+    const gc = $('#genCard');
+    if (gc) {
+      gc.classList.remove('hidden');
+      gc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     // 자료를 에디터/스레드에도 반영
     if (!$('#eTitle').value.trim() && d.title) $('#eTitle').value = d.title;
     $('#threadOut').value = scrub(genCache.thread.a);
@@ -1725,9 +1730,6 @@ ${factRule}
         <span class="st">1일 1블로그 D+${d.streak}</span>
       </button>`;
 
-    const kw = $('#homeKw');
-    if (kw) kw.innerHTML = kwTodayHtml(true);
-
     const order = queueOrder();
     const items = order.slice(0, 2).map(id => queueAll().find(q => q.id === id)).filter(Boolean);
     $('#homeQueue').innerHTML = `
@@ -1748,7 +1750,26 @@ ${factRule}
     const next = sp.filter(x => x.st !== '업로드').slice(0, 1)[0];
     void next;
     renderHomeWeek(); renderHomeSponsor(); renderHomeDeadline(); renderHomeCalendar();
+    setHomePanel(homePanel);
   }
+
+  /* ── 홈 세그먼트: 📊 방문자 · 📅 달력 · 🎁 협찬·수익 ── */
+  let homePanel = LS.get('homePanel', 'visitors');
+  function setHomePanel(p) {
+    if (['visitors', 'cal', 'money'].indexOf(p) < 0) p = 'visitors';
+    homePanel = p; LS.set('homePanel', p);
+    $$('#homeSeg button').forEach(b => b.classList.toggle('on', b.dataset.hp === p));
+    $$('.home-panel').forEach(el => el.classList.toggle('hidden', el.dataset.hp !== p));
+  }
+  (function bindHomeSeg() {
+    const seg = $('#homeSeg');
+    if (!seg) return;
+    seg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      setHomePanel(b.dataset.hp);
+    });
+  })();
 
   /* ══════════ 대시보드 · 협찬 · 달력 (2026-12-01 개편) ══════════ */
   let spMonth = null, calMonth = null;

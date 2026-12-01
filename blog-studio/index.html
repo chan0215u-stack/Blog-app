@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=Black+Han+Sans&family=Jua&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261202-26">
+<link rel="stylesheet" href="css/app.css?v=20261202-27">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2317181C'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FF5A36' font-family='sans-serif' font-weight='900'%3EC%3C/text%3E%3C/svg%3E">
 <script>
 /* ?debug=1 일 때만: 콘솔 에러를 모아 check-390 검증 페이지에서 보여줍니다 */
@@ -48,17 +48,26 @@
 
     <div class="card" id="homeToday"></div>
 
-    <div class="card" id="homeWeek"></div>
+    <div class="seg seg-scroll home-seg" id="homeSeg">
+      <button class="on" data-hp="visitors">📊 방문자</button>
+      <button data-hp="cal">📅 달력</button>
+      <button data-hp="money">🎁 협찬·수익</button>
+    </div>
 
-    <div class="card" id="homeKw"></div>
+    <div class="home-panel" data-hp="visitors">
+      <div class="card" id="homeWeek"></div>
+    </div>
+
+    <div class="home-panel hidden" data-hp="cal">
+      <div class="card" id="homeDeadline"></div>
+      <div class="card" id="homeCalendar"></div>
+    </div>
+
+    <div class="home-panel hidden" data-hp="money">
+      <div class="card" id="homeSponsor"></div>
+    </div>
 
     <div class="card" id="homeQueue"></div>
-
-    <div class="card" id="homeSponsor"></div>
-
-    <div class="card" id="homeDeadline"></div>
-
-    <div class="card" id="homeCalendar"></div>
   </section>
 
   <!-- ══════════ 키워드 ══════════ -->
@@ -146,66 +155,12 @@
 
     <!-- 원고 -->
     <div id="w-draft" class="subview">
-      <details class="card" id="gamzaCard" style="margin-top:12px">
-        <summary>✍️ 감자한테 글 시키기</summary>
-        <p class="help" style="margin:2px 0 12px">사진 장수와 메모만 넣으면, 지금 쓰는 규칙이 다 들어간 프롬프트가 나와요. 장문은 <b>프롬프트 복사</b>, 짧게 시킬 때는 <b>한 줄로 요청</b>을 눌러 주세요.</p>
-        <div class="row">
-          <div class="field"><label>키워드</label><input class="input" id="gzKw" list="kwDatalist" placeholder="예: 역곡역 맛집"></div>
-          <div class="field"><label>주제</label>
-            <select class="select" id="gzType">
-              <option value="food">맛집·식당</option>
-              <option value="cafe">카페·디저트</option>
-              <option value="item">제품·생활템</option>
-              <option value="info">정보·제도</option>
-              <option value="fit">운동·건강</option>
-              <option value="trip">여행·나들이</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field"><label>사진 장수</label><input class="input" id="gzPhotos" type="number" inputmode="numeric" min="0" max="40" placeholder="8"></div>
-          <div class="field"><label>가본 곳인가요?</label>
-            <select class="select" id="gzVisit">
-              <option value="visit">직접 다녀왔어요</option>
-              <option value="info">안 가봤어요 (정보형)</option>
-            </select>
-          </div>
-        </div>
-        <div class="field"><label>메모 (가격·느낀 점·속마음)</label>
-          <textarea class="textarea" id="gzMemo" style="min-height:84px" placeholder="가격 8,000원 / 웨이팅 10분 / 바삭함이 남달랐어요 / (칼로리는 우리 보지 말아요..)"></textarea>
-        </div>
-        <div class="field"><label>비교표</label>
-          <select class="select" id="gzTable">
-            <option value="auto">필요하면 3열 표</option>
-            <option value="yes">3열 비교표 꼭</option>
-            <option value="no">표 없이</option>
-          </select>
-        </div>
-        <div class="btn-row">
-          <button class="btn point" id="btnGzCopy">프롬프트 복사</button>
-          <button class="btn ghost" id="btnGzPreview" style="flex:0 0 92px">보기</button>
-        </div>
-        <textarea class="textarea hidden" id="gzOut" style="margin-top:10px;min-height:220px;font-size:12.5px" spellcheck="false"></textarea>
-        <div class="field" style="margin-top:10px">
-          <label>감자(피클)에게 한 줄로</label>
-          <input class="input" id="gzOneLine" readonly style="background:var(--surface-3);font-size:12.5px" placeholder="&#34;키워드&#34; 키워드로 블로그 글 써줘">
-        </div>
-        <div class="btn-row" style="margin-top:6px">
-          <button class="btn point" id="btnGzOneLine">감자에게 한 줄로 요청 (복사)</button>
-        </div>
-      </details>
-
       <div class="card" style="margin-top:12px">
-        <div class="card-h"><h3>소재 입력</h3><span class="hint">빈칸은 나중에</span></div>
-        <div class="field">
-          <label>메인 키워드</label>
-          <input class="input" id="dKw" list="kwDatalist" placeholder="예: 겨울 러닝 복장">
-          <datalist id="kwDatalist"></datalist>
-        </div>
+        <div class="card-h"><h3>원고 만들기</h3><span class="hint">키워드만 넣고 요청 복사</span></div>
         <div class="row">
           <div class="field"><label>글 유형</label>
             <select class="select" id="dType">
-              <option value="food">맛집·식당</option>
+              <option value="food">맛집·후기</option>
               <option value="cafe">카페·디저트</option>
               <option value="item">제품·생활템</option>
               <option value="trip">여행·나들이</option>
@@ -213,64 +168,144 @@
               <option value="fit">운동·건강</option>
             </select>
           </div>
-          <div class="field"><label>제품·장소 이름</label><input class="input" id="dName" placeholder="행운잉어빵"></div>
+          <div class="field"><label>메인 키워드</label>
+            <input class="input" id="dKw" list="kwDatalist" placeholder="예: 겨울 러닝 복장">
+            <datalist id="kwDatalist"></datalist>
+          </div>
         </div>
-        <div class="field">
-          <label>제목 <span id="dTitleCount" style="color:var(--ink-3);font-weight:600">0자</span></label>
-          <input class="input" id="dTitle" placeholder="30~35자 · 키워드를 맨 앞에">
-          <div class="help" id="dTitleIdeas"></div>
+        <div class="field"><label>내용·소재</label>
+          <textarea class="textarea" id="dInfo" style="min-height:98px" placeholder="📍 주소: &#10;🕒 영업시간: &#10;가격 8,000원 / 웨이팅 10분 / 바삭함이 남달랐어요"></textarea>
+          <div class="help" style="margin-top:6px">적은 것만으로 원고를 써요. 모르는 칸은 비워 두세요.</div>
         </div>
-        <label class="tgl" for="dSponsor"><input type="checkbox" id="dSponsor"><span>🎁 협찬 글</span><i>업체 지정 키워드·필수 조건이 자동으로 프롬프트에 들어가요</i></label>
+        <label class="tgl" for="dSponsor"><input type="checkbox" id="dSponsor"><span>🎁 협찬 글</span><i>켜면 업체 지정 키워드·필수 조건만 넣으면 돼요</i></label>
         <div id="spBox" class="hidden" style="margin-top:10px">
           <div class="field"><label>업체 지정 키워드</label><input class="input" id="dSpKw" placeholder="예: 부천 속눈썹 젠브로우"></div>
-          <div class="field"><label>협찬 필수 조건</label>
-            <textarea class="textarea" id="dSpReq" style="min-height:78px" placeholder="사진 10장 이상 / 동영상 15초 / 네이버 지도 등록 / 스폰서 배너 / 영업시간·주차 / 리뷰 마감일"></textarea>
+          <div class="field" style="margin-bottom:2px"><label>협찬 필수 조건</label>
+            <textarea class="textarea" id="dSpReq" style="min-height:80px" placeholder="사진 10장 이상 / 동영상 15초 / 네이버 지도 등록 / 스폰서 배너 / 리뷰 마감일"></textarea>
           </div>
-          <div class="chk-mini" id="dSpChk"></div>
         </div>
-        <button class="btn soft block" id="btnAskGold" style="margin-top:10px;text-align:left;line-height:1.35">🎯 감자에게 황금키워드 발굴 · 모바일 원고 요청 (복사)</button>
-        <details>
-          <summary>메모 · AI 질문 넣기</summary>
-          <div class="field" style="margin-top:10px"><label>기본 정보 (주소·영업시간·가격·스펙)</label>
-            <textarea class="textarea" id="dInfo" placeholder="📍 주소: &#10;🕒 영업시간: &#10;가격: 8,000원"></textarea>
-          </div>
-          <div class="field"><label>좋았던 점·디테일</label>
-            <textarea class="textarea" id="dGood" placeholder="바삭함이 예사롭지 않습니다 / 줄 서는 시간 10분"></textarea>
-          </div>
-          <div class="field"><label>아쉬운 점·속마음</label>
-            <textarea class="textarea" id="dBad" placeholder="(칼로리는 우리 보지 말아요..)"></textarea>
-          </div>
-          <div class="field"><label>네이버 AI 관련질문 3종 (선택)</label>
-            <input class="input" id="dQ1" placeholder="질문 1" style="margin-bottom:6px">
-            <input class="input" id="dQ2" placeholder="질문 2" style="margin-bottom:6px">
-            <input class="input" id="dQ3" placeholder="질문 3">
+        <button class="btn point block" id="btnAskGold" style="margin-top:12px">🎯 감자에게 원고 요청 복사</button>
+
+        <details class="sub-details" id="dMore">
+          <summary>⚙️ 세부 옵션 · HTML표 펼치기</summary>
+          <div style="margin-top:12px">
+            <div class="row">
+              <div class="field"><label>제품·장소 이름</label><input class="input" id="dName" placeholder="행운잉어빵"></div>
+              <div class="field"><label>제목 <span id="dTitleCount" style="color:var(--ink-3);font-weight:600">0자</span></label>
+                <input class="input" id="dTitle" placeholder="30~35자 · 키워드를 맨 앞에">
+              </div>
+            </div>
+            <div class="help" id="dTitleIdeas" style="margin:-4px 2px 12px"></div>
+            <div class="field"><label>좋았던 점·디테일</label>
+              <textarea class="textarea" id="dGood" placeholder="바삭함이 예사롭지 않습니다 / 줄 서는 시간 10분"></textarea>
+            </div>
+            <div class="field"><label>아쉬운 점·속마음</label>
+              <textarea class="textarea" id="dBad" placeholder="(칼로리는 우리 보지 말아요..)"></textarea>
+            </div>
+            <div class="field"><label>네이버 AI 관련질문 3종 (선택)</label>
+              <input class="input" id="dQ1" placeholder="질문 1" style="margin-bottom:6px">
+              <input class="input" id="dQ2" placeholder="질문 2" style="margin-bottom:6px">
+              <input class="input" id="dQ3" placeholder="질문 3">
+            </div>
+            <div class="field" id="spChkField"><label>협찬 필수 체크리스트</label>
+              <div class="chk-mini" id="dSpChk"></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn point" id="btnGen">뼈대·프롬프트 만들기</button>
+              <button class="btn ghost" id="btnDrafts" style="flex:0 0 92px">임시저장</button>
+            </div>
+          <details class="sub-details" id="gamzaCard">
+            <summary>✍️ 감자한테 글 시키기</summary>
+            <p class="help" style="margin:2px 0 12px">사진 장수와 메모만 넣으면, 지금 쓰는 규칙이 다 들어간 프롬프트가 나와요. 장문은 <b>프롬프트 복사</b>, 짧게 시킬 때는 <b>한 줄로 요청</b>을 눌러 주세요.</p>
+            <div class="row">
+              <div class="field"><label>키워드</label><input class="input" id="gzKw" list="kwDatalist" placeholder="예: 역곡역 맛집"></div>
+              <div class="field"><label>주제</label>
+                <select class="select" id="gzType">
+                  <option value="food">맛집·식당</option>
+                  <option value="cafe">카페·디저트</option>
+                  <option value="item">제품·생활템</option>
+                  <option value="info">정보·제도</option>
+                  <option value="fit">운동·건강</option>
+                  <option value="trip">여행·나들이</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div class="field"><label>사진 장수</label><input class="input" id="gzPhotos" type="number" inputmode="numeric" min="0" max="40" placeholder="8"></div>
+              <div class="field"><label>가본 곳인가요?</label>
+                <select class="select" id="gzVisit">
+                  <option value="visit">직접 다녀왔어요</option>
+                  <option value="info">안 가봤어요 (정보형)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field"><label>메모 (가격·느낀 점·속마음)</label>
+              <textarea class="textarea" id="gzMemo" style="min-height:84px" placeholder="가격 8,000원 / 웨이팅 10분 / 바삭함이 남달랐어요 / (칼로리는 우리 보지 말아요..)"></textarea>
+            </div>
+            <div class="field"><label>비교표</label>
+              <select class="select" id="gzTable">
+                <option value="auto">필요하면 3열 표</option>
+                <option value="yes">3열 비교표 꼭</option>
+                <option value="no">표 없이</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn point" id="btnGzCopy">프롬프트 복사</button>
+              <button class="btn ghost" id="btnGzPreview" style="flex:0 0 92px">보기</button>
+            </div>
+            <textarea class="textarea hidden" id="gzOut" style="margin-top:10px;min-height:220px;font-size:12.5px" spellcheck="false"></textarea>
+            <div class="field" style="margin-top:10px">
+              <label>감자(피클)에게 한 줄로</label>
+              <input class="input" id="gzOneLine" readonly style="background:var(--surface-3);font-size:12.5px" placeholder="&#34;키워드&#34; 키워드로 블로그 글 써줘">
+            </div>
+            <div class="btn-row" style="margin-top:6px">
+              <button class="btn point" id="btnGzOneLine">감자에게 한 줄로 요청 (복사)</button>
+            </div>
+          </details>
+          <details class="sub-details">
+            <summary>모바일 비교표 만들기</summary>
+            <div style="margin-top:12px">
+              <div class="row">
+                <div class="field"><label>표 제목 (선택)</label><input class="input" id="tTitle" placeholder="온수매트 vs 카본매트"></div>
+                <div class="field"><label>열 개수</label>
+                  <select class="select" id="tCols"><option value="2">2열</option><option value="3" selected>3열</option></select>
+                </div>
+              </div>
+              <div class="field"><label>머리글 ( | 로 구분)</label><input class="input" id="tHead" placeholder="항목 | 온수매트 | 카본매트"></div>
+              <div class="field"><label>행 (한 줄에 하나)</label>
+                <textarea class="textarea" id="tRows" placeholder="전기세 | 물 보충 필요 | 전기 사용&#10;세탁 | 어려움 | 가능"></textarea>
+              </div>
+              <div class="btn-row">
+                <button class="btn soft" id="btnPreviewTable">미리보기</button>
+                <button class="btn ghost" id="btnCopyTable">HTML 표 복사</button>
+                <button class="btn ghost" id="btnCopyTableText">텍스트 복사</button>
+              </div>
+              <div id="tablePreview" style="margin-top:12px"></div>
+            </div>
+          </details>
           </div>
         </details>
-        <div class="btn-row" style="margin-top:4px">
-          <button class="btn point" id="btnGen">뼈대·프롬프트 만들기</button>
-          <button class="btn ghost" id="btnDrafts" style="flex:0 0 92px">임시저장</button>
-        </div>
       </div>
 
-      <div class="card" id="genCard">
-        <div class="card-h"><h3>생성 결과</h3><span class="hint">그대로 복사해도 돼요</span></div>
-        <div class="seg" id="genTabs">
-          <button class="on" data-gen="skeleton">원고 뼈대</button>
-          <button data-gen="prompt">AI 프롬프트</button>
-          <button data-gen="thread">스레드 2종</button>
-        </div>
-        <textarea class="textarea" id="genOut" style="margin-top:10px;min-height:230px;font-size:13px" spellcheck="false"></textarea>
-        <div class="btn-row" style="margin-top:9px">
-          <button class="btn soft" id="btnCopyGen">복사</button>
-          <button class="btn ghost" id="btnToEditor">에디터로</button>
-        </div>
-        <div class="field" style="margin-top:10px">
-          <label>감자(피클)에게 한 줄로</label>
-          <input class="input" id="oneLineOut" readonly style="background:var(--surface-3);font-size:12.5px" placeholder="&#34;키워드&#34; 키워드로 블로그 글 써줘 (제목: ...)">
-        </div>
-        <div class="btn-row" style="margin-top:6px">
-          <button class="btn point" id="btnOneLine">감자에게 한 줄로 요청 (복사)</button>
-        </div>
+      <div class="card hidden" id="genCard">
+            <div class="card-h"><h3>생성 결과</h3><span class="hint">그대로 복사해도 돼요</span></div>
+            <div class="seg" id="genTabs">
+              <button class="on" data-gen="skeleton">원고 뼈대</button>
+              <button data-gen="prompt">AI 프롬프트</button>
+              <button data-gen="thread">스레드 2종</button>
+            </div>
+            <textarea class="textarea" id="genOut" style="margin-top:10px;min-height:230px;font-size:13px" spellcheck="false"></textarea>
+            <div class="btn-row" style="margin-top:9px">
+              <button class="btn soft" id="btnCopyGen">복사</button>
+              <button class="btn ghost" id="btnToEditor">에디터로</button>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <label>감자(피클)에게 한 줄로</label>
+              <input class="input" id="oneLineOut" readonly style="background:var(--surface-3);font-size:12.5px" placeholder="&#34;키워드&#34; 키워드로 블로그 글 써줘 (제목: ...)">
+            </div>
+            <div class="btn-row" style="margin-top:6px">
+              <button class="btn point" id="btnOneLine">감자에게 한 줄로 요청 (복사)</button>
+            </div>
       </div>
 
       <div class="card">
@@ -291,31 +326,9 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-h"><h3>실시간 진단</h3><span class="score-pill" id="ckScore">0 / 11</span></div>
-        <div class="diag" id="diag"></div>
-      </div>
-
-      <details class="card">
-        <summary>모바일 비교표 만들기</summary>
-        <div style="margin-top:12px">
-          <div class="row">
-            <div class="field"><label>표 제목 (선택)</label><input class="input" id="tTitle" placeholder="온수매트 vs 카본매트"></div>
-            <div class="field"><label>열 개수</label>
-              <select class="select" id="tCols"><option value="2">2열</option><option value="3" selected>3열</option></select>
-            </div>
-          </div>
-          <div class="field"><label>머리글 ( | 로 구분)</label><input class="input" id="tHead" placeholder="항목 | 온수매트 | 카본매트"></div>
-          <div class="field"><label>행 (한 줄에 하나)</label>
-            <textarea class="textarea" id="tRows" placeholder="전기세 | 물 보충 필요 | 전기 사용&#10;세탁 | 어려움 | 가능"></textarea>
-          </div>
-          <div class="btn-row">
-            <button class="btn soft" id="btnPreviewTable">미리보기</button>
-            <button class="btn ghost" id="btnCopyTable">HTML 표 복사</button>
-            <button class="btn ghost" id="btnCopyTableText">텍스트 복사</button>
-          </div>
-          <div id="tablePreview" style="margin-top:12px"></div>
-        </div>
+      <details class="card" id="diagCard">
+        <summary><span>🧪 실시간 진단</span> <span class="score-pill" id="ckScore">0 / 11</span></summary>
+        <div class="diag" id="diag" style="margin-top:12px"></div>
       </details>
     </div>
 
@@ -683,12 +696,12 @@
   </div>
 </div>
 
-<script src="js/board.js?v=20261202-26"></script>
-<script src="js/data.js?v=20261202-26"></script>
-<script src="js/published.js?v=20261202-26"></script>
-<script src="js/queue.js?v=20261202-26"></script>
-<script src="js/queue-extra.js?v=20261202-26"></script>
-<script src="js/studio.js?v=20261202-26"></script>
-<script src="js/app.js?v=20261202-26"></script>
+<script src="js/board.js?v=20261202-27"></script>
+<script src="js/data.js?v=20261202-27"></script>
+<script src="js/published.js?v=20261202-27"></script>
+<script src="js/queue.js?v=20261202-27"></script>
+<script src="js/queue-extra.js?v=20261202-27"></script>
+<script src="js/studio.js?v=20261202-27"></script>
+<script src="js/app.js?v=20261202-27"></script>
 </body>
 </html>
