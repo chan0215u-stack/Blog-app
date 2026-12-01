@@ -1,6 +1,6 @@
 /* card-studio — render.js
-   1080 × 1080 카드 렌더러. 모든 출력은 이 한 함수(renderCard)에서 그린다.
-   화면 미리보기·썸네일·PNG 내보내기가 같은 그림을 쓰므로 보이는 그대로 저장된다. */
+   1080 × 1080 카드 렌더러. 화면 미리보기·썸네일·PNG 내보내기가 모두 이 함수 하나를 쓴다.
+   원칙: 겹치지 않는다(블록을 위에서 아래로 쌓고, 넘치면 글자를 줄이고 자른다). */
 (function (global) {
   'use strict';
 
@@ -123,7 +123,6 @@
       [[72, 26], [72, 12], [80, 12], [80, 22]]
     ],
     key: [
-      [[30, 50], [30, 50]],
       [[50, 50], [88, 50]],
       [[70, 50], [70, 66]],
       [[80, 50], [80, 62]]
@@ -157,26 +156,27 @@
     if (!name || name === 'none') return;
     var paths = DOODLES[name];
     if (!paths) return;
+    var k = size / 100;
     var r = rng((seed || 1) * 97 + 13);
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(size / 100, size / 100);
+    ctx.scale(k, k);
     paths.forEach(function (pts) {
       var closed = pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
-      strokeSketch(ctx, pts, { rnd: r, jit: 1.9 / (size / 100), width: 2.6 / (size / 100), alpha: 0.72, close: closed });
+      strokeSketch(ctx, pts, { rnd: r, jit: 1.7 / k, width: 2.5 / k, alpha: 0.7, close: closed });
     });
     if (name === 'key') {
       ctx.beginPath();
       ctx.arc(30, 50, 18, 0, Math.PI * 2);
-      ctx.lineWidth = 2.4 / (size / 100);
+      ctx.lineWidth = 2.2 / k;
       ctx.strokeStyle = INK;
-      ctx.globalAlpha = 0.72;
+      ctx.globalAlpha = 0.7;
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
     if (name === 'coin') {
       ctx.fillStyle = INK;
-      ctx.globalAlpha = 0.75;
+      ctx.globalAlpha = 0.72;
       ctx.font = font(38, '700', F.hand);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -227,19 +227,31 @@
       ctx.font = font(s, weight, family);
       var lines = wrapText(ctx, text, maxW);
       var lh = s * lineH;
-      res = { size: s, lines: lines, lh: lh, h: lines.length * lh };
+      res = { size: s, lines: lines, lh: lh, h: lines.length * lh, weight: weight, family: family, lineH: lineH };
       if (res.h <= maxH) return res;
     }
     return res;
   }
 
-  function drawLines(ctx, lines, x, y, size, lh, color) {
+  function clipFit(fit, maxL) {
+    if (!fit || !fit.lines || fit.lines.length <= maxL) return fit;
+    var lines = fit.lines.slice(0, maxL);
+    var last = lines[maxL - 1].replace(/\s+$/, '');
+    lines[maxL - 1] = (last.length > 6 ? last.slice(0, last.length - 1) : last) + '…';
+    fit.lines = lines;
+    fit.h = maxL * fit.lh;
+    return fit;
+  }
+
+  function drawFit(ctx, fit, x, y, color) {
+    if (!fit || !fit.lines || !fit.lines.length) return y;
+    ctx.font = font(fit.size, fit.weight, fit.family);
     ctx.fillStyle = color || INK;
     ctx.textAlign = 'left';
     var yy = y;
-    for (var i = 0; i < lines.length; i++) {
-      if (lines[i]) ctx.fillText(lines[i], x, yy);
-      yy += lh;
+    for (var i = 0; i < fit.lines.length; i++) {
+      if (fit.lines[i]) ctx.fillText(fit.lines[i], x, yy);
+      yy += fit.lh;
     }
     return yy;
   }
@@ -260,6 +272,25 @@
     return total;
   }
 
+  /* 숫자 한 덩어리(숫자 + 단위)의 폭·높이 계산 */
+  function measureNum(ctx, num, unit, maxW, base, weight, family, unitFamily, unitRatio) {
+    var ns = base;
+    ctx.font = font(ns, weight, family);
+    var nw = ctx.measureText(num).width;
+    var us = Math.round(ns * unitRatio);
+    var uw = 0;
+    if (unit) { ctx.font = font(us, '400', unitFamily); uw = ctx.measureText(unit).width; }
+    var total = nw + (unit ? Math.round(ns * 0.22) + uw : 0);
+    if (total > maxW) {
+      var k = maxW / total;
+      ns = Math.round(ns * k);
+      ctx.font = font(ns, weight, family);
+      nw = ctx.measureText(num).width;
+      us = Math.max(20, Math.round(us * k));
+    }
+    return { size: ns, width: nw, unitSize: us, unitWidth: uw, gap: Math.round(ns * 0.22), totalHeight: ns * 1.06 };
+  }
+
   /* ───────── 1. 노트 · 펜선 ───────── */
 
   function renderNote(ctx, c, m) {
@@ -271,104 +302,84 @@
     ctx.drawImage(paperTexture(), 0, 0, W, H);
 
     strokeSketch(ctx, [[46, 58], [1032, 50], [1026, 1032], [52, 1026]],
-      { close: true, rnd: r, jit: 1.0, width: 1.6, alpha: 0.36 });
+      { close: true, rnd: r, jit: 1.0, width: 1.6, alpha: 0.34 });
 
-    drawTracked(ctx, 'no.' + pad(m.index), M, 126, 30, '400', F.hand, 1.2, 'rgba(35,32,25,.5)');
-    if (m.date) drawTracked(ctx, m.date, W - M, 132, 26, '400', F.hand, 1.2, 'rgba(35,32,25,.32)', 'right');
+    drawTracked(ctx, 'no.' + pad(m.index), M, 124, 30, '400', F.hand, 1.2, 'rgba(35,32,25,.5)');
+    if (m.date) drawTracked(ctx, m.date, W - M, 130, 26, '400', F.hand, 1.2, 'rgba(35,32,25,.32)', 'right');
 
-    var y = 212;
     var hasDoodle = c.doodle && c.doodle !== 'none';
-    if (hasDoodle) drawDoodle(ctx, c.doodle, W - M - 126, 194, 126, m.index * 5 + 1);
+    if (hasDoodle) drawDoodle(ctx, c.doodle, W - M - 124, 138, 124, m.index * 5 + 1);
 
+    var y = 196;
     if (c.eyebrow) {
       drawTracked(ctx, c.eyebrow, M, y, 30, '400', F.hand, 1.4, 'rgba(35,32,25,.55)');
       y += 50;
     }
 
-    var tw = hasDoodle ? CW - 186 : CW;
-    var tf = fitBlock(ctx, c.title || '', tw, 400, [96, 88, 80, 72, 64, 58, 52], 1.34, '700', F.batang);
-    if (tf.lines.length && tf.lines.join('')) drawLines(ctx, tf.lines, M, y, tf.size, tf.lh, INK);
+    var tf = fitBlock(ctx, c.title || '', CW, 336, [96, 90, 84, 78, 72, 66, 60, 54], 1.3, '700', F.batang);
+    clipFit(tf, 3);
+    if (tf.lines.join('')) drawFit(ctx, tf, M, y, INK);
     var tb = y + tf.h;
 
-    var uw = Math.min(tw * 0.66, 540);
-    strokeSketch(ctx, [[M - 2, tb + 36], [M + uw * 0.5, tb + 29], [M + uw, tb + 37]],
-      { rnd: r, jit: 1.7, width: 2.6, alpha: 0.6 });
+    var uw = Math.min(CW * 0.6, 540);
+    strokeSketch(ctx, [[M - 2, tb + 34], [M + uw * 0.5, tb + 27], [M + uw, tb + 35]],
+      { rnd: r, jit: 1.7, width: 2.6, alpha: 0.58 });
 
     var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
-    var footY = H - 198;
-    var tableH = rows.length ? rows.length * 74 : 0;
-    var tableY = footY - tableH;
+    var footY = H - 196;
+    var contentTop = tb + 100;
 
-    var ny = tb + 120;
-    var numH = 0;
-    if (c.num) numH = drawNoteNum(ctx, c, M, ny, CW, r);
-
-    var bodyTop = ny + (numH ? numH + 40 : 0) + (c.num ? 0 : -34);
-    var bodyLimit = rows.length ? tableY - 42 : footY;
-    var avail = bodyLimit - bodyTop;
-    if (c.body && avail > 64) {
-      var bf = fitBlock(ctx, c.body, CW, avail, [38, 36, 34, 32, 30, 28, 26], 1.92, '400', F.dodum);
-      if (bf.h > avail) {
-        var maxL = Math.max(1, Math.floor(avail / bf.lh));
-        bf.lines = bf.lines.slice(0, maxL);
-        if (bf.lines.length === maxL) {
-          var last = bf.lines[maxL - 1];
-          bf.lines[maxL - 1] = last.replace(/\s*\S{0,4}$/, '') + ' …';
-        }
-        bf.h = bf.lines.length * bf.lh;
-      }
-      drawLines(ctx, bf.lines, M, bodyTop, bf.size, bf.lh, INK_SOFT);
+    /* 밀도(d)를 낮춰 가며 숫자·표·본문이 겹치지 않는 조합을 찾는다 */
+    var d = 1, plan = null;
+    for (var step = 0; step < 7; step++) {
+      var ns = Math.max(78, Math.round(126 * d));
+      var rowH = Math.max(58, Math.round(72 * d));
+      var tableH = rows.length * rowH;
+      var tableY = footY - tableH;
+      var innerBot = rows.length ? tableY - 46 : footY;
+      var num = null;
+      if (c.num) num = measureNum(ctx, c.num, c.unit, CW * 0.72, ns, '700', F.batang, F.dodum, 0.3);
+      var numH = num ? num.totalHeight + 34 : 0;
+      var bodyTop = contentTop + numH;
+      var avail = innerBot - bodyTop;
+      plan = { num: num, rowH: rowH, tableY: tableY, tableH: tableH, bodyTop: bodyTop, avail: avail };
+      if (!c.body || avail >= 96 || step === 6) break;
+      d -= 0.07;
     }
 
-    if (rows.length) drawNoteTable(ctx, rows, M, tableY, CW, r);
+    if (c.num && plan.num) {
+      var ny = contentTop;
+      sketchCircle(ctx, M + plan.num.width / 2, ny + plan.num.size * 0.5,
+        plan.num.width / 2 + 30, plan.num.size * 0.54,
+        { rnd: r, jit: 2.4, width: 2.6, alpha: 0.42 });
+      ctx.font = font(plan.num.size, '700', F.batang);
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'left';
+      ctx.fillText(c.num, M, ny);
+      if (c.unit) {
+        ctx.font = font(plan.num.unitSize, '400', F.dodum);
+        ctx.fillStyle = 'rgba(35,32,25,.58)';
+        ctx.fillText(c.unit, M + plan.num.width + plan.num.gap, ny + plan.num.size * 0.55);
+      }
+    }
 
-    strokeSketch(ctx, [[M, H - 168], [M + 112, H - 172]], { rnd: r, jit: 1.1, width: 2, alpha: 0.45 });
-    if (m.brand) drawTracked(ctx, m.brand, M, H - 142, 32, '400', F.hand, 1.0, 'rgba(35,32,25,.7)');
+    if (c.body && plan.avail >= 52) {
+      var bf = fitBlock(ctx, c.body, CW, plan.avail, [37, 35, 33, 31, 29, 27, 25], 1.9, '400', F.dodum);
+      var maxL = Math.max(1, Math.floor(plan.avail / bf.lh));
+      clipFit(bf, rows.length ? Math.min(maxL, 3) : maxL);
+      if (bf.h <= plan.avail + 1) drawFit(ctx, bf, M, plan.bodyTop, INK_SOFT);
+    }
+
+    if (rows.length) drawNoteTable(ctx, rows, M, plan.tableY, CW, plan.rowH, r);
+
+    strokeSketch(ctx, [[M, H - 168], [M + 112, H - 172]], { rnd: r, jit: 1.1, width: 2, alpha: 0.42 });
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 142, 32, '400', F.hand, 1.0, 'rgba(35,32,25,.68)');
     drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 136, 26, '400', F.hand, 1.0, 'rgba(35,32,25,.33)', 'right');
   }
 
-  function drawNoteNum(ctx, c, x, y, w, r) {
-    var ns = 148;
-    ctx.font = font(ns, '700', F.batang);
-    var nw = ctx.measureText(c.num).width;
-    while (nw > w * 0.6 && ns > 80) {
-      ns -= 6;
-      ctx.font = font(ns, '700', F.batang);
-      nw = ctx.measureText(c.num).width;
-    }
-    var unitS = Math.round(ns * 0.3);
-    var unitW = 0;
-    if (c.unit) {
-      ctx.font = font(unitS, '400', F.dodum);
-      unitW = ctx.measureText(c.unit).width;
-    }
-    var total = nw + (c.unit ? 46 + unitW : 0);
-    if (total > w) {
-      var k = w / total;
-      ns = Math.max(64, Math.round(ns * k));
-      ctx.font = font(ns, '700', F.batang);
-      nw = ctx.measureText(c.num).width;
-      unitS = Math.round(ns * 0.3);
-    }
-
-    sketchCircle(ctx, x + nw / 2, y + ns * 0.44, nw / 2 + 32, ns * 0.56,
-      { rnd: r, jit: 2.6, width: 2.7, alpha: 0.42 });
-
-    ctx.font = font(ns, '700', F.batang);
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'left';
-    ctx.fillText(c.num, x, y);
-    if (c.unit) {
-      ctx.font = font(unitS, '400', F.dodum);
-      ctx.fillStyle = 'rgba(35,32,25,.58)';
-      ctx.fillText(c.unit, x + nw + 46, y + ns * 0.55);
-    }
-    return ns * 1.24;
-  }
-
-  function drawNoteTable(ctx, rows, x, y, w, r) {
+  function drawNoteTable(ctx, rows, x, y, w, rowH, r) {
     rows.forEach(function (row, i) {
-      var ry = y + i * 74 + 10;
+      var ry = y + i * rowH + (rowH - 32) / 2;
       strokeSketch(ctx, [[x, ry], [x + 28, ry - 2], [x + 30, ry + 30], [x + 1, ry + 31]],
         { close: true, rnd: r, jit: 0.9, width: 1.7, alpha: 0.45 });
       strokeSketch(ctx, [[x + 7, ry + 17], [x + 13, ry + 24], [x + 24, ry + 7]],
@@ -377,7 +388,7 @@
       ctx.font = font(30, '400', F.dodum);
       ctx.fillStyle = INK_SOFT;
       ctx.textAlign = 'left';
-      ctx.fillText(row.k || '', x + 52, ry + 2);
+      ctx.fillText(row.k || '', x + 52, ry + 1);
 
       if (row.v) {
         ctx.font = font(32, '700', F.batang);
@@ -397,43 +408,56 @@
     ctx.fillStyle = '#FDFCF9';
     ctx.fillRect(0, 0, W, H);
 
-    var meta = c.eyebrow || 'CARD';
-    drawTracked(ctx, meta, M, 62, 20, '500', F.sans, 3.2, '#3B3933');
+    drawTracked(ctx, c.eyebrow || 'CARD', M, 62, 20, '500', F.sans, 3.2, '#3B3933');
     drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total) + (m.date ? '   ·   ' + m.date : ''),
       W - M, 62, 18, '400', F.sans, 2.2, '#6E6B64', 'right');
 
     ctx.fillStyle = 'rgba(35,32,25,.8)';
     ctx.fillRect(M, 108, CW, 1);
 
-    var y = 182;
-    var tf = fitBlock(ctx, c.title || '', CW, 420, [88, 80, 72, 64, 58, 52], 1.36, '700', F.serif);
-    if (tf.lines.length && tf.lines.join('')) drawLines(ctx, tf.lines, M, y, tf.size, tf.lh, '#1F1D19');
+    var y = 180;
+    var tf = fitBlock(ctx, c.title || '', CW, 300, [86, 78, 70, 63, 56, 50], 1.34, '700', F.serif);
+    clipFit(tf, 3);
+    if (tf.lines.join('')) drawFit(ctx, tf, M, y, '#1F1D19');
     var tb = y + tf.h;
 
+    var ruleY = tb + 44;
     ctx.fillStyle = 'rgba(35,32,25,.18)';
-    ctx.fillRect(M, tb + 46, CW, 1);
+    ctx.fillRect(M, ruleY, CW, 1);
 
-    var cy = tb + 46;
-    if (c.num) cy = drawMagNum(ctx, c, M, cy + 56, CW);
+    var after = ruleY + 58;
+    if (c.num) {
+      var num = measureNum(ctx, c.num, c.unit, CW * 0.8, 118, '900', F.serif, F.sans, 0.26);
+      ctx.font = font(num.size, '900', F.serif);
+      ctx.fillStyle = '#1F1D19';
+      ctx.textAlign = 'left';
+      ctx.fillText(c.num, M, after);
+      if (c.unit) {
+        ctx.font = font(num.unitSize, '400', F.sans);
+        ctx.fillStyle = '#6E6B64';
+        ctx.fillText(c.unit, M + num.width + num.gap, after + num.size * 0.55);
+      }
+      after += num.size * 1.02;
+      ctx.fillStyle = 'rgba(35,32,25,.18)';
+      ctx.fillRect(M, after + 26, CW, 1);
+      after += 76;
+    }
 
     var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
     var footRule = H - 152;
-    var tableH = rows.length ? rows.length * 76 : 0;
+    var rowH = Math.max(64, Math.min(78, Math.round((footRule - after - 60) / Math.max(1, rows.length + 2))));
+    var tableH = rows.length * rowH;
     var tableY = footRule - tableH - 34;
 
-    var bodyTop = cy + (c.num ? 54 : 68) + 30;
-    var avail = (rows.length ? tableY - 40 : footRule - 34) - bodyTop;
-    if (c.body && avail > 60) {
-      var bf = fitBlock(ctx, c.body, CW, avail, [33, 31, 29, 27, 25], 1.98, '400', F.sans);
-      if (bf.h > avail) {
-        var maxL = Math.max(1, Math.floor(avail / bf.lh));
-        bf.lines = bf.lines.slice(0, maxL);
-        bf.h = bf.lines.length * bf.lh;
-      }
-      drawLines(ctx, bf.lines, M, bodyTop, bf.size, bf.lh, '#33312B');
+    var avail = (rows.length ? tableY - 44 : footRule - 40) - after;
+    if (c.body && avail > 50) {
+      var bf = fitBlock(ctx, c.body, CW, avail, [33, 31, 29, 27, 25], 1.95, '400', F.sans);
+      var maxL = Math.max(1, Math.floor(avail / bf.lh));
+      clipFit(bf, rows.length ? Math.min(maxL, 4) : maxL);
+      if (bf.h <= avail + 1) drawFit(ctx, bf, M, after, '#33312B');
     }
 
-    if (rows.length) drawMagTable(ctx, rows, M, tableY, CW);
+    if (rows.length) drawMagTable(ctx, rows, M, tableY, CW, rowH);
 
     ctx.fillStyle = 'rgba(35,32,25,.8)';
     ctx.fillRect(M, footRule, CW, 1);
@@ -441,52 +465,24 @@
     drawTracked(ctx, pad(m.index) + ' — ' + pad(m.total), W - M, footRule + 32, 18, '400', F.sans, 2.4, '#8A867C', 'right');
   }
 
-  function drawMagNum(ctx, c, x, y, w) {
-    var ns = 132;
-    ctx.font = font(ns, '900', F.serif);
-    var nw = ctx.measureText(c.num).width;
-    var us = 30, uw = 0;
-    if (c.unit) { ctx.font = font(us, '400', F.sans); uw = ctx.measureText(c.unit).width; }
-    var total = nw + (c.unit ? 30 + uw : 0);
-    if (total > w * 0.8) {
-      var k = (w * 0.8) / total;
-      ns = Math.round(ns * k);
-      ctx.font = font(ns, '900', F.serif);
-      nw = ctx.measureText(c.num).width;
-      us = Math.max(22, Math.round(us * k));
-    }
-    ctx.font = font(ns, '900', F.serif);
-    ctx.fillStyle = '#1F1D19';
-    ctx.textAlign = 'left';
-    ctx.fillText(c.num, x, y);
-    if (c.unit) {
-      ctx.font = font(us, '400', F.sans);
-      ctx.fillStyle = '#6E6B64';
-      ctx.fillText(c.unit, x + nw + 30, y + ns * 0.55);
-    }
-    ctx.fillStyle = 'rgba(35,32,25,.18)';
-    ctx.fillRect(x, y + ns * 1.02, w, 1);
-    return y + ns * 1.02;
-  }
-
-  function drawMagTable(ctx, rows, x, y, w) {
+  function drawMagTable(ctx, rows, x, y, w, rowH) {
     ctx.fillStyle = 'rgba(35,32,25,.75)';
     ctx.fillRect(x, y, w, 1.6);
     rows.forEach(function (row, i) {
-      var ry = y + i * 76;
+      var ry = y + i * rowH;
       drawTracked(ctx, row.k || '', x, ry + 26, 22, '400', F.sans, 1.6, '#6E6B64');
       if (row.v) {
         ctx.font = font(31, '400', F.serif);
         ctx.fillStyle = '#1F1D19';
         ctx.textAlign = 'right';
-        ctx.fillText(row.v, x + w, ry + 20);
+        ctx.fillText(row.v, x + w, ry + 19);
         ctx.textAlign = 'left';
       }
       ctx.fillStyle = 'rgba(35,32,25,.12)';
-      ctx.fillRect(x, ry + 75, w, 1);
+      ctx.fillRect(x, ry + rowH - 1, w, 1);
     });
     ctx.fillStyle = 'rgba(35,32,25,.75)';
-    ctx.fillRect(x, y + rows.length * 76, w, 1.6);
+    ctx.fillRect(x, y + rows.length * rowH, w, 1.6);
   }
 
   /* ───────── 3. 클린 숫자 ───────── */
@@ -497,78 +493,64 @@
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    drawTracked(ctx, c.eyebrow || 'SUMMARY', M, 92, 20, '500', F.sans, 4, '#8C8B86');
+    drawTracked(ctx, c.eyebrow || 'SUMMARY', M, 90, 19, '500', F.sans, 4, '#8C8B86');
 
-    var y = 172;
+    var y = 168;
     if (c.num) {
-      var ns = 210;
-      ctx.font = font(ns, '700', F.num);
-      var nw = ctx.measureText(c.num).width;
-      var us = 52, uw = 0;
-      if (c.unit) { ctx.font = font(us, '400', F.sans); uw = ctx.measureText(c.unit).width; }
-      var total = nw + (c.unit ? 34 + uw : 0);
-      if (total > CW) {
-        var k = CW / total;
-        ns = Math.round(ns * k);
-        us = Math.max(28, Math.round(us * k));
-        ctx.font = font(ns, '700', F.num);
-        nw = ctx.measureText(c.num).width;
-      }
+      var num = measureNum(ctx, c.num, c.unit, CW, 196, '700', F.num, F.sans, 0.26);
+      ctx.font = font(num.size, '700', F.num);
       ctx.fillStyle = '#0F0F0E';
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, y);
       if (c.unit) {
-        ctx.font = font(us, '400', F.sans);
+        ctx.font = font(num.unitSize, '400', F.sans);
         ctx.fillStyle = '#6E6E68';
-        ctx.fillText(c.unit, M + nw + 34, y + ns * 0.6);
+        ctx.fillText(c.unit, M + num.width + num.gap, y + num.size * 0.62);
       }
-      y += ns * 1.06 + 44;
-    } else {
-      y = 176;
+      y += num.size * 1.02 + 40;
     }
 
-    var tf = fitBlock(ctx, c.title || '', CW, 260, [46, 42, 38, 34, 30], 1.4, '700', F.sans);
-    if (tf.lines.length && tf.lines.join('')) drawLines(ctx, tf.lines, M, y, tf.size, tf.lh, '#0F0F0E');
+    var tf = fitBlock(ctx, c.title || '', CW, 230, [50, 46, 42, 38, 34, 30], 1.32, '700', F.sans);
+    clipFit(tf, 3);
+    if (tf.lines.join('')) drawFit(ctx, tf, M, y, '#0F0F0E');
     var tb = y + tf.h;
 
     var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
     var footY = H - 168;
-    var tableH = rows.length ? rows.length * 80 : 0;
+    var rowH = rows.length > 3 ? 70 : 80;
+    var tableH = rows.length * rowH;
     var tableY = footY - tableH;
 
-    var bodyTop = tb + 36;
-    var avail = (rows.length ? tableY - 44 : footY) - bodyTop;
-    if (c.body && avail > 56) {
-      var bf = fitBlock(ctx, c.body, CW, avail, [29, 27, 25, 23], 1.75, '400', F.sans);
-      if (bf.h > avail) {
-        var maxL = Math.max(1, Math.floor(avail / bf.lh));
-        bf.lines = bf.lines.slice(0, maxL);
-        bf.h = bf.lines.length * bf.lh;
-      }
-      drawLines(ctx, bf.lines, M, bodyTop, bf.size, bf.lh, '#6E6E68');
+    var bodyTop = tb + 34;
+    var avail = (rows.length ? tableY - 40 : footY) - bodyTop;
+    if (c.body && avail > 46) {
+      var bf = fitBlock(ctx, c.body, CW, avail, [29, 27, 25, 23], 1.72, '400', F.sans);
+      var maxL = Math.max(1, Math.floor(avail / bf.lh));
+      clipFit(bf, Math.min(maxL, 3));
+      if (bf.h <= avail + 1) drawFit(ctx, bf, M, bodyTop, '#6E6E68');
     }
 
     if (rows.length) {
       ctx.fillStyle = '#0F0F0E';
       ctx.fillRect(M, tableY, CW, 2.5);
       rows.forEach(function (row, i) {
-        var ry = tableY + i * 80;
+        var ry = tableY + i * rowH;
         ctx.font = font(26, '400', F.sans);
         ctx.fillStyle = '#6E6E68';
         ctx.textAlign = 'left';
-        ctx.fillText(row.k || '', M, ry + 26);
+        ctx.fillText(row.k || '', M, ry + (rowH - 30) / 2 + 2);
         if (row.v) {
           ctx.font = font(34, '600', F.sans);
           ctx.fillStyle = '#0F0F0E';
           ctx.textAlign = 'right';
-          ctx.fillText(row.v, W - M, ry + 22);
+          ctx.fillText(row.v, W - M, ry + (rowH - 30) / 2 - 1);
           ctx.textAlign = 'left';
         }
         ctx.fillStyle = '#EAEAE7';
-        ctx.fillRect(M, ry + 79, CW, 1);
+        ctx.fillRect(M, ry + rowH - 1, CW, 1);
       });
       ctx.fillStyle = '#0F0F0E';
-      ctx.fillRect(M, tableY + rows.length * 80, CW, 2.5);
+      ctx.fillRect(M, tableY + rows.length * rowH, CW, 2.5);
     }
 
     if (m.brand) drawTracked(ctx, m.brand, M, H - 118, 19, '500', F.sans, 2.6, '#9A9A94');
@@ -585,64 +567,70 @@
       var dw = img.width * s, dh = img.height * s;
       ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
       var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(12,11,9,.34)');
-      g.addColorStop(0.28, 'rgba(12,11,9,.06)');
-      g.addColorStop(0.52, 'rgba(12,11,9,.20)');
-      g.addColorStop(0.78, 'rgba(12,11,9,.66)');
+      g.addColorStop(0, 'rgba(12,11,9,.30)');
+      g.addColorStop(0.26, 'rgba(12,11,9,.04)');
+      g.addColorStop(0.5, 'rgba(12,11,9,.16)');
+      g.addColorStop(0.76, 'rgba(12,11,9,.62)');
       g.addColorStop(1, 'rgba(10,9,8,.9)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     } else {
       var bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#EDE6D7');
-      bg.addColorStop(0.55, '#E3DACA');
-      bg.addColorStop(1, '#D8CDB9');
+      bg.addColorStop(0, '#EFE9DC');
+      bg.addColorStop(0.55, '#E4DBC9');
+      bg.addColorStop(1, '#D6CAB4');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
-      var r = rng(4242);
       strokeSketch(ctx, [[58, 66], [1022, 58], [1016, 1022], [64, 1016]],
-        { close: true, rnd: r, jit: 1.2, width: 1.8, alpha: 0.22 });
+        { close: true, rnd: rng(4242), jit: 1.2, width: 1.8, alpha: 0.2 });
     }
 
     var onPhoto = !!img;
     var fg = onPhoto ? '#FFFFFF' : INK;
-    var fgSoft = onPhoto ? 'rgba(255,255,255,.82)' : 'rgba(35,32,25,.62)';
+    var fgSoft = onPhoto ? 'rgba(255,255,255,.85)' : 'rgba(35,32,25,.66)';
 
-    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 92, 21, '500', F.sans, 3.6, onPhoto ? 'rgba(255,255,255,.9)' : fgSoft);
+    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 94, 21, '500', F.sans, 3.6, onPhoto ? 'rgba(255,255,255,.92)' : 'rgba(35,32,25,.5)');
 
-    var brandY = H - 92;
-    if (m.brand) drawTracked(ctx, m.brand, M, brandY, 22, '500', F.sans, 2.4, onPhoto ? 'rgba(255,255,255,.86)' : fgSoft);
+    var brandY = H - 90;
+    if (m.brand) drawTracked(ctx, m.brand, M, brandY, 22, '500', F.sans, 2.4, onPhoto ? 'rgba(255,255,255,.86)' : 'rgba(35,32,25,.6)');
     drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', F.sans, 1.6,
       onPhoto ? 'rgba(255,255,255,.6)' : 'rgba(35,32,25,.4)', 'right');
 
-    var bottom = brandY - 46;
-    var tf = fitBlock(ctx, c.title || '', CW, 420, [92, 84, 76, 68, 60], 1.24, '700', F.sans);
+    var bottom = brandY - 48;
+    var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '700', F.sans);
+    clipFit(tf, 3);
     var titleH = tf.lines.length ? tf.h : 0;
     var titleTop = bottom - titleH;
 
     var bf = null;
     if (c.body) {
-      bf = fitBlock(ctx, c.body, CW, 200, [31, 29, 27, 25], 1.6, '400', F.sans);
-      if (bf.lines.length > 3) { bf.lines = bf.lines.slice(0, 3); bf.h = bf.lines.length * bf.lh; }
+      bf = fitBlock(ctx, c.body, CW, 190, [31, 29, 27, 25], 1.62, '400', F.sans);
+      clipFit(bf, 3);
     }
-    var bodyTop = titleTop - (bf ? bf.h + 26 : 0);
+    var bodyTop = titleTop - (bf ? bf.h + 24 : 0);
+
+    if (c.num) {
+      var num = measureNum(ctx, c.num, c.unit, CW, 56, '700', F.sans, F.sans, 0.62);
+      ctx.font = font(num.size, '700', F.sans);
+      ctx.fillStyle = fgSoft;
+      ctx.textAlign = 'left';
+      ctx.fillText(c.num, M, bodyTop - 60);
+      if (c.unit) {
+        ctx.font = font(num.unitSize, '400', F.sans);
+        ctx.fillText(c.unit, M + num.width + 10, bodyTop - 60);
+      }
+    }
 
     if (onPhoto) {
       ctx.shadowColor = 'rgba(0,0,0,.45)';
       ctx.shadowBlur = 26;
       ctx.shadowOffsetY = 4;
     }
-    if (bf) drawLines(ctx, bf.lines, M, bodyTop, bf.size, bf.lh, fgSoft);
-    if (titleH) drawLines(ctx, tf.lines, M, titleTop, tf.size, tf.lh, fg);
+    if (bf && bf.h) drawFit(ctx, bf, M, bodyTop, fgSoft);
+    if (titleH) drawFit(ctx, tf, M, titleTop, fg);
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
-
-    if (c.num) {
-      ctx.font = font(30, '700', F.sans);
-      ctx.fillStyle = fgSoft;
-      ctx.fillText(c.num + (c.unit ? ' ' + c.unit : ''), M, bodyTop - 44);
-    }
   }
 
   /* ───────── 공통 진입점 ───────── */
@@ -660,6 +648,9 @@
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
     ctx.globalAlpha = 1;
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
     switch (card.template) {
