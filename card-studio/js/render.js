@@ -631,9 +631,16 @@
       y += 62;
     }
 
-    var tf = fitBlock(ctx, c.title || '', CW, 400, scaleSizes([96, 90, 84, 78, 72, 66, 60, 54, 48], fa.k), 1.3, tW, tFam,
-      { minLines: 2, maxLines: 6, hardMax: 470 });
-    clipFit(tf, Math.max(1, Math.floor(470 / tf.lh)));
+    var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
+
+    /* 아래에 숫자·본문·표가 있으면 제목에 쓸 수 있는 높이가 줄어든다 */
+    var more = !!(rows.length || c.num || c.body);
+    var titleMax = more ? 300 : 400;
+    var titleHard = more ? 340 : 470;
+
+    var tf = fitBlock(ctx, c.title || '', CW, titleMax, scaleSizes([96, 90, 84, 78, 72, 66, 60, 54, 48], fa.k), 1.3, tW, tFam,
+      { minLines: 2, maxLines: 6, hardMax: titleHard });
+    clipFit(tf, Math.max(1, Math.floor(titleHard / tf.lh)));
     if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
@@ -641,7 +648,6 @@
     strokeSketch(ctx, [[M - 2, tb + 34], [M + uw * 0.5, tb + 27], [M + uw, tb + 35]],
       { rnd: r, jit: 1.7, width: 2.6, alpha: 0.5, color: p.frame });
 
-    var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
     var footY = H - 196;
     var contentTop = tb + 100;
 
@@ -666,7 +672,9 @@
       var probe = fitBlock(ctx, c.body, CW, 210, scaleSizes([36, 34, 32, 30, 28, 26], fa.k), 1.9, bW, bFam,
         { minLines: 3, maxLines: 6, hardMax: 300 });
       clipFit(probe, 3);
-      var blockH = plan.num.totalHeight + 40 + probe.h;
+      /* 본문은 최소 두 줄은 자리를 남겨 둔다 */
+      var keep = Math.min(probe.h, probe.lh * 2);
+      var blockH = plan.num.totalHeight + 40 + keep;
       var blockTop = Math.max(contentTop, footY - blockH);
       plan.numTop = blockTop;
       plan.bodyTop = blockTop + plan.num.totalHeight + 40;
@@ -689,7 +697,7 @@
       }
     }
 
-    if (c.body && plan.avail >= 52) {
+    if (c.body && plan.avail >= 46) {
       var bf = fitBlock(ctx, c.body, CW, plan.avail, scaleSizes([37, 35, 33, 31, 29, 27, 25], fa.k), 1.9, bW, bFam,
         { minLines: 5, maxLines: 10, hardMax: plan.avail });
       var room = Math.max(1, Math.floor(plan.avail / bf.lh));
