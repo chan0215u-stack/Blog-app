@@ -621,9 +621,9 @@ ${isInfo ? '' : `[제품·장소] ${d.name || TODO('이름')}\n`}
 ${memoHead}
 기본 정보:
 ${d.info || '(없음)'}
-좋았던 점:
+${isInfo ? '확인한 내용' : '좋았던 점'}:
 ${d.good || '(없음)'}
-아쉬운 점·속마음:
+${isInfo ? '애매한 부분·주의할 점' : '아쉬운 점·속마음'}:
 ${d.bad || '(없음)'}
 ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네이버 AI 관련질문 3종: (앱에서 수집한 원문 질문을 넣어 주세요)'}
 
@@ -669,7 +669,8 @@ ${factRule}
   $('#btnGen').addEventListener('click', () => {
     const d = draftInput();
     if (!d.kw) { toast('메인 키워드를 먼저 넣어 주세요'); $('#dKw').focus(); return; }
-    if (!d.title) {
+    /* 소재 제목칸이 비었으면 에디터에 남아 있는 다른 글 제목를 끌어오지 말고 새 제목를 잡습니다 */
+    if (!$('#dTitle').value.trim()) {
       const idea = ($('#dTitleIdeas').querySelector('button:not(.copied)') || {}).textContent;
       d.title = (D.keywords.find(k => k.k === d.kw) || {}).titles?.[0] || suggestedTitle(d);
       $('#dTitle').value = d.title; updateTitleCount();
