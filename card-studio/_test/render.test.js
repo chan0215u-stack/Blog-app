@@ -47,7 +47,8 @@ var R = globalThis.CardStudioRender;
 if (!R) throw new Error('CardStudioRender 없음');
 
 console.log('# 등록 정보');
-ok('템플릿 4종', R.TEMPLATES.length === 4, R.TEMPLATES.length);
+ok('템플릿 5종(포스터 포함)', R.TEMPLATES.length === 5, R.TEMPLATES.map(function (t) { return t.id; }).join(','));
+ok('템플릿 1번이 포스터', R.TEMPLATES[0].id === 'poster', R.TEMPLATES[0].id);
 ok('글씨체 16종 이상', R.FONT_ORDER.length >= 16, R.FONT_ORDER.length);
 ok('배경 10종 이상', R.BACKGROUNDS.length >= 10, R.BACKGROUNDS.length);
 ok('사진·이미지 배경 4종', R.imagePresets().length === 4, R.imagePresets().map(function (b) { return b.id; }).join(','));
@@ -76,7 +77,7 @@ var base = {
   table: [{ k: '안 쓰는 구독', v: '월 1.2만' }, { k: '통신 요금제', v: '월 0.8만' }]
 };
 var errors = [];
-['note', 'magazine', 'fintech', 'photo'].forEach(function (t) {
+['poster', 'note', 'magazine', 'fintech', 'photo'].forEach(function (t) {
   R.FONT_ORDER.forEach(function (fid) {
     R.BACKGROUNDS.forEach(function (bg) {
       var c = {};
@@ -122,13 +123,13 @@ ok('긴 제목에서도 본문이 그려짐', bodyDrawn.length >= 2, JSON.string
 ok('긴 제목에서도 숫자가 그려짐', dh.indexOf('36만') >= 0, JSON.stringify(dh));
 
 console.log('# 빈 카드 / 긴 카드');
-['note', 'magazine', 'fintech', 'photo'].forEach(function (t) {
+['poster', 'note', 'magazine', 'fintech', 'photo'].forEach(function (t) {
   try {
     R.renderCard(makeCtx(), { template: t, title: '', body: '', num: '', unit: '', table: [], doodle: 'none' },
       { index: 1, total: 1, brand: '', date: '' }, {});
   } catch (e) { errors.push('empty ' + t + ': ' + e.message); }
 });
-ok('빈 카드 4종', errors.length === 0, errors.join(' | '));
+ok('빈 카드 5종', errors.length === 0, errors.join(' | '));
 
 var long = {
   template: 'note',

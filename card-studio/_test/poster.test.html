@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>card-studio · 자동 생성 검사</title>
+<style>
+  body{margin:0;padding:18px;background:#F2EFE7;color:#201E1A;font:13px/1.6 ui-monospace,Menlo,monospace}
+  h1{font:700 15px/1.4 "Gowun Batang",serif;margin:0 0 12px}
+  .ok{color:#2F6B3A}
+  .fail{color:#A8442A;font-weight:700}
+  pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0}
+  #sum{font-weight:700;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>card-studio — 블로그 글 → 4장 자동 생성 검사</h1>
+<pre id="out">…</pre>
+<div id="sum"></div>
+
+<script src="../js/autocards.js"></script>
+<script src="../js/render.js"></script>
+<script>
+(function () {
+  var out = document.getElementById('out'), lines = [], pass = 0, fail = 0;
+  function ok(name, cond, extra) {
+    if (cond) { pass++; lines.push('  ok   ' + name); }
+    else { fail++; lines.push('  FAIL ' + name + (extra != null ? '  — ' + extra : '')); }
+    out.textContent = lines.join('\n');
+  }
+
+  var SAMPLE = [
+    '2027년 공휴일 72일 정리, 연차 하루로 5일 쉬는 달',
+    '',
+    '안녕하세요! 벌써 내후년 달력까지 슬슬 궁금해지는 시기죠.',
+    '2027년 공휴일은 관공서 기준 총 72일이고, 주 5일제라면 119일을 쉴 수 있어요.',
+    '',
+    '1. 2027년 공휴일 전체 일정',
+    '',
+    '토요일과 일요일에 겹치는 날을 제외하고 평일에 쉬는 공휴일은 딱 15일이에요.',
+    '덕분에 3일 이상 이어지는 연휴만 무려 10번이나 있답니다.',
+    '5월은 1일 토요일 노동절, 3일 대체공휴일, 5일 어린이날까지 몰려 있어요.',
+    '',
+    '2. 2027년 공휴일 대체공휴일',
+    '',
+    '2027년 대체공휴일은 무려 7일이나 됩니다.',
+    '',
+    '3. 5일 쉬는 달과 황금 연차',
+    '',
+    '📍 5월 5일 연휴: 5월 4일(화) 연차 1일 사용 (5/1~5/5)',
+    '📍 9월 9일 연휴: 9월 13일(월)·17(금) 연차 2일 사용 (9/11~9/19)',
+    '📍 10월 10일 연휴: 10월 5일(화)~8일(금) 연차 4일 사용 (10/2~10/11)',
+    '',
+    '4. 연휴 알차게 쓰는 주의점',
+    '',
+    '관공서 기준 72일과 주 5일제 119일은 일반 직장이나 학교마다 조금씩 다를 수 있거든요.',
+    '특히 노동절이나 대체공휴일 적용 여부는 회사 취업규칙을 확인해 두는 게 안전해요.',
+    '',
+    '#2027년공휴일 #2027년달력'
+  ].join('\n');
+
+  var AC = window.CardStudioAuto, R = window.CardStudioRender;
+
+  ok('autocards.js 로드', !!AC);
+  ok('render.js 로드', !!R);
+  ok('템플릿 1번이 포스터', R && R.TEMPLATES[0].id === 'poster', R && R.TEMPLATES.map(function (t) { return t.id; }).join(','));
+
+  var res = AC.build({ body: SAMPLE, title: '', styleOn: true });
+  var cards = res.cards;
+  ok('카드 4장', cards.length === 4, cards.length);
+  ok('모두 포스터 템플릿', cards.every(function (c) { return c.template === 'poster'; }));
+  ok('배경 순서 forest·butter·slate·linen',
+    cards.map(function (c) { return c.bg; }).join(',') === 'forest,butter,slate,linen',
+    cards.map(function (c) { return c.bg; }).join(','));
+  ok('제목이 모두 있다', cards.every(function (c) { return (c.title || '').trim().length > 1; }),
+    cards.map(function (c) { return c.title; }).join(' / '));
+  ok('표지에 연도·머리글이 있다', cards[0].num === '2027' && !!cards[0].eyebrow, cards[0].num + ' / ' + cards[0].eyebrow);
+  ok('표지 제목에 강조 구간이 있다', /\[[^\]]+\]/.test(cards[0].title), cards[0].title);
+  ok('2장은 숫자 표를 쓴다', (cards[1].table || []).length >= 3, JSON.stringify(cards[1].table));
+  ok('3장은 연차 목록', (cards[2].table || []).length >= 2 && /1일/.test(cards[2].table[0].k),
+    JSON.stringify(cards[2].table));
+  ok('4장은 주의 문장', /—/.test(cards[3].body || ''), cards[3].body);
+  ok('날짜는 숫자 표에 안 들어간다',
+    !(cards[1].table || []).some(function (r) { return /^[0-9]{1,2}일$/.test(r.k) && r.k !== '72일' && r.k !== '15일'; }),
+    JSON.stringify(cards[1].table.map(function (r) { return r.k; })));
+
+  /* 그리기 검사 */
+  var cvs = document.createElement('canvas');
+  cvs.width = 1080; cvs.height = 1080;
+  var ctx = cvs.getContext('2d');
+  var drew = 0;
+  var of = ctx.fillText.bind(ctx);
+  ctx.fillText = function (t) { drew++; return of.apply(ctx, arguments); };
+
+  var errors = [];
+  cards.forEach(function (c, i) {
+    try { R.renderCard(ctx, c, { index: i + 1, total: 4, brand: '브랜드', date: '2026.12.02' }, {}); }
+    catch (e) { errors.push((i + 1) + ': ' + e.message); }
+  });
+  ok('4장 모두 그린다(예외 없음)', errors.length === 0, errors.join(' / '));
+  ok('글자가 실제로 그려진다', drew > 8, drew);
+
+  /* [ ] 는 포스터에서만 포인트 표시 — 다른 템플릿에서는 글자만 */
+  var log = [];
+  var of2 = ctx.fillText;
+  ctx.fillText = function (t) { log.push(t); return of2.apply(ctx, arguments); };
+  R.renderCard(ctx, { template: 'magazine', title: '공휴일 [72일]', body: '본문', table: [] }, { index: 1, total: 1 }, {});
+  ok('다른 템플릿은 대괄호를 지운다', log.join('').indexOf('[') < 0 && log.join('').indexOf(']') < 0, log.join('').slice(0, 40));
+
+  /* 글씨체 세트 순환 */
+  ok('글씨체 세트 6종 이상', AC.FONT_SETS.length >= 6, AC.FONT_SETS.length);
+  var a = AC.build({ body: SAMPLE, title: '', styleOn: true, fontSet: AC.FONT_SETS[0] });
+  var b = AC.build({ body: SAMPLE, title: '', styleOn: true, fontSet: AC.FONT_SETS[1] });
+  ok('세트가 다르면 글씨도 다르다', a.cards[0].fontTitle !== b.cards[0].fontTitle,
+    a.cards[0].fontTitle + ' / ' + b.cards[0].fontTitle);
+
+  /* 스타일 끄면 배경·글씨 자동 안 함 */
+  var plain = AC.build({ body: SAMPLE, title: '', styleOn: false });
+  ok('자동 끄면 배경 auto', plain.cards.every(function (c) { return c.bg === 'auto'; }));
+
+  document.getElementById('sum').textContent = '통과 ' + pass + ' · 실패 ' + fail;
+  document.getElementById('sum').className = fail ? 'fail' : 'ok';
+  window.__testResults = { pass: pass, fail: fail, lines: lines };
+})();
+</script>
+</body>
+</html>

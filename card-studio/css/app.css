@@ -46,7 +46,7 @@ canvas{display:block}
 .txt-btn.sm{font-size:11.5px}
 
 /* ── 미리보기 ── */
-.stage{padding:14px var(--pad) 0;background:var(--bg-soft);border-bottom:1px solid var(--line)}
+.stage{padding:14px var(--pad) 0;background:var(--bg-soft);border-bottom:1px solid var(--line);scroll-margin-top:56px}
 .canvas-wrap{display:flex;justify-content:center}
 #preview{
   width:min(100%, 38vh, 354px);height:auto;
@@ -120,6 +120,21 @@ canvas{display:block}
 
 /* 사진 */
 .photo-row{display:flex;align-items:center;gap:10px}
+
+/* ── 글 통째로 4장 (붙여넣기) ── */
+.ag .in{margin-bottom:2px}
+.ag-body{
+  display:block;width:100%;height:132px;margin-top:10px;padding:11px 12px 14px;
+  border:1px solid var(--line-2);background:#FAF8F3;overflow:auto;
+  font:400 14.5px/1.62 "Gowun Dodum";resize:none;
+  -webkit-overflow-scrolling:touch;
+}
+.ag-body:focus{border-color:var(--ink)}
+.ag-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px}
+.ag-check{display:inline-flex;align-items:center;gap:7px;font:400 12px/1 "Gowun Dodum";color:var(--ink-2)}
+.ag-check input{width:15px;height:15px;margin:0;-webkit-appearance:auto;appearance:auto;accent-color:#201E1A}
+.ag-count{font:400 11px/1 "Gowun Dodum";color:var(--ink-3)}
+.ag-btn{margin-top:14px}
 
 /* 스위치 */
 .switch{display:flex;border:1px solid var(--line-2)}
@@ -237,6 +252,10 @@ body.viewing{overflow:hidden}
   position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));transform:translateX(-50%);
   z-index:70;max-width:78vw;padding:10px 16px;text-align:center;
   background:var(--ink);color:var(--paper);font:400 12.5px/1.4 "Gowun Dodum";
+}
+.toast-act{
+  margin-left:10px;padding:2px 0;color:var(--paper);
+  font:700 12.5px/1.4 "Gowun Dodum";text-decoration:underline;text-underline-offset:3px;
 }
 
 /* 데스크톱에서는 폰 폭으로 */

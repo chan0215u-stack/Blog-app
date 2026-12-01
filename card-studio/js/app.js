@@ -24,9 +24,10 @@
 
   function blankCard(tpl) {
     return {
-      id: uid(), template: tpl || 'note', eyebrow: '', title: '', body: '',
-      num: '', unit: '', table: [], doodle: 'house', photo: null,
-      font: 'auto', colorTitle: null, colorBody: null, colorPoint: null, bg: 'auto', bgColor: '#F6F1E6'
+      id: uid(), template: tpl || 'poster', eyebrow: '', title: '', body: '',
+      num: '', unit: '', table: [], doodle: 'none', photo: null,
+      font: 'auto', fontTitle: null, fontBody: null,
+      colorTitle: null, colorBody: null, colorPoint: null, bg: 'auto', bgColor: '#F6F1E6'
     };
   }
 
@@ -442,7 +443,7 @@
       b.appendChild(nm);
       b.title = f.name + (f.note ? ' · ' + f.note : '');
       b.addEventListener('click', function () {
-        eachCard(function (c) { c.font = id; });
+        eachCard(function (c) { c.font = id; c.fontTitle = null; c.fontBody = null; });
         saveSoon();
         syncStyle();
         paintNow().then(function () {
@@ -544,7 +545,7 @@
     var pal = R.paletteOf(card, hasImg);
 
     $$('.font-btn').forEach(function (b) {
-      b.classList.toggle('on', (card.font || 'auto') === b.dataset.font);
+      b.classList.toggle('on', (card.fontTitle || card.font || 'auto') === b.dataset.font);
     });
 
     var eff = { colorTitle: pal.ink, colorBody: pal.soft, colorPoint: pal.point };
@@ -891,12 +892,139 @@
   /* ───────── 토스트 ───────── */
 
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, act) {
     var el = $('#toast');
-    el.textContent = msg;
+    el.innerHTML = '';
+    var span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (act && act.label) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-act';
+      b.textContent = act.label;
+      b.addEventListener('click', function () {
+        el.hidden = true;
+        clearTimeout(toastTimer);
+        act.fn();
+      });
+      el.appendChild(b);
+    }
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.hidden = true; }, 2200);
+    toastTimer = setTimeout(function () { el.hidden = true; }, act ? 5200 : 2200);
+  }
+
+  /* ───────── 블로그 글 통째로 → 4장 자동 ───────── */
+
+  var AG_STORE = 'cardStudio.blogDraft';
+  var agSetIdx = 0;
+
+  function saveDraft() {
+    try {
+      localStorage.setItem(AG_STORE, JSON.stringify({
+        title: $('#agTitle').value, body: $('#agBody').value,
+        style: $('#agStyle').checked, set: agSetIdx
+      }));
+    } catch (e) { }
+  }
+
+  function loadDraft() {
+    try {
+      var d = JSON.parse(localStorage.getItem(AG_STORE) || 'null');
+      if (!d) return;
+      if (typeof d.title === 'string') $('#agTitle').value = d.title;
+      if (typeof d.body === 'string') $('#agBody').value = d.body;
+      if (typeof d.style === 'boolean') $('#agStyle').checked = d.style;
+      if (typeof d.set === 'number') agSetIdx = d.set;
+    } catch (e) { }
+    syncAgCount();
+  }
+
+  function syncAgCount() {
+    var v = $('#agBody').value.trim();
+    var n = v.replace(/\s/g, '').length;
+    var paras = v ? (v.split(/\n\s*\n/).filter(function (s) { return s.trim(); }).length) : 0;
+    $('#agCount').textContent = n ? n.toLocaleString('ko-KR') + '자 · 문단 ' + paras : '';
+  }
+
+  function scrollToStage() {
+    var el = $('.stage');
+    if (!el) return;
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    catch (e) { window.scrollTo(0, 0); }
+  }
+
+  function makeAutoCards() {
+    var AC = window.CardStudioAuto;
+    var body = $('#agBody').value;
+    if (!AC) { toast('자동 생성기를 불러오지 못했어요. 새로고침 해 주세요'); return; }
+    if (body.replace(/\s/g, '').length < 30) {
+      toast('블로그 본문을 먼저 붙여넣어 주세요');
+      $('#agBody').focus();
+      return;
+    }
+
+    var styleOn = $('#agStyle').checked;
+    var set = AC.FONT_SETS[agSetIdx % AC.FONT_SETS.length];
+    var out;
+    try {
+      out = AC.build({ title: $('#agTitle').value, body: body, styleOn: styleOn, fontSet: set });
+    } catch (e) {
+      toast('글을 나누지 못했어요. 본문을 조금 바꿔 다시 해주세요');
+      return;
+    }
+    if (!out || !out.cards || out.cards.length !== 4) {
+      toast('글을 나누지 못했어요. 본문을 조금 바꿔 다시 해주세요');
+      return;
+    }
+
+    /* 본문 첫 줄을 제목으로 썼으면 제목칸에도 올려 다음에 고칠 수 있게 */
+    if (out.analysis && out.analysis.fromBody) $('#agTitle').value = out.analysis.title;
+
+    var prev = JSON.parse(JSON.stringify(state.cards));
+    var prevIdx = idx;
+
+    state.cards = out.cards.map(function (c) {
+      var card = blankCard('poster');
+      for (var k in c) if (c[k] !== undefined) card[k] = c[k];
+      card.id = uid();
+      card.table = (c.table || []).map(function (r) { return { k: r.k || '', v: r.v || '' }; });
+      card.photo = null;
+      return card;
+    });
+    idx = 0;
+    pngCache = {};
+
+    if (styleOn) agSetIdx = (agSetIdx + 1) % AC.FONT_SETS.length;
+
+    renderCardList();
+    syncFields();
+    syncStyle();
+    paintNow();
+    saveSoon();
+    saveDraft();
+
+    $$('.tab').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === 'content'); });
+    $$('.panel').forEach(function (p) { p.classList.toggle('on', p.dataset.panel === 'content'); });
+    tab = 'content';
+
+    scrollToStage();
+    syncAgCount();
+    toast('4장을 만들었어요 · ' + (styleOn ? set.name : '기본 글씨'), {
+      label: '되돌리기',
+      fn: function () {
+        state.cards = prev;
+        idx = prevIdx;
+        pngCache = {};
+        renderCardList();
+        syncFields();
+        syncStyle();
+        paintNow();
+        saveSoon();
+        toast('되돌렸어요');
+      }
+    });
   }
 
   /* ───────── 이벤트 연결 ───────── */
@@ -907,6 +1035,19 @@
     bindField($('#fBody'), 'body');
     bindField($('#fNum'), 'num');
     bindField($('#fUnit'), 'unit');
+
+    /* 블로그 글 통째로 */
+    $('#agMake').addEventListener('click', makeAutoCards);
+    $('#agBody').addEventListener('input', function () { syncAgCount(); saveDraft(); });
+    $('#agTitle').addEventListener('input', saveDraft);
+    $('#agStyle').addEventListener('change', saveDraft);
+    $('#agClear').addEventListener('click', function () {
+      $('#agBody').value = '';
+      $('#agTitle').value = '';
+      syncAgCount();
+      saveDraft();
+      $('#agBody').focus();
+    });
 
     ['#fTitle', '#fBody'].forEach(function (sel) {
       var el = $(sel);
@@ -1079,6 +1220,7 @@
     buildColors();
     buildBgs();
     bind();
+    loadDraft();
     $$('.switch button').forEach(function (b) {
       b.classList.toggle('on', (b.dataset.bulk === '1') === !!state.bulk);
     });
@@ -1108,6 +1250,13 @@
     get idx() { return idx; },
     select: function (i) { select(i); },
     paint: function () { return paintNow(); },
+    auto: function (title, body, styleOn) {
+      $('#agTitle').value = title || '';
+      $('#agBody').value = body || '';
+      $('#agStyle').checked = styleOn !== false;
+      syncAgCount();
+      makeAutoCards();
+    },
     set: function (i, key, value) {
       if (!state.cards[i]) return;
       state.cards[i][key] = value;

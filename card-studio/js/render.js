@@ -41,11 +41,14 @@
     dodum: '"Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
     sans: '"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
     hand: '"Poor Story", "Apple SD Gothic Neo", cursive',
+    gag: '"WILDgag", "Black Han Sans", "Apple SD Gothic Neo", sans-serif',
+    chosun: '"ChosunGu", "Gowun Dodum", "Apple SD Gothic Neo", sans-serif',
     num: '"Inter", "Helvetica Neue", Arial, sans-serif'
   };
 
   /* 템플릿이 기본으로 쓰는 폰트(미리 받아 둘 목록) */
   var TEMPLATE_FONTS = {
+    poster: [['WILDgag', '400'], ['ChosunGu', '400']],
     note: [['Gowun Batang', '400'], ['Gowun Batang', '700'], ['Gowun Dodum', '400'], ['Poor Story', '400']],
     magazine: [['Nanum Myeongjo', '400'], ['Nanum Myeongjo', '700'], ['IBM Plex Sans KR', '400'], ['IBM Plex Sans KR', '500']],
     fintech: [['IBM Plex Sans KR', '400'], ['IBM Plex Sans KR', '500'], ['IBM Plex Sans KR', '600'], ['IBM Plex Sans KR', '700'], ['Inter', '400'], ['Inter', '700']],
@@ -98,7 +101,8 @@
   }
 
   var TEMPLATES = [
-    { id: 'note', name: '노트 · 펜선', desc: '미색 종이에 얇은 검정 펜선. 기본' },
+    { id: 'poster', name: '포스터 · 감성', desc: '감성 배경 위 큰 제목, 테두리 없음' },
+    { id: 'note', name: '노트 · 펜선', desc: '미색 종이에 얇은 검정 펜선' },
     { id: 'magazine', name: '매거진', desc: '헤어라인과 명조. 킨포크 느낌' },
     { id: 'fintech', name: '클린 숫자', desc: '흰 바탕에 굵은 숫자 하나' },
     { id: 'photo', name: '사진 풀블리드', desc: '사진 위에 큰 흰 글씨' }
@@ -314,6 +318,14 @@
   };
   var DARK_PAL = { ink: '#FFFFFF', soft: 'rgba(255,255,255,.8)', mute: 'rgba(255,255,255,.6)', line: 'rgba(255,255,255,.22)', frame: 'rgba(255,255,255,.32)', point: '#FFFFFF' };
 
+  /* 포스터는 배경 사진에 맞춰 종이색 글자 + 포인트 색을 쓴다 */
+  var POSTER_ACCENT = {
+    forest: { ink: '#F5EEE2', soft: 'rgba(245,238,226,.94)', mute: 'rgba(245,238,226,.74)', point: '#FCE38A' },
+    butter: { ink: '#2A2B22', soft: 'rgba(42,43,34,.94)', mute: 'rgba(42,43,34,.62)', point: '#B91C1C' },
+    slate: { ink: '#F4EDE0', soft: 'rgba(244,237,224,.96)', mute: 'rgba(244,237,224,.72)', point: '#FDE68A' },
+    linen: { ink: '#F4EAD9', soft: 'rgba(243,233,215,.96)', mute: 'rgba(243,233,215,.72)', point: '#93C5FD' }
+  };
+
   function paletteOf(card, hasImg) {
     var bg = resolveBg(card);
     var tpl = card.template || 'note';
@@ -324,6 +336,16 @@
     else {
       d = { ink: INK, soft: INK_SOFT, mute: 'rgba(35,32,25,.55)', line: 'rgba(35,32,25,.18)', frame: 'rgba(35,32,25,.32)', point: INK };
     }
+
+    if (tpl === 'poster') {
+      var acc = POSTER_ACCENT[bg.id];
+      if (acc) {
+        d = { ink: acc.ink, soft: acc.soft, mute: acc.mute, line: rgba(acc.ink, 0.26), frame: rgba(acc.ink, 0.34), point: acc.point };
+      } else {
+        d = { ink: d.ink, soft: d.soft, mute: d.mute, line: d.line, frame: d.frame, point: dark ? '#F8DF9B' : '#B3472A' };
+      }
+    }
+
     return {
       bg: bg,
       tpl: tpl,
@@ -592,19 +614,350 @@
     return { size: ns, width: nw, unitSize: us, unitWidth: uw, gap: Math.round(ns * 0.34), totalHeight: ns * 1.06 };
   }
 
-  /* 카드에 고른 글씨체를 반영한 폰트 묶음 */
+  /* 카드에 고른 글씨체를 반영한 폰트 묶음. 제목/본문을 따로 고를 수 있다. */
   function famOf(card) {
-    var f = FONTS[card.font] || FONTS.auto;
-    var k = f.sizeK || 1;
+    var base = FONTS[card.font] || FONTS.auto;
+    var tf = (card.fontTitle && FONTS[card.fontTitle]) || base;
+    var bf = (card.fontBody && FONTS[card.fontBody]) || base;
+    var k = base.sizeK || 1;
     return {
       key: card.font && FONTS[card.font] ? card.font : 'auto',
-      on: !!f.css,
-      title: f.css || null,
-      body: f.css || null,
-      wT: f.wT || '700',
-      wB: f.wB || '400',
-      k: k
+      on: !!(tf.css || bf.css),
+      title: tf.css || null,
+      body: bf.css || null,
+      wT: tf.wT || '700',
+      wB: bf.wB || '400',
+      k: k,
+      kT: tf.sizeK || 1,
+      kB: bf.sizeK || 1
     };
+  }
+
+  /* ───────── 0. 포스터 · 감성 ─────────
+     테두리·박스 없이 감성 배경 위에 큰 제목과 본문만 앉힌다.
+     제목·본문에서 [ ] 로 감싼 글자는 포인트 색으로 나온다. */
+
+  function posterFam(fa) {
+    return {
+      t: fa.title || F.gag, tW: fa.title ? (fa.wT || '400') : '400', kT: fa.kT || 1,
+      b: fa.body || F.chosun, bW: fa.body ? (fa.wB || '400') : '400', kB: fa.kB || 1
+    };
+  }
+
+  /* [ ] → 포인트 색 구간 */
+  function posterRuns(text) {
+    var s = normText(text), out = [], p = false, buf = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === '[' || ch === ']') {
+        if (buf) { out.push({ t: buf, p: p }); buf = ''; }
+        p = ch === '[';
+        continue;
+      }
+      buf += ch;
+    }
+    if (buf) out.push({ t: buf, p: p });
+    return out;
+  }
+
+  function posterChars(text) {
+    var chars = [];
+    posterRuns(text).forEach(function (r) {
+      for (var i = 0; i < r.t.length; i++) {
+        var ch = r.t.charAt(i);
+        chars.push(ch === '\n' ? { br: true } : { ch: ch, p: r.p });
+      }
+    });
+    return chars;
+  }
+
+  function wrapPoster(ctx, text, maxW) {
+    var chars = posterChars(text || ''), lines = [], line = [], w = 0;
+    function reweigh() { w = 0; for (var i = 0; i < line.length; i++) w += line[i].w; }
+    function cut() {
+      for (var j = line.length - 1; j >= 0; j--) {
+        if (line[j].ch === ' ') {
+          if (j >= 1 && j >= line.length * 0.3) {
+            var tail = line.splice(j + 1);
+            while (line.length && line[line.length - 1].ch === ' ') line.pop();
+            lines.push(line);
+            while (tail.length && tail[0].ch === ' ') tail.shift();
+            line = tail; reweigh();
+            return;
+          }
+          break;
+        }
+      }
+      lines.push(line); line = []; w = 0;
+    }
+    for (var i = 0; i < chars.length; i++) {
+      var c = chars[i];
+      if (c.br) { while (line.length && line[line.length - 1].ch === ' ') line.pop(); lines.push(line); line = []; w = 0; continue; }
+      c.w = ctx.measureText(c.ch).width;
+      if (!line.length && c.ch === ' ') continue;
+      if (w + c.w > maxW && line.length && CLOSE.indexOf(c.ch) < 0) cut();
+      line.push(c); w += c.w;
+    }
+    while (line.length && line[line.length - 1].ch === ' ') line.pop();
+    lines.push(line);
+    return lines;
+  }
+
+  function drawPosterLine(ctx, line, x, y, color, point) {
+    var cx = x, i = 0;
+    while (i < line.length) {
+      var p = line[i].p, s = '';
+      while (i < line.length && line[i].p === p) { s += line[i].ch; i++; }
+      if (s.trim()) {
+        ctx.fillStyle = p ? point : color;
+        ctx.fillText(s, cx, y);
+      }
+      cx += ctx.measureText(s).width;
+    }
+    return cx;
+  }
+
+  function drawPosterLines(ctx, fit, lines, x, y, color, point) {
+    ctx.font = font(fit.size, fit.weight, fit.family);
+    var yy = y;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].length) drawPosterLine(ctx, lines[i], x, yy, color, point);
+      yy += fit.lh;
+    }
+    return yy;
+  }
+
+  function posterFitTitle(ctx, text, maxW, maxH, sizes, lineH, weight, family, maxLines) {
+    var cap = maxLines || 3, best = null;
+    for (var i = 0; i < sizes.length; i++) {
+      var s = sizes[i];
+      ctx.font = font(s, weight, family);
+      var lines = wrapPoster(ctx, text, maxW);
+      var lh = s * lineH;
+      best = { size: s, lines: lines, lh: lh, h: lines.length * lh, weight: weight, family: family };
+      if (lines.length <= cap && best.h <= maxH) return best;
+    }
+    if (best.lines.length > cap) {
+      best.lines = best.lines.slice(0, cap);
+      best.h = cap * best.lh;
+    }
+    return best;
+  }
+
+  function posterItems(text) {
+    return normText(text).split('\n').map(function (s) {
+      return s.replace(/^\s+/, '').replace(/\s+$/, '');
+    }).filter(function (s) { return !!s.trim(); }).map(function (s) {
+      var dash = /^[—–\-·•]\s*/.test(s);
+      return { text: s.replace(/^[—–\-·•]\s*/, ''), dash: dash };
+    });
+  }
+
+  /* 제목은 한 줄로 들어가면 한 줄로(임계 크기 이상일 때), 아니면 여러 줄로 */
+  function posterTitleFit(ctx, text, maxW, maxH, sizes, lineH, weight, family, maxLines, oneLineFloor) {
+    var floor = oneLineFloor || 54;
+    var one = posterOnlyOneLine(ctx, text, maxW, sizes, lineH, weight, family, floor);
+    if (one) return one;
+    return posterFitTitle(ctx, text, maxW, maxH, sizes, lineH, weight, family, maxLines);
+  }
+
+  /* 한 줄에 드는 가장 큰 크기 (실패하면 null) */
+  function posterOnlyOneLine(ctx, text, maxW, sizes, lineH, weight, family, floor) {
+    for (var i = 0; i < sizes.length; i++) {
+      var s = sizes[i];
+      if (s < floor) return null;
+      ctx.font = font(s, weight, family);
+      var lines = wrapPoster(ctx, text, maxW);
+      if (lines.length === 1) return { size: s, lines: lines, lh: s * lineH, h: s * lineH, weight: weight, family: family };
+    }
+    return null;
+  }
+
+  function posterFitItems(ctx, items, maxW, maxH, sizes, lineH, weight, family, gap) {
+    var chosen = null;
+    for (var si = 0; si < sizes.length; si++) {
+      var s = sizes[si], lh = s * lineH, acc = [], h = 0;
+      for (var i = 0; i < items.length; i++) {
+        ctx.font = font(s, weight, family);
+        var lines = wrapPoster(ctx, items[i].text, maxW - (items[i].dash ? 56 : 0));
+        var add = lines.length * lh + (acc.length ? gap : 0);
+        if (h + add > maxH) break;
+        acc.push({ lines: lines, dash: items[i].dash });
+        h += add;
+      }
+      chosen = { size: s, lh: lh, items: acc, h: h, weight: weight, family: family };
+      if (acc.length === items.length) break;
+    }
+    return chosen;
+  }
+
+  function drawPosterItems(ctx, fit, x, y, color, point, line, gap) {
+    var yy = y;
+    fit.items.forEach(function (it, i) {
+      if (i) yy += gap;
+      if (it.dash) {
+        ctx.fillStyle = line;
+        ctx.fillRect(x + 2, yy + fit.size * 0.66, 26, 1.5);
+      }
+      drawPosterLines(ctx, fit, it.lines, x + (it.dash ? 56 : 0), yy, color, point);
+      yy += it.lines.length * fit.lh;
+    });
+    return yy;
+  }
+
+  function drawPosterFoot(ctx, m, p, fm, y) {
+    if (m.brand) drawTracked(ctx, m.brand, 94, y, 21, '400', fm.b, 2.2, p.mute);
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - 94, y, 20, '400', fm.b, 1.6, p.mute, 'right');
+  }
+
+  function posterShadow(ctx, on) {
+    ctx.shadowColor = on ? 'rgba(10,14,10,.30)' : 'transparent';
+    ctx.shadowBlur = on ? 18 : 0;
+    ctx.shadowOffsetY = on ? 2 : 0;
+  }
+
+  /* 표지·마무리: 제목 + (작은 앞줄) + 본문 목록 */
+  function renderPosterHero(ctx, c, m, p, fm) {
+    var M = 94, CW = W - M * 2;
+    var items = posterItems(c.body);
+    var pre = (c.num || '') + (c.unit ? (c.num ? ' ' : '') + c.unit : '');
+    var preSize = Math.round(54 * fm.kT);
+    var preH = pre ? Math.round(preSize * 1.18) + 14 : 0;
+
+    var avail = 604 - preH;
+    var one = posterOnlyOneLine(ctx, c.title || '', CW,
+      scaleSizes([120, 110, 100, 92, 84, 76, 68], fm.kT), 1.16, fm.tW, fm.t, Math.round(68 * fm.kT));
+    var tf = one || posterFitTitle(ctx, c.title || '', CW, Math.round(avail * 0.52),
+      scaleSizes([80, 74, 68, 62, 56, 50], fm.kT), 1.02, fm.tW, fm.t, 3);
+
+    var bodyFit = null;
+    var bodyAvail = avail - tf.h - 92;
+    if (items.length && bodyAvail >= 64) {
+      bodyFit = posterFitItems(ctx, items, CW, bodyAvail,
+        scaleSizes([40, 37, 34, 31, 28], fm.kB), 1.52, fm.bW, fm.b, 26);
+      if (bodyFit && !bodyFit.items.length) bodyFit = null;
+    }
+
+    var blockH = preH + tf.h + (bodyFit ? 92 + bodyFit.h : 0);
+    var y = Math.max(288, (H - 192) - blockH);
+
+    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 92, 23, '400', fm.b, 4, p.mute);
+
+    posterShadow(ctx, p.dark);
+    if (pre) {
+      drawTracked(ctx, pre, M, y, preSize, '400', fm.t, 2.6, rgba(p.ink, 0.76));
+      y += preH;
+    }
+    drawPosterLines(ctx, tf, tf.lines, M, y, p.ink, p.point);
+    y += tf.h;
+
+    if (bodyFit) {
+      posterShadow(ctx, false);
+      ctx.fillStyle = p.line;
+      ctx.fillRect(M, y + 34, 330, 1.5);
+      y += 92;
+      posterShadow(ctx, p.dark && bodyFit.size >= 34);
+      drawPosterItems(ctx, bodyFit, M, y, p.soft, p.point, p.line, 26);
+    }
+    posterShadow(ctx, false);
+
+    drawPosterFoot(ctx, m, p, fm, H - 96);
+  }
+
+  /* 목록: 제목 + 표(날짜·숫자) — 2단 격자 또는 큰 숫자 줄 */
+  function renderPosterList(ctx, c, m, p, fm, rows) {
+    var M = 94, CW = W - M * 2;
+    var y = 148;
+
+    if (c.eyebrow) {
+      drawTracked(ctx, c.eyebrow, M, 92, 23, '400', fm.b, 4, p.mute);
+      y = 172;
+    }
+
+    var tf = posterTitleFit(ctx, c.title || '', CW, 230,
+      scaleSizes([80, 74, 68, 62, 56, 50], fm.kT), 1.18, fm.tW, fm.t, 2, Math.round(54 * fm.kT));
+    posterShadow(ctx, p.dark);
+    drawPosterLines(ctx, tf, tf.lines, M, y, p.ink, p.point);
+    posterShadow(ctx, false);
+
+    var ruleY = y + tf.h + 34;
+    ctx.fillStyle = p.line;
+    ctx.fillRect(M, ruleY, CW, 1.5);
+
+    var top = ruleY + 42, bot = H - 176;
+    var grid = rows.length >= 3 && rows.every(function (r) {
+      return (r.k || '').length <= 8 && (r.v || '').length <= 18;
+    });
+    if (grid) drawPosterGrid(ctx, rows, M, top, bot, CW, p, fm);
+    else drawPosterRows(ctx, rows, M, top, bot, CW, p, fm);
+
+    drawPosterFoot(ctx, m, p, fm, H - 96);
+  }
+
+  function drawPosterGrid(ctx, rows, M, top, bot, CW, p, fm) {
+    var colW = (CW - 56) / 2;
+    var nRows = Math.ceil(rows.length / 2);
+    var cellH = Math.min(rows.length <= 4 ? 214 : 168, Math.floor((bot - top) / nRows));
+    var slack = Math.max(0, bot - top - cellH * nRows);
+    var startY = top + Math.min(88, Math.floor(slack / 2));
+
+    rows.forEach(function (r, i) {
+      var col = i % 2, row = Math.floor(i / 2);
+      var x = M + col * (colW + 56), y = startY + row * cellH;
+
+      var ks = Math.round(46 * fm.kT);
+      ctx.font = font(ks, fm.tW, fm.t);
+      while (ks > 22 && ctx.measureText(r.k || '').width > colW) { ks -= 2; ctx.font = font(ks, fm.tW, fm.t); }
+      var kFit = { size: ks, weight: fm.tW, family: fm.t, lh: ks * 1.2 };
+      ctx.fillStyle = p.point;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      if (r.k) drawPosterLines(ctx, kFit, wrapPoster(ctx, r.k, colW), x, y + 14, p.point, p.point);
+
+      if (r.v) {
+        var vs = Math.round(30 * fm.kB);
+        var vFit = { size: vs, weight: fm.bW, family: fm.b, lh: vs * 1.4 };
+        ctx.font = font(vs, fm.bW, fm.b);
+        var lines = wrapPoster(ctx, r.v, colW);
+        drawPosterLines(ctx, vFit, lines.slice(0, 2), x, y + 74, p.soft, p.point);
+      }
+
+      ctx.fillStyle = p.line;
+      ctx.fillRect(x, y + cellH - 12, colW, 1);
+    });
+  }
+
+  function drawPosterRows(ctx, rows, M, top, bot, CW, p, fm) {
+    var n = rows.length;
+    var rowH = Math.min(236, Math.floor((bot - top) / n));
+    var numW = 224, textX = M + 252, textW = CW - 252;
+
+    rows.forEach(function (r, i) {
+      var y = top + i * rowH;
+      if (i) { ctx.fillStyle = p.line; ctx.fillRect(M, y, CW, 1.2); }
+
+      var ks = Math.round(92 * fm.kT);
+      ctx.font = font(ks, fm.tW, fm.t);
+      while (ks > 30 && ctx.measureText(r.k || '').width > numW) { ks -= 2; ctx.font = font(ks, fm.tW, fm.t); }
+      var kFit = { size: ks, weight: fm.tW, family: fm.t, lh: ks * 1.2 };
+      if (r.k) drawPosterLines(ctx, kFit, wrapPoster(ctx, r.k, numW), M, y + (rowH - ks) / 2 - 6, p.point, p.point);
+
+      if (r.v) {
+        var vs = Math.round(31 * fm.kB);
+        var vFit = { size: vs, weight: fm.bW, family: fm.b, lh: vs * 1.42 };
+        ctx.font = font(vs, fm.bW, fm.b);
+        var lines = wrapPoster(ctx, r.v, textW);
+        var vh = Math.min(2, lines.length) * vs * 1.42;
+        drawPosterLines(ctx, vFit, lines.slice(0, 2), textX, y + (rowH - vh) / 2 + 2, p.soft, p.point);
+      }
+    });
+  }
+
+  function renderPoster(ctx, c, m, p, fa) {
+    var fm = posterFam(fa);
+    var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
+
+    if (rows.length) renderPosterList(ctx, c, m, p, fm, rows);
+    else renderPosterHero(ctx, c, m, p, fm);
   }
 
   /* ───────── 1. 노트 · 펜선 ───────── */
@@ -1008,6 +1361,17 @@
       brand: (meta && meta.brand) || ''
     };
     var img = opt.img || null;
+    var tpl = card.template || 'note';
+
+    /* [ ] 는 포스터에서만 포인트 색 표시다. 다른 템플릿에서는 글자만 남긴다. */
+    if (tpl !== 'poster' && (String(card.title || '').indexOf('[') >= 0 || String(card.body || '').indexOf('[') >= 0)) {
+      var copy = {};
+      for (var k in card) copy[k] = card[k];
+      copy.title = String(card.title || '').replace(/[[\]]/g, '');
+      copy.body = String(card.body || '').replace(/[[\]]/g, '');
+      card = copy;
+    }
+
     var p = paletteOf(card, !!img);
     var fa = famOf(card);
 
@@ -1022,9 +1386,10 @@
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    paintBg(ctx, p.bg, card.template || 'note', img);
+    paintBg(ctx, p.bg, tpl, img);
 
-    switch (card.template) {
+    switch (tpl) {
+      case 'poster': renderPoster(ctx, card, m, p, fa); break;
       case 'magazine': renderMagazine(ctx, card, m, p, fa); break;
       case 'fintech': renderFintech(ctx, card, m, p, fa); break;
       case 'photo': renderPhoto(ctx, card, m, p, fa, !!img); break;
@@ -1046,8 +1411,10 @@
       out.push({ spec: spec, family: family, weight: weight });
     }
     (TEMPLATE_FONTS[card.template || 'note'] || []).forEach(function (x) { add(x[0], x[1]); });
-    var f = FONTS[card.font];
-    if (f && f.family) { add(f.family, f.wT || '400'); add(f.family, f.wB || '400'); }
+    [card.font, card.fontTitle, card.fontBody].forEach(function (id) {
+      var f = FONTS[id];
+      if (f && f.family) { add(f.family, f.wT || '400'); add(f.family, f.wB || '400'); }
+    });
     return out;
   }
 

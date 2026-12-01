@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Poor+Story&family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&family=Nanum+Myeongjo:wght@400;700;800&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Nanum+Pen+Script&family=Black+Han+Sans&family=Jua&family=Inter:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/fonts.css?v=20261202-29">
-<link rel="stylesheet" href="css/app.css?v=20261202-29">
+<link rel="stylesheet" href="css/fonts.css?v=20261202-30">
+<link rel="stylesheet" href="css/app.css?v=20261202-30">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FAF8F3'/%3E%3Cpath d='M5 24 L13 8 L20 21 L27 12' fill='none' stroke='%23232019' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(String(e.message||e))});window.addEventListener('unhandledrejection',function(e){window.__errs.push('promise:'+((e.reason&&e.reason.message)||e.reason))});</script>
 </head>
@@ -48,6 +48,21 @@
   </nav>
 
   <section class="panel on" data-panel="content">
+    <div class="field ag" id="autoBox">
+      <div class="lbl-row">
+        <span class="lbl">블로그 글 <em>통째로 4장</em></span>
+        <button class="txt-btn sm" id="agClear" type="button">비우기</button>
+      </div>
+      <input id="agTitle" class="in" type="text" placeholder="글 제목 (비우면 본문 첫 줄)" autocomplete="off" spellcheck="false">
+      <textarea id="agBody" class="in ag-body" placeholder="블로그 본문 전체를 붙여넣으세요. 소제목·📍 목록이 있으면 그대로 4장으로 나눠 담아요." spellcheck="false"></textarea>
+      <div class="ag-meta">
+        <label class="ag-check"><input type="checkbox" id="agStyle" checked><span>감성 배경·글씨 자동</span></label>
+        <span class="ag-count" id="agCount"></span>
+      </div>
+      <button class="btn solid block ag-btn" id="agMake" type="button">✨ 4장 자동 만들기</button>
+      <p class="hint">제목·본문에서 <b>[ ]</b> 안 글자는 포인트 색으로 나와요. 만든 뒤 장마다 고칠 수 있어요.</p>
+    </div>
+
     <div class="field">
       <label class="lbl" for="fBrand">브랜드 <em>카드 맨 아래 이름</em></label>
       <div class="preset-row">
@@ -123,6 +138,19 @@
 
     <div class="field">
       <div class="lbl-row">
+        <span class="lbl">배경 <em>사진·그레인·격자</em></span>
+        <button class="txt-btn sm" id="bgReset" type="button">기본</button>
+      </div>
+      <div class="bg-list" id="bgList"></div>
+      <div class="bg-actions">
+        <label class="bg-color-pick"><input type="color" id="bgColor" value="#f6f1e6"><span>배경색 직접</span></label>
+        <button class="txt-btn sm" id="bgPhotoPick" type="button">내 사진 올리기</button>
+        <button class="txt-btn sm" id="bgPhotoClear" type="button" hidden>사진 빼기</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="lbl-row">
         <span class="lbl">글씨체 <em>누르면 바로 바뀌어요</em></span>
         <button class="txt-btn sm" id="fontReset" type="button">기본</button>
       </div>
@@ -135,19 +163,6 @@
       <div class="color-group" id="colorBody"></div>
       <div class="color-group" id="colorPoint"></div>
       <p class="hint">어두운 배경을 고르면 글자가 흰색으로 바뀌어요. 마음에 안 들면 옆 색을 누르세요.</p>
-    </div>
-
-    <div class="field">
-      <div class="lbl-row">
-        <span class="lbl">배경 <em>사진·그레인·격자</em></span>
-        <button class="txt-btn sm" id="bgReset" type="button">기본</button>
-      </div>
-      <div class="bg-list" id="bgList"></div>
-      <div class="bg-actions">
-        <label class="bg-color-pick"><input type="color" id="bgColor" value="#f6f1e6"><span>배경색 직접</span></label>
-        <button class="txt-btn sm" id="bgPhotoPick" type="button">내 사진 올리기</button>
-        <button class="txt-btn sm" id="bgPhotoClear" type="button" hidden>사진 빼기</button>
-      </div>
     </div>
 
     <div class="field">
@@ -179,7 +194,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="js/render.js?v=20261202-29"></script>
-<script src="js/app.js?v=20261202-29"></script>
+<script src="js/render.js?v=20261202-30"></script>
+<script src="js/autocards.js?v=20261202-30"></script>
+<script src="js/app.js?v=20261202-30"></script>
 </body>
 </html>
