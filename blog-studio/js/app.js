@@ -26,6 +26,30 @@
       return x ? Object.assign({}, q, { thread: x.t || '', comment: x.c || '', clip: x.k || null }) : Object.assign({}, q, { thread: '', comment: '', clip: null });
     });
   }
+  /* ── 발행 완료 이력 ──
+     window.CS_PUBLISHED: 이미 발행된 글(기본 시드)
+     cs_doneLog: 이 폰에서 ✅ 발행 완료를 누른 글 (localStorage 유지)
+     cs_publishLog: 1일 1블로그 체크 날짜 */
+  const PUB_SEED = '2026-12-01a';
+  function seedDone() {
+    let list = LS.get('doneLog', null);
+    if (!Array.isArray(list)) list = [];
+    if (LS.get('doneSeed', '') !== PUB_SEED) {
+      (window.CS_PUBLISHED || []).forEach(p => {
+        if (!list.some(x => x.id === p.id)) list.push({
+          id: p.id, title: p.title, kw: p.kw, date: p.date, url: p.url || '',
+          thread: p.thread || '', comment: p.comment || '', clip: p.clip || null
+        });
+      });
+      LS.set('doneLog', list); LS.set('doneSeed', PUB_SEED);
+    }
+    return list;
+  }
+  function doneIds() { return new Set(seedDone().map(x => x.id)); }
+  /* 대기열 = 아직 발행하지 않은 글만 */
+  function queueOpen() { const d = doneIds(); return queueAll().filter(q => !d.has(q.id)); }
+  function postById(id) { return seedDone().find(x => x.id === id) || null; }
+
   /* 대기 원고 유형 → 카드뉴스 푸터 주제 */
   const TOPIC_OF = { info: 'INFO', fit: 'RUN', food: 'FOOD', cafe: 'CAFE', trip: 'TRIP', item: 'LIFE' };
   const topicOfQueue = q => TOPIC_OF[q.type] || (D.templates[q.type] || {}).topic || 'LIFE';
@@ -125,12 +149,12 @@
     ).join('');
   }
 
-  function kwCard(k) {
+  function kwCard(k, isCur) {
     const comp = compOf(k), g = gradeOf(comp);
     const pct = Math.max(3, Math.min(100, Math.round((1 - Math.min(comp, 2) / 2) * 100)));
     const barColor = g === 'S' ? 'var(--point)' : g === 'A' ? 'var(--blue)' : 'var(--ink-3)';
     const titles = (k.titles || []).filter(Boolean);
-    return `<article class="kw" data-k="${esc(k.k)}">
+    return `<article class="kw${isCur ? ' cur' : ''}" data-k="${esc(k.k)}">
       <div class="kw-top">
         <div class="kw-name">${esc(k.k)}</div>
         <span class="badge ${g}">${g}</span>
@@ -170,7 +194,7 @@
       if (kwFilter.sort === 'total') return (b.total || 0) - (a.total || 0);
       return (a.posts || 0) - (b.posts || 0);
     });
-    $('#kwList').innerHTML = list.length ? list.map(kwCard).join('')
+    $('#kwList').innerHTML = list.length ? list.map(k => kwCard(k, k.k === (kwTodayPick() || {}).k)).join('')
       : '<div class="card" style="text-align:center;color:var(--ink-3);font-size:13px">조건에 맞는 키워드가 없어요</div>';
     $('#kwCount').textContent = list.length + '개 · S ' + list.filter(k => gradeOf(compOf(k)) === 'S').length;
   }
@@ -192,7 +216,9 @@
   $('#kwSearch').addEventListener('input', e => { kwFilter.q = e.target.value.trim(); renderKeywords(); });
 
   $('#kwList').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const btn = e.target.closest('button[data-act]');
+    const cardEl = e.target.closest('.kw');
+    if (!btn) { if (cardEl) kwPin(cardEl.dataset.k); return; }
     const card = btn.closest('.kw'); const name = card.dataset.k;
     const k = allKeywords().find(x => x.k === name);
     if (btn.dataset.act === 'more') { card.classList.toggle('open'); return; }
@@ -321,7 +347,7 @@
       : []);
   }
 
-  /* 키워드·제목으로 대기 원고(19편) 찾기 */
+  /* 키워드·제목으로 대기 원고(18편) 찾기 */
   function queueHit(d) {
     const list = queueAll();
     const nk = norm(d.kw), nt = norm(d.title);
@@ -431,7 +457,7 @@
   }
 
   function buildThread(d) {
-    /* 1) 대기 원고 19편과 매칭되면 이미 써 둔 스레드 본문 + 첫 댓글 틀을 그대로 */
+    /* 1) 대기 원고 18편과 매칭되면 이미 써 둔 스레드 본문 + 첫 댓글 틀을 그대로 */
     const q = queueHit(d);
     if (q && q.thread) {
       const alt = composeThread({ kw: q.kw, name: '', type: q.type, q: [] }, q.body, { visited: true });
@@ -1434,7 +1460,16 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
   }
 
   const dstr = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  function publishLog() { return new Set(LS.get('publishLog', D.publishLog)); }
+  function publishList() {
+    let list = LS.get('publishLog', null);
+    if (!Array.isArray(list)) list = (D.publishLog || []).slice();
+    if (LS.get('publishSeed', '') !== PUB_SEED) {
+      (D.publishLog || []).forEach(k => { if (list.indexOf(k) < 0) list.push(k); });
+      LS.set('publishLog', list); LS.set('publishSeed', PUB_SEED);
+    }
+    return list;
+  }
+  function publishLog() { return new Set(publishList()); }
   function dayInfo() {
     const pub = publishLog();
     const today = new Date();
@@ -1452,7 +1487,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
     return { streak, today: tk, published: pub.has(tk), sunday: today.getDay() === 0 };
   }
   function togglePublish() {
-    const list = LS.get('publishLog', D.publishLog).slice();
+    const list = publishList().slice();
     const k = dstr(new Date());
     const i = list.indexOf(k);
     if (i >= 0) list.splice(i, 1); else list.push(k);
@@ -1471,27 +1506,82 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
   }
 
   function kwTodayPick() {
-    const qKw = queueAll().map(q => q.kw);
-    const list = allKeywords().filter(k => !k.custom);
-    const fresh = list.filter(k => !qKw.some(q => q === k.k || q.indexOf(k.k) >= 0 || k.k.indexOf(q) >= 0));
-    const ok = (x) => compOf(x) < 1.5 && (x.total || 0) <= 200000 && (x.posts || 0) <= 9000
+    const st = kwPickState();
+    const all = allKeywords();
+    if (st.key) { const hit = all.find(k => k.k === st.key); if (hit) return hit; }
+    const pool = kwCandidates();
+    return pool[0] || all[0];
+  }
+
+  /* 오늘 고른 키워드 (날이 바뀌면 초기화) */
+  function kwPickState() {
+    const s = LS.get('kwPick', null);
+    return s && s.date === dateKey() ? s : { date: dateKey(), key: null };
+  }
+  /* 사진·방문 없이 정보로 쓸 수 있는 키워드를 먼저 본다 */
+  const VISIT_RE = /맛집|식당|국밥|양꼬치|순대|갈비|파스타|베이커리|빵|카페|디저트|살롱|에스테틱|네일|미용|체험|방문/;
+  function needVisit(k) { return k.cat === '동네' || VISIT_RE.test(k.k || ''); }
+  function usedKeywords() {
+    const used = [];
+    queueAll().forEach(q => used.push(q.kw));
+    seedDone().forEach(p => { if (p.kw) used.push(p.kw); });
+    allPosts().forEach(p => { if (p.kw) used.push(p.kw); });
+    return used.filter(Boolean);
+  }
+  function kwCandidates() {
+    const used = usedKeywords();
+    const isUsed = k => used.some(u => u === k.k || u.indexOf(k.k) >= 0 || k.k.indexOf(u) >= 0);
+    const base = allKeywords().filter(k => !k.custom);
+    const ok = x => compOf(x) < 1.5 && (x.total || 0) <= 200000 && (x.posts || 0) <= 9000
       && !/비현실적|겹침|보조/.test(x.note || '');
-    let pool = (fresh.length ? fresh : list).filter(ok);
-    if (!pool.length) pool = list.filter(x => compOf(x) < 1.5);
+    let pool = base.filter(ok);
+    const fresh = pool.filter(k => !isUsed(k));
+    if (fresh.length) pool = fresh;
+    if (!pool.length) pool = base.filter(x => compOf(x) < 1.5);
     // 경쟁강도 + 월 발행량(체급) 가중 — 비율만 낮고 발행량 큰 키워드를 걸러낸다
-    pool.sort((a, b) => (compOf(a) + (a.posts || 0) / 5000) - (compOf(b) + (b.posts || 0) / 5000));
-    return pool[0] || list[0];
+    const score = x => compOf(x) + (x.posts || 0) / 5000;
+    const info = pool.filter(k => !needVisit(k)).sort((a, b) => score(a) - score(b));
+    const visit = pool.filter(k => needVisit(k)).sort((a, b) => score(a) - score(b));
+    return info.concat(visit);
+  }
+  function kwCycle() {
+    const pool = kwCandidates();
+    if (pool.length < 2) { toast('넘길 후보가 없어요'); return; }
+    const cur = kwTodayPick();
+    const i = pool.findIndex(k => k.k === cur.k);
+    const nk = pool[(i + 1) % pool.length];
+    LS.set('kwPick', { date: dateKey(), key: nk.k });
+    renderKwToday(); renderHome(); renderKeywords();
+    toast('다음 후보 · ' + nk.k, 2000);
+  }
+  function kwPin(name) {
+    const k = allKeywords().find(x => x.k === name);
+    if (!k) return;
+    LS.set('kwPick', { date: dateKey(), key: k.k });
+    renderKwToday(); renderHome(); renderKeywords();
+    const top = $('#kwToday');
+    if (top) top.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('오늘 카드에 올렸어요');
   }
 
   function kwTodayHtml(compact) {
     const k = kwTodayPick(); if (!k) return '';
     const comp = compOf(k), g = gradeOf(comp);
     const t = (k.titles || [])[0];
+    const pool = kwCandidates();
+    const idx = pool.findIndex(x => x.k === k.k);
+    const pos = idx >= 0 ? (idx + 1) + ' / ' + pool.length : '';
+    const visit = needVisit(k);
     return `
-      <div class="card-h"><h3>오늘의 황금 키워드</h3><span class="hint">경쟁 ${comp.toFixed(2)}</span></div>
+      <div class="card-h"><h3>오늘의 황금 키워드</h3><span class="hint">경쟁 ${comp.toFixed(2)}${pos ? ' · ' + pos : ''}</span></div>
       <div class="tk-top">
         <div class="tk-name">${esc(k.k)}</div>
         <span class="badge ${g}">${g}</span>
+        ${k.cat ? `<span class="badge cat">${esc(k.cat)}</span>` : ''}
+      </div>
+      <div class="kw-pick">
+        <span class="kp-t">${visit ? '📷 다녀온 사진·기록이 필요한 키워드' : '📝 사진 없이 정보로 쓸 수 있는 키워드'}</span>
+        ${pos ? `<span class="kp-n">${pos}</span>` : ''}
       </div>
       <div class="kw-meta" style="margin-top:8px">
         <span>월 검색 <b>${num(k.total)}</b></span>
@@ -1504,7 +1594,11 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
       <div class="btn-row" style="margin-top:11px">
         <button class="btn point" data-tk="write">이 키워드로 글쓰기</button>
         ${t ? '<button class="btn ghost" data-tk="copy" style="flex:0 0 92px">제목 복사</button>' : ''}
-      </div>`;
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn soft" data-tk="next">🔄 다른 키워드</button>
+      </div>
+      ${compact ? '' : `<p class="help">사진 없이 쓸 수 있는 정보·제도·시즌 키워드를 먼저, 다녀와야 하는 맛집·카페는 뒤에 놓았어요. 🔄로 넘기거나 아래 카드를 눌러 이 카드에 올릴 수 있어요.</p>`}`;
   }
   function renderKwToday() { const el = $('#kwToday'); if (el) el.innerHTML = kwTodayHtml(); }
 
@@ -1551,7 +1645,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
           <div class="qmain">
             <div class="qtitle">${esc(q.title)}</div>
             <div class="qmeta"><span>${esc(q.kw)}</span><span><b>${num(q.chars)}</b>자</span></div>
-            <div class="qacts"><button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button><button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button><button class="btn xs soft" data-q="${q.id}" data-qa="clip" ${q.clip ? '' : 'disabled'}>🎬 대본</button><button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button></div>
+            <div class="qacts"><button class="btn xs" data-q="${q.id}" data-qa="copy">전체 복사</button><button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button><button class="btn xs soft" data-q="${q.id}" data-qa="clip" ${q.clip ? '' : 'disabled'}>🎬 대본</button><button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button><button class="btn xs done" data-q="${q.id}" data-qa="publish">✅ 발행 완료</button></div>
           </div>
         </div>`).join('') : '<div class="help">대기 원고가 없어요</div>'}
       <button class="btn ghost block" style="margin-top:10px" data-goto="queue">대기열 전체 보기</button>`;
@@ -1569,7 +1663,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
 
   /* ── 대기열 ── */
   function queueOrder() {
-    const all = queueAll().map(q => q.id);
+    const all = queueOpen().map(q => q.id);
     const saved = LS.get('queueOrder', null);
     if (!saved || !saved.length) return all;
     const valid = saved.filter(id => all.indexOf(id) >= 0);
@@ -1619,16 +1713,107 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
             <button class="btn xs soft" data-q="${q.id}" data-qa="thread" ${q.thread ? '' : 'disabled'}>🧵 스레드</button>
             <button class="btn xs soft" data-q="${q.id}" data-qa="clip" ${q.clip ? '' : 'disabled'}>🎬 대본</button>
             <button class="btn xs ghost" data-q="${q.id}" data-qa="edit">에디터로</button>
+            <button class="btn xs done" data-q="${q.id}" data-qa="publish">✅ 발행 완료</button>
           </div>
         </div>
       </div>`;
-    }).join('');
+    }).join('') || '<div class="help">대기 원고가 없어요</div>';
+    renderDone();
+  }
+
+  /* ── 발행 완료 이력 화면 ── */
+  function renderDone() {
+    const list = seedDone();
+    const cnt = $('#doneCount');
+    if (cnt) cnt.textContent = list.length + '편';
+    const el = $('#doneList'); if (!el) return;
+    el.innerHTML = list.length ? list.map(x => `
+      <div class="qitem">
+        <div class="qmain">
+          <div class="qtitle">✅ ${esc(x.title)}</div>
+          <div class="qmeta">
+            <span>${esc(x.date || '')}</span><span>${esc(x.kw || '')}</span>
+            ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--blue);font-weight:800">글 열기 ↗</a>` : ''}
+          </div>
+          <div class="qacts">
+            <button class="btn xs soft" data-doneact="thread" data-q="${x.id}" ${x.thread ? '' : 'disabled'}>🧵 스레드</button>
+            <button class="btn xs soft" data-doneact="clip" data-q="${x.id}" ${x.clip ? '' : 'disabled'}>🎬 대본</button>
+            <button class="btn xs ghost" data-doneact="restore" data-q="${x.id}">대기열로</button>
+          </div>
+        </div>
+      </div>`).join('') : '<div class="help">아직 없어요. 대기열에서 ✅ 발행 완료를 누르면 여기에 쌓여요.</div>';
+  }
+
+  /* ── ✅ 발행 완료 처리 ── */
+  let lastDone = null;
+  function confirmPublish(q) {
+    const d = dayInfo();
+    const next = d.published ? d.streak : d.streak + 1;
+    openSheet('✅ 발행 완료', `
+      <div class="done-hero">
+        <div class="dh-t">${esc(q.title)}</div>
+        <div class="dh-m">대기열에서 빼고 <b>1일 1블로그 D+${next}</b>${d.published ? ' (오늘은 이미 체크됨)' : ''}로 넘길까요?</div>
+      </div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn point" data-doneact="confirm" data-q="${q.id}">✅ 발행 완료</button>
+        <button class="btn ghost" data-doneact="cancel" data-q="${q.id}" style="flex:0 0 88px">취소</button>
+      </div>
+      <p class="help">누르면 대기열에서 바로 빠지고, 이 브라우저에 발행 이력으로 남아요.</p>`);
+  }
+
+  function markPublished(q) {
+    const today = dstr(new Date());
+    const list = seedDone().slice();
+    let added = false;
+    if (!list.some(x => x.id === q.id)) {
+      list.unshift({
+        id: q.id, title: q.title, kw: q.kw, date: today, url: '',
+        thread: q.thread || '', comment: q.comment || '', clip: q.clip || null
+      });
+      LS.set('doneLog', list); added = true;
+    }
+    const pl = publishList().slice();
+    const hadToday = pl.indexOf(today) >= 0;
+    if (!hadToday) { pl.push(today); LS.set('publishLog', pl); }
+    const order = LS.get('queueOrder', null);
+    if (Array.isArray(order)) LS.set('queueOrder', order.filter(id => id !== q.id));
+    lastDone = { id: q.id, added: added, hadToday: hadToday };
+    renderQueue(); renderHome(); renderRoutine(); renderDayBadge();
+    openPublishDoneSheet(q);
+  }
+
+  function openPublishDoneSheet(q) {
+    const d = dayInfo();
+    openSheet('✅ 발행 완료!', `
+      <div class="done-hero">
+        <div class="dh-t">${esc(q.title)}</div>
+        <div class="dh-m">대기열에서 뺐어요 · 1일 1블로그 <b>D+${d.streak}</b> · 남은 대기 ${queueOpen().length}편</div>
+      </div>
+      <div class="sec-label" style="margin-top:16px">이어서 할 일</div>
+      <div class="btn-row">
+        <button class="btn point" data-doneact="thread" data-q="${q.id}">🧵 스레드 복사</button>
+        <button class="btn ghost" data-doneact="clip" data-q="${q.id}" ${q.clip ? '' : 'disabled'} style="flex:0 0 106px">🎬 클립 대본</button>
+      </div>
+      <p class="help">스레드는 본문과 첫 댓글을 한 번에 복사해요. 본문엔 링크를 빼고 첫 댓글에 글 주소를 넣어 주세요.</p>
+      <div class="field" style="margin-top:14px"><label>발행한 글 주소 (선택)</label>
+        <div class="inline">
+          <input class="input" id="doneUrl" placeholder="https://m.blog.naver.com/chan0_0u/..." value="${esc(q.url || '')}">
+          <button class="btn soft" data-doneact="saveUrl" data-q="${q.id}" style="flex:0 0 62px">저장</button>
+        </div>
+      </div>
+      <button class="btn ghost block" data-doneact="undo" data-q="${q.id}" style="margin-top:10px">되돌리기 (대기열로)</button>`);
+  }
+
+  function restoreToQueue(id) {
+    LS.set('doneLog', seedDone().filter(x => x.id !== id));
+    renderQueue(); renderHome(); renderDayBadge();
+    toast('대기열로 되돌렸어요');
   }
 
   /* ── 스레드 글 · 클립 대본 ── */
   function firstComment(q) {
     const lead = q.comment ? q.comment + '\n' : '';
-    return lead + q.title + '\n' + D.blogUrl;
+    return lead + q.title + '\n' + (q.url || D.blogUrl);
   }
   function openThread(q) {
     openSheet('🧵 스레드 · ' + q.kw, `
@@ -1904,6 +2089,7 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
       if (tk) {
         const k = kwTodayPick();
         if (tk.dataset.tk === 'copy') { copyText((k.titles || [])[0] || k.k).then(ok => ok && toast('제목을 복사했어요')); }
+        else if (tk.dataset.tk === 'next') { kwCycle(); }
         else { $('#dKw').value = k.k; $('#dType').value = pickType(k.k, k.cat); $('#dTitle').value = (k.titles || [])[0] || ''; updateTitleCount(); goTab('draft'); toast('원고 탭으로 키워드를 넘겼어요'); }
         return;
       }
@@ -1918,13 +2104,13 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
       }
       const ccp = e.target.closest('[data-clipcopy]');
       if (ccp) {
-        const item = queueAll().find(x => x.id === ccp.dataset.q);
+        const item = queueAll().find(x => x.id === ccp.dataset.q) || postById(ccp.dataset.q);
         if (item) copyText(clipScriptText(item)).then(ok => ok && toast('클립 대본을 복사했어요'));
         return;
       }
       const cto = e.target.closest('[data-clipto]');
       if (cto) {
-        const item = queueAll().find(x => x.id === cto.dataset.q);
+        const item = queueAll().find(x => x.id === cto.dataset.q) || postById(cto.dataset.q);
         if (item) queueToClip(item);
         return;
       }
@@ -1937,6 +2123,39 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
         else if (a === 'down') moveQueue(q.dataset.q, 1);
         else if (a === 'thread') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openThread(item); }
         else if (a === 'clip') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) openClipScript(item); }
+        else if (a === 'publish') { const item = queueAll().find(x => x.id === q.dataset.q); if (item) confirmPublish(item); }
+        return;
+      }
+      const da = e.target.closest('[data-doneact]');
+      if (da) {
+        const act = da.dataset.doneact, id = da.dataset.q;
+        if (act === 'cancel') { closeSheet(); return; }
+        if (act === 'confirm') { const item = queueAll().find(x => x.id === id); if (item) markPublished(item); return; }
+        if (act === 'undo') {
+          const hadToday = lastDone && lastDone.id === id ? lastDone.hadToday : null;
+          LS.set('doneLog', seedDone().filter(x => x.id !== id));
+          if (hadToday === false) LS.set('publishLog', publishList().filter(k => k !== dstr(new Date())));
+          closeSheet();
+          renderQueue(); renderHome(); renderRoutine(); renderDayBadge();
+          toast('대기열로 되돌렸어요');
+          return;
+        }
+        if (act === 'restore') { closeSheet(); restoreToQueue(id); return; }
+        if (act === 'saveUrl') {
+          const v = ($('#doneUrl') || {}).value ? $('#doneUrl').value.trim() : '';
+          LS.set('doneLog', seedDone().map(x => x.id === id ? Object.assign({}, x, { url: v }) : x));
+          renderDone();
+          toast(v ? '글 주소를 발행 이력에 저장했어요' : '주소를 지웠어요');
+          return;
+        }
+        const p = postById(id);
+        if (act === 'thread') {
+          if (!p) { toast('스레드 문구를 찾지 못했어요'); return; }
+          const text = [p.thread || '', firstComment(p)].filter(Boolean).join('\n\n');
+          copyText(text).then(ok => ok && toast('스레드 본문+첫 댓글을 복사했어요', 2400));
+          return;
+        }
+        if (act === 'clip') { if (p && p.clip) openClipScript(p); return; }
         return;
       }
       const sp = e.target.closest('[data-sp]');
