@@ -34,7 +34,7 @@ window.CS_BOARD = (function () {
       label: '12월',
       caption: '예정·진행 기준',
       items: [
-        { n: '젠브로우 (부천)', ch: '포블로그', amt: 0, amtLabel: '7~9만 원 상당', st: '방문 예정', date: '2026-12-01', dateLabel: '12/1 19:00', due: '2026-12-10', note: 'LED 연장·펌 택1 · 예약금 2만 원 환급' },
+        { n: '젠브로우 (부천)', ch: '포블로그', amt: 90000, st: '방문 예정', date: '2026-12-01', dateLabel: '12/1 19:00', due: '2026-12-10', note: 'LED 연장·펌 택1 · 예약금 2만 원 환급' },
         { n: '영통철학원 (광명)', ch: '강남맛집', amt: 50000, st: '방문 예정', date: '2026-12-03', dateLabel: '12/3 18:00', due: '2026-12-21', note: '11월 당첨 건 · 2~3일 전 전화 예약' }
       ]
     }
@@ -119,10 +119,15 @@ window.CS_BOARD = (function () {
       total: sum(arr),
       avg: arr.length ? Math.round(sum(arr) / arr.length) : 0
     });
+    /* 홈 막대그래프는 최대 7칸 — 최근 7일과 그 앞 7일 */
+    const recent7 = visitors.slice(-7);
+    const prev7 = visitors.slice(-14, -7);
     return {
       thisWeek: stat(thisWeek), lastWeek: stat(lastWeek),
       thisRange: thisKey + '~' + key(t), lastRange: lastKey,
-      recent: visitors.slice(-9)
+      recent: recent7, prev7: prev7,
+      recentTotal: sum(recent7), recentAvg: stat(recent7).avg, prevAvg: stat(prev7).avg,
+      recentRange: recent7.length ? recent7[0].d + '~' + recent7[recent7.length - 1].d : ''
     };
   }
 

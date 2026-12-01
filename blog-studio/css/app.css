@@ -536,6 +536,19 @@ details.card[open]{padding-bottom:18px}
 .sp-row2 .sp-amt{font-size:12.5px;font-weight:900;white-space:nowrap;padding-top:1px}
 .sp-row2 .dday{flex:0 0 auto}
 
+/* 수익 카드 — 총 수익 합산 · 금액 직접 입력 · 애드포스트 */
+.rev-split{font-size:12px;font-weight:700;color:var(--ink-3);margin-top:7px;line-height:1.5;font-variant-numeric:tabular-nums}
+.rev-split b{color:var(--ink);font-weight:900}
+.adp-row{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;background:var(--surface-2);border-radius:11px}
+.adp-k{flex:1;min-width:0;font-size:12px;font-weight:800;color:var(--ink-2)}
+.adp-go{flex:0 0 auto;white-space:nowrap;text-decoration:none}
+.amt-edit{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;min-height:30px;padding:0 7px;border:1px solid var(--rule);border-radius:9px;background:#fff}
+.amt-edit:focus-within{border-color:var(--ink)}
+.amt-in{width:64px;border:0;background:transparent;outline:none;padding:0;font:inherit;font-size:12px;font-weight:900;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.amt-in::placeholder{font-weight:700;color:var(--ink-3)}
+.amt-edit i{font-style:normal;font-size:11px;font-weight:800;color:var(--ink-3)}
+@media(max-width:400px){.amt-in{width:58px}}
+
 .badge.sp{background:var(--point-dim);color:var(--point);font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px;display:inline-block;white-space:nowrap}
 .badge.st{background:var(--surface-3);color:var(--ink-2);font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px;white-space:nowrap}
 

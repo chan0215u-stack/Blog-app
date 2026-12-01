@@ -1758,57 +1758,129 @@ ${factRule}
   }
   function won(n) { return num(n) + '원'; }
 
-  /* ── 이번 주 방문자 ── */
+  /* ── 최근 7일 방문자 (막대는 최대 7칸) ── */
   function renderHomeWeek() {
     const el = $('#homeWeek'); if (!el || !B) return;
     const w = B.weekStats();
-    const max = Math.max.apply(null, w.recent.map(x => x.v)) || 1;
+    const days = w.recent || [];
+    const max = Math.max.apply(null, days.map(x => x.v)) || 1;
     const dow = ['일', '월', '화', '수', '목', '금', '토'];
-    const live = w.recent.filter(x => x.live)[0];
-    const lastNote = w.recent.filter(x => x.note).slice(-1)[0];
-    const diff = w.thisWeek.avg - w.lastWeek.avg;
+    const live = days.filter(x => x.live)[0];
+    const lastNote = days.filter(x => x.note).slice(-1)[0];
+    const total = w.recentTotal || 0, daily = w.recentAvg || 0, prevAvg = w.prevAvg || 0;
+    const diff = daily - prevAvg;
+    const range = days.length ? B.md(days[0].d) + '~' + B.md(days[days.length - 1].d) : '';
     el.innerHTML = `
-      <div class="card-h"><h3>이번 주 방문자</h3><span class="hint">${B.md(w.thisRange.split('~')[0])}~${B.md(w.thisRange.split('~')[1])}</span></div>
+      <div class="card-h"><h3>최근 7일 방문자</h3><span class="hint">${range}</span></div>
       <div class="stat2">
-        <div><div class="k">이번 주 합계</div><div class="v">${num(w.thisWeek.total)}</div><div class="d">${w.thisWeek.days}일 집계</div></div>
-        <div><div class="k">하루 평균</div><div class="v">${num(w.thisWeek.avg)}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">지난 주 ${num(w.lastWeek.avg)} (${diff >= 0 ? '+' : ''}${diff})</div></div>
+        <div><div class="k">7일 합계</div><div class="v">${num(total)}</div><div class="d">${days.length}일 집계</div></div>
+        <div><div class="k">하루 평균</div><div class="v">${num(daily)}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">지난 7일 ${num(prevAvg)} (${diff >= 0 ? '+' : ''}${diff})</div></div>
       </div>
-      <div class="bars">${w.recent.map(x => {
+      <div class="bars">${days.map(x => {
         const dt = B.parse(x.d), h = Math.max(8, Math.round(x.v / max * 100));
         return `<div class="bar ${x.live ? 'live' : ''}${x.d === B.todayKey() ? ' today' : ''}" title="${B.md(x.d)} ${x.v}명">
           <b>${x.v}</b><i style="height:${h}%"></i><span>${dow[dt.getDay()]}</span></div>`;
       }).join('')}</div>
-      <div class="mini-note">${lastNote ? esc(lastNote.note) + ' · ' : ''}${live ? B.md(live.d) + ' ' + live.v + '명은 점심 집계라 마감 뒤에 한 번 더 볼게요' : '최근 9일 마감 기준'}</div>`;
+      <div class="mini-note">${lastNote ? esc(lastNote.note) + ' · ' : ''}${live ? B.md(live.d) + ' ' + live.v + '명은 점심 집계라 마감 뒤에 한 번 더 볼게요' : '최근 ' + days.length + '일 마감 기준'}</div>`;
   }
 
-  /* ── 협찬 금액 (월 전환) ── */
+  /* ── 협찬 금액 · 애드포스트 (월 전환 · 금액 직접 입력) ── */
+  function spOverrides() {
+    const o = LS.get('spAmt', null);
+    return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+  }
+  function spAmount(monthKey, it) {
+    const o = spOverrides(), k = monthKey + '|' + it.n;
+    if (Object.prototype.hasOwnProperty.call(o, k)) return Math.max(0, Number(o[k]) || 0);
+    return Math.max(0, Number(it.amt) || 0);
+  }
+  /* 애드포스트는 성장 탭 월간 성적표(cs_earnings)와 같은 값을 써요 */
+  function adpostLabel(monthKey) { return Number(String(monthKey).slice(5, 7)) + '월'; }
+  function adpostOf(monthKey) {
+    const st = earnState();
+    const m = (st.months || []).find(x => x.m === adpostLabel(monthKey));
+    return m ? Math.max(0, Number(m.v) || 0) : 0;
+  }
+  function setAdpost(monthKey, v) {
+    const st = earnState();
+    const label = adpostLabel(monthKey);
+    if (!Array.isArray(st.months)) st.months = [];
+    let m = st.months.find(x => x.m === label);
+    if (!m) { m = { m: label, v: 0 }; st.months.push(m); }
+    m.v = Math.max(0, Number(v) || 0);
+    LS.set('earnings', st);
+  }
+
   function renderHomeSponsor() {
     const el = $('#homeSponsor'); if (!el || !B) return;
     const months = Object.keys(B.sponsors);
     const cur = spMonth && B.sponsors[spMonth] ? spMonth : months[months.length - 1];
     const m = B.sponsors[cur];
-    const tot = B.monthTotal(cur);
+    const sumSp = () => m.items.reduce((a, x) => a + spAmount(cur, x), 0);
+    const spTotal = sumSp();
+    const adp = adpostOf(cur);
     const rows = m.items.map(x => {
       const dd = x.due ? B.dday(x.due) : null;
+      const amt = spAmount(cur, x);
       return `<div class="sp-row2">
         <div class="sp-main">
-          <div class="sp-name">${esc(x.n)} <span class="badge st">${esc(x.st)}</span></div>
+          <div class="sp-name">${esc(x.n)} <span class="badge st">${esc(x.st)}</span>${dd != null && dd >= 0 && dd <= 14 ? ddayChip(dd) : ''}</div>
           <div class="sp-meta">${esc(x.ch)} · ${esc(x.dateLabel)}${x.due ? ' · 마감 ' + B.md(x.due) : ''}${x.note ? ' · ' + esc(x.note) : ''}</div>
         </div>
-        <div class="sp-amt">${x.amt ? won(x.amt) : esc(x.amtLabel || '금액 미정')}</div>
-        ${dd != null && dd >= 0 && dd <= 14 ? ddayChip(dd) : ''}
+        <label class="amt-edit"><input class="amt-in" data-amt="${esc(cur + '|' + x.n)}" type="text" inputmode="numeric" autocomplete="off" value="${amt ? num(amt) : ''}" placeholder="금액" aria-label="${esc(x.n)} 금액"><i>원</i></label>
       </div>`;
     }).join('');
     el.innerHTML = `
-      <div class="card-h"><h3>협찬 금액</h3>
+      <div class="card-h"><h3>이번 달 수익</h3>
         <div class="seg mini" id="spMonthSeg">${months.map(k => `<button data-spm="${k}" class="${k === cur ? 'on' : ''}">${B.sponsors[k].label}</button>`).join('')}</div>
       </div>
-      <div class="sp-total"><div class="num">${num(tot.total)}</div><div class="unit">원 · ${tot.count}건</div></div>
-      <div class="mini-note">${esc(m.caption)}${tot.rangeOnly.length ? ' · ' + esc(tot.rangeOnly.join(', ')) + '은 금액 확정 전' : ''}</div>
-      <div class="sp-list2">${rows}</div>`;
+      <div class="sp-total"><div class="num" id="revNum">${num(spTotal + adp)}</div><div class="unit">원 · ${esc(m.label)} 총 수익</div></div>
+      <div class="rev-split">협찬 <b id="revSp">${num(spTotal)}원</b> + 애드포스트 <b id="revAdp">${num(adp)}원</b></div>
+      <div class="adp-row">
+        <span class="adp-k">애드포스트</span>
+        <label class="amt-edit"><input class="amt-in" id="adpIn" type="text" inputmode="numeric" autocomplete="off" value="${adp ? num(adp) : ''}" placeholder="정산 금액" aria-label="애드포스트 정산 금액"><i>원</i></label>
+        <a class="btn xs ghost adp-go" href="https://adpost.naver.com/" target="_blank" rel="noopener noreferrer">바로가기 ↗</a>
+      </div>
+      <div class="sp-list2">${rows}</div>
+      <div class="mini-note">${esc(m.caption)} · 금액 칸은 직접 고쳐서 저장돼요(이 폰)</div>`;
+
+    const sync = () => {
+      const s = sumSp(), a2 = adpostOf(cur);
+      const n = $('#revNum'), sp = $('#revSp'), ad = $('#revAdp');
+      if (n) n.textContent = num(s + a2);
+      if (sp) sp.textContent = num(s) + '원';
+      if (ad) ad.textContent = num(a2) + '원';
+    };
     $$('#spMonthSeg button').forEach(b => b.addEventListener('click', e => {
       e.preventDefault(); spMonth = b.dataset.spm; renderHomeSponsor();
     }));
+    const digits = v => Number(String(v == null ? '' : v).replace(/[^0-9]/g, '')) || 0;
+    $$('[data-amt]', el).forEach(inp => {
+      const key = inp.dataset.amt;
+      inp.addEventListener('input', () => {
+        const o = spOverrides();
+        o[key] = digits(inp.value);
+        LS.set('spAmt', o);
+        sync();
+      });
+      inp.addEventListener('change', () => {
+        const v = digits(inp.value);
+        inp.value = v ? num(v) : '';
+        const o = spOverrides(); o[key] = v; LS.set('spAmt', o);
+        sync();
+      });
+    });
+    const adpIn = $('#adpIn', el);
+    if (adpIn) {
+      adpIn.addEventListener('input', () => { setAdpost(cur, digits(adpIn.value)); sync(); });
+      adpIn.addEventListener('change', () => {
+        const v = digits(adpIn.value);
+        adpIn.value = v ? num(v) : '';
+        setAdpost(cur, v); sync();
+        const mc = $('#monthCard');
+        if (mc && mc.innerHTML) renderMonthCard();
+      });
+    }
   }
 
   /* ── 발표 · 마감 임박 / 확정 방문 ── */
@@ -2231,6 +2303,12 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
     openPublishDoneSheet(q);
   }
 
+  /* 발행 완료 시트용 스레드 글 1개 — 이미 써 둔 본문이 있으면 그걸, 없으면 소재로 바로 생성 */
+  function threadOnce(q) {
+    if (q && q.thread) return q.thread;
+    return chatterDrafts(q || {}).a;
+  }
+
   function openPublishDoneSheet(q) {
     const d = dayInfo();
     openSheet('✅ 발행 완료!', `
@@ -2238,26 +2316,19 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
         <div class="dh-t">${esc(q.title)}</div>
         <div class="dh-m">대기열에서 뺐어요 · 1일 1블로그 <b>D+${d.streak}</b> · 남은 대기 ${queueOpen().length}편</div>
       </div>
-      <div class="sec-label" style="margin-top:16px">이어서 할 일</div>
-      <div class="btn-row">
-        <button class="btn point" data-doneact="thread" data-q="${q.id}">🧵 스레드 복사</button>
-        <button class="btn ghost" data-doneact="clip" data-q="${q.id}" ${q.clip ? '' : 'disabled'} style="flex:0 0 106px">🎬 클립 대본</button>
+      <div class="sec-label" style="margin-top:16px">스레드 글</div>
+      <textarea class="textarea" id="chA" style="min-height:124px;font-size:13px" spellcheck="false">${esc(threadOnce(q))}</textarea>
+      <div class="btn-row" style="margin-top:6px">
+        <button class="btn point" data-doneact="copyThread" data-q="${q.id}">복사</button>
+        ${q.clip ? `<button class="btn ghost" data-doneact="clip" data-q="${q.id}" style="flex:0 0 108px">🎬 클립 대본</button>` : ''}
       </div>
-      <p class="help">스레드는 본문과 첫 댓글을 한 번에 복사해요. 본문엔 링크를 빼고 첫 댓글에 글 주소를 넣어 주세요.</p>
+      <p class="help">본문에는 링크를 빼고, 첫 댓글에 글 주소를 넣는 방식이에요.</p>
       <div class="field" style="margin-top:14px"><label>발행한 글 주소 (선택)</label>
         <div class="inline">
           <input class="input" id="doneUrl" placeholder="https://m.blog.naver.com/chan0_0u/..." value="${esc(q.url || '')}">
           <button class="btn soft" data-doneact="saveUrl" data-q="${q.id}" style="flex:0 0 62px">저장</button>
         </div>
       </div>
-      <div class="sec-label" style="margin-top:16px">스친들과 이야기할 스레드 수다글</div>
-      <textarea class="textarea" id="chA" style="min-height:104px;font-size:13px" spellcheck="false">${esc(chatterDrafts(q).a)}</textarea>
-      <div class="btn-row" style="margin-top:6px">
-        <button class="btn soft" data-chatact="copyA">수다형 복사</button>
-        <button class="btn ghost" data-chatact="more" data-q="${q.id}" style="flex:0 0 92px">질문형도</button>
-      </div>
-      <button class="btn ghost block" style="margin-top:8px" data-chatact="ask" data-q="${q.id}">감자에게 최신 스레드 레퍼런스 포함 요청 복사</button>
-      <p class="help">본문에는 링크를 빼고, 첫 댓글에 글 주소를 넣는 방식이에요.</p>
       <button class="btn ghost block" data-doneact="undo" data-q="${q.id}" style="margin-top:10px">되돌리기 (대기열로)</button>`);
   }
 
@@ -2610,6 +2681,12 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
           return;
         }
         const p = postById(id);
+        if (act === 'copyThread') {
+          const ta = $('#chA');
+          const text = ta && ta.value ? ta.value : threadOnce(p || queueAll().find(x => x.id === id) || {});
+          copyText(text).then(ok => ok && toast('스레드 글을 복사했어요', 2200));
+          return;
+        }
         if (act === 'thread') {
           if (!p) { toast('스레드 문구를 찾지 못했어요'); return; }
           const text = [p.thread || '', firstComment(p)].filter(Boolean).join('\n\n');
