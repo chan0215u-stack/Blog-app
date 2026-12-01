@@ -712,8 +712,19 @@
       schedule();
     });
 
-    $('#saveOne').addEventListener('click', function () { saveCards([idx]); });
-    $('#saveAll').addEventListener('click', function () {
+    /* 미리보기를 누르면 크게 보기(길게 눌러 저장) */
+    preview.addEventListener('click', function () {
+      if (busy) return;
+      var card = state.cards[idx];
+      busy = true;
+      loadImg(card).then(function (img) { return makePNG(card, idx, img); }).then(function (blob) {
+        showViewer([new File([blob], 'card-' + pad(idx + 1) + '.png', { type: 'image/png' })]);
+      }).catch(function (e) {
+        toast('크게 보기를 열지 못했어요. ' + ((e && e.message) || ''));
+      }).then(function () { busy = false; });
+    });
+
+    $('#saveOne').addEventListener('click', function () { saveCards([idx]); });    $('#saveAll').addEventListener('click', function () {
       var all = state.cards.map(function (_, i) { return i; });
       saveCards(all);
     });

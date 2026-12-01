@@ -280,7 +280,7 @@
     var us = Math.round(ns * unitRatio);
     var uw = 0;
     if (unit) { ctx.font = font(us, '400', unitFamily); uw = ctx.measureText(unit).width; }
-    var total = nw + (unit ? Math.round(ns * 0.22) + uw : 0);
+    var total = nw + (unit ? Math.round(ns * 0.34) + uw : 0);
     if (total > maxW) {
       var k = maxW / total;
       ns = Math.round(ns * k);
@@ -288,7 +288,7 @@
       nw = ctx.measureText(num).width;
       us = Math.max(20, Math.round(us * k));
     }
-    return { size: ns, width: nw, unitSize: us, unitWidth: uw, gap: Math.round(ns * 0.22), totalHeight: ns * 1.06 };
+    return { size: ns, width: nw, unitSize: us, unitWidth: uw, gap: Math.round(ns * 0.34), totalHeight: ns * 1.06 };
   }
 
   /* ───────── 1. 노트 · 펜선 ───────── */
@@ -361,7 +361,7 @@
     if (c.num && plan.num) {
       var ny = plan.numTop == null ? contentTop : plan.numTop;
       sketchCircle(ctx, M + plan.num.width / 2, ny + plan.num.size * 0.5,
-        plan.num.width / 2 + 30, plan.num.size * 0.54,
+        plan.num.width / 2 + 26, plan.num.size * 0.54,
         { rnd: r, jit: 2.4, width: 2.6, alpha: 0.42 });
       ctx.font = font(plan.num.size, '700', F.batang);
       ctx.fillStyle = INK;
@@ -582,7 +582,7 @@
     g.addColorStop(0, 'rgba(12,11,9,.30)');
     g.addColorStop(0.26, 'rgba(12,11,9,.04)');
     g.addColorStop(0.5, 'rgba(12,11,9,.16)');
-    g.addColorStop(0.76, 'rgba(12,11,9,.62)');
+    g.addColorStop(0.76, 'rgba(10,9,7,.68)');
     g.addColorStop(1, 'rgba(10,9,8,.9)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
@@ -594,7 +594,7 @@
     drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', F.sans, 1.6, 'rgba(255,255,255,.6)', 'right');
 
     var bottom = brandY - 48;
-    var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '700', F.sans);
+    var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '900', F.sans);
     clipFit(tf, 3);
     var titleH = tf.lines.length ? tf.h : 0;
     var titleTop = bottom - titleH;
@@ -652,7 +652,7 @@
     }
     var gap = bf ? 44 : 0;
     var total = tf.h + gap + (bf ? bf.h : 0);
-    var top = Math.max(300, 486 - total / 2);
+    var top = Math.max(300, 528 - total / 2);
 
     drawFit(ctx, tf, M, top, INK);
     if (bf && bf.h) {

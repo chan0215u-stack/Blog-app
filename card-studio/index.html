@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Gaegu:wght@400;700&family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&family=Inter:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261201-3">
+<link rel="stylesheet" href="css/app.css?v=20261201-4">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FAF8F3'/%3E%3Cpath d='M5 24 L13 8 L20 21 L27 12' fill='none' stroke='%23232019' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(String(e.message||e))});window.addEventListener('unhandledrejection',function(e){window.__errs.push('promise:'+((e.reason&&e.reason.message)||e.reason))});</script>
 </head>
@@ -30,7 +30,7 @@
 <main>
   <section class="stage">
     <div class="canvas-wrap">
-      <canvas id="preview" width="1080" height="1080" aria-label="카드 미리보기"></canvas>
+      <canvas id="preview" width="1080" height="1080" role="button" tabindex="0" aria-label="카드 미리보기, 누르면 크게 보기"></canvas>
     </div>
     <div class="stage-bar">
       <button id="prevCard" class="nav-btn" type="button" aria-label="이전 장">←</button>
@@ -139,7 +139,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="js/render.js?v=20261201-3"></script>
-<script src="js/app.js?v=20261201-3"></script>
+<script src="js/render.js?v=20261201-4"></script>
+<script src="js/app.js?v=20261201-4"></script>
 </body>
 </html>

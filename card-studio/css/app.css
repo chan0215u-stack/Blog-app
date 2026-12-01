@@ -51,7 +51,7 @@ canvas{display:block}
 #preview{
   width:min(100%, 38vh, 354px);height:auto;
   border:1px solid rgba(32,30,26,.14);
-  background:#FFFFFF;
+  background:#FFFFFF;cursor:zoom-in;
 }
 .stage-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 0 8px}
 .nav-btn{width:48px;height:34px;color:var(--ink-2);font-size:15px;letter-spacing:.02em}
