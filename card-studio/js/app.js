@@ -118,9 +118,9 @@
       '700 96px "Gowun Batang"', '400 40px "Gowun Batang"',
       '400 40px "Gowun Dodum"',
       '400 30px "Gaegu"', '700 30px "Gaegu"',
-      '400 40px "Noto Serif KR"', '700 80px "Noto Serif KR"', '900 90px "Noto Serif KR"',
-      '300 32px "Noto Sans KR"', '400 32px "Noto Sans KR"', '500 32px "Noto Sans KR"',
-      '600 34px "Noto Sans KR"', '700 46px "Noto Sans KR"', '700 94px "Noto Sans KR"', '900 94px "Noto Sans KR"',
+      '400 40px "Nanum Myeongjo"', '700 86px "Nanum Myeongjo"',
+      '400 32px "IBM Plex Sans KR"', '500 32px "IBM Plex Sans KR"',
+      '600 34px "IBM Plex Sans KR"', '700 50px "IBM Plex Sans KR"', '700 94px "IBM Plex Sans KR"',
       '700 100px "Inter"', '800 100px "Inter"'
     ];
     return Promise.all(specs.map(function (s) {

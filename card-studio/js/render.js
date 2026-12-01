@@ -9,9 +9,9 @@
 
   var F = {
     batang: '"Gowun Batang", "AppleMyungjo", "Nanum Myeongjo", serif',
-    serif: '"Noto Serif KR", "AppleMyungjo", serif',
+    serif: '"Nanum Myeongjo", "AppleMyungjo", serif',
     dodum: '"Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
-    sans: '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
+    sans: '"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
     hand: '"Gaegu", "Nanum Pen Script", "Segoe Script", cursive',
     num: '"Inter", "Helvetica Neue", Arial, sans-serif'
   };
@@ -260,16 +260,14 @@
     if (!text) return 0;
     ctx.font = font(size, weight, family);
     ctx.fillStyle = color || INK;
-    var chars = String(text).split('');
-    var widths = chars.map(function (c) { return ctx.measureText(c).width; });
-    var total = widths.reduce(function (a, b) { return a + b; }, 0) + track * (chars.length - 1);
-    var xx = align === 'right' ? x - total : (align === 'center' ? x - total / 2 : x);
-    ctx.textAlign = 'left';
-    for (var i = 0; i < chars.length; i++) {
-      ctx.fillText(chars[i], xx, y);
-      xx += widths[i] + track;
-    }
-    return total;
+    var prevAlign = ctx.textAlign;
+    ctx.textAlign = align || 'left';
+    var supported = ('letterSpacing' in ctx);
+    if (supported) ctx.letterSpacing = Math.max(0, track) + 'px';
+    ctx.fillText(text, x, y);
+    if (supported) ctx.letterSpacing = '0px';
+    ctx.textAlign = prevAlign;
+    return 0;
   }
 
   /* 숫자 한 덩어리(숫자 + 단위)의 폭·높이 계산 */
@@ -594,7 +592,7 @@
     drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', F.sans, 1.6, 'rgba(255,255,255,.6)', 'right');
 
     var bottom = brandY - 48;
-    var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '900', F.sans);
+    var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '700', F.sans);
     clipFit(tf, 3);
     var titleH = tf.lines.length ? tf.h : 0;
     var titleTop = bottom - titleH;
