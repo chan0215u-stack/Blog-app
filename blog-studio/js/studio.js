@@ -1130,14 +1130,20 @@ window.CS_STUDIO = (function () {
   /* 공유 시트는 '탭' 안에서 바로 열려야 해서(아이폰은 미루면 막혀요) PNG를 미리 만들어 둬요 */
   const pngCache = new WeakMap();
   const pngTimer = new WeakMap();
+  const pngGen = new WeakMap();
   function primePng(cv, delay) {
     if (!cv || !cv.toBlob) return;
     clearTimeout(pngTimer.get(cv));
     pngTimer.set(cv, setTimeout(() => {
-      try { cv.toBlob(b => { if (b) pngCache.set(cv, b); }, 'image/png'); } catch (e) {}
+      const g = pngGen.get(cv) || 0;
+      try { cv.toBlob(b => { if (b && (pngGen.get(cv) || 0) === g) pngCache.set(cv, b); }, 'image/png'); } catch (e) {}
     }, delay == null ? 160 : delay));
   }
-  function dropPng(cv) { pngCache.delete(cv); }
+  /* 글이 바뀌면 캐시를 버려요 — 글자 몇 개 고치고 바로 저장해도 지금 화면 그대로 저장되게 */
+  function dropPng(cv) {
+    pngGen.set(cv, (pngGen.get(cv) || 0) + 1);
+    pngCache.delete(cv);
+  }
 
   function toFile(blob, name) { return new File([blob], name, { type: 'image/png' }); }
   function canShareFiles(files) {
