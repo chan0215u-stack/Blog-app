@@ -13,12 +13,13 @@
 </head>
 <body>
 <div class="wrap">
-  <iframe id="app" src="./index.html?debug=1"></iframe>
+  <iframe id="app"></iframe>
   <pre id="out">loading…</pre>
 </div>
 <script>
 (function(){
   var f=document.getElementById('app'), out=document.getElementById('out');
+  f.src='./index.html?debug=1&t='+Date.now();
   function tick(){
     try{
       var w=f.contentWindow, d=f.contentDocument;
