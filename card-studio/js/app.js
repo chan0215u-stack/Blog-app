@@ -277,6 +277,7 @@
     var card = state.cards[idx];
     if (!card) return;
     $('#fBrand').value = state.brand || '';
+    $('#fDate').value = state.date || '';
     $('#fEyebrow').value = card.eyebrow || '';
     $('#fTitle').value = card.title || '';
     $('#fBody').value = card.body || '';
@@ -788,7 +789,7 @@
   function sig(card) {
     return [card.id, card.template, card.eyebrow, card.title, card.body, card.num, card.unit,
       (card.table || []).map(function (r) { return r.k + '\u0001' + r.v; }).join('\u0002'),
-      card.doodle, (card.photo || '').length, state.brand, state.cards.length,
+      card.doodle, (card.photo || '').length, state.brand, state.cards.length, state.date,
       card.font || 'auto', card.colorTitle || '', card.colorBody || '', card.colorPoint || '',
       card.bg || 'auto', card.bgColor || ''].join('\u0003');
   }
@@ -915,6 +916,12 @@
     $('#fBrand').addEventListener('input', function (e) {
       state.brand = e.target.value;
       $$('.preset').forEach(function (b) { b.classList.toggle('on', b.dataset.brand === state.brand); });
+      saveSoon();
+      schedule();
+    });
+
+    $('#fDate').addEventListener('input', function (e) {
+      state.date = e.target.value;
       saveSoon();
       schedule();
     });
