@@ -1948,7 +1948,9 @@ ${factRule}
     const kw = q.kw || String(q.title || '').split(',')[0] || '이 글';
     const body = q.body || '';
     const facts = body.split('\n').map(t => t.trim())
-      .filter(l => l.length >= 8 && l.length <= 58 && /[0-9]/.test(l) && l.indexOf('|') < 0)
+      .filter(l => l.length >= 10 && l.length <= 58 && l.indexOf('|') < 0)
+      .filter(l => !/^[0-9]+[.)]\s/.test(l) && !/^(Q|A)\s*[.)]/.test(l))
+      .filter(l => /[0-9]/.test(l) && /(원|명|%|개|일|자|분|초|회|차|위|배|년|월|도|점)/.test(l))
       .slice(0, 2);
     const askBy = {
       info: '올해 챙기실 분 있나요?', fit: '이 조합 어떠세요?', food: '가보신 분 계세요?',
