@@ -1,11 +1,39 @@
 /* card-studio — render.js
    1080 × 1080 카드 렌더러. 화면 미리보기·썸네일·PNG 내보내기가 모두 이 함수 하나를 쓴다.
-   원칙: 겹치지 않는다(블록을 위에서 아래로 쌓고, 넘치면 글자를 줄이고 자른다). */
+   원칙: 겹치지 않는다(블록을 위에서 아래로 쌓고, 넘치면 글자를 줄이고 자른다).
+   글씨체·글자색·배경은 카드마다 지정할 수 있고, 지정이 없으면 템플릿 기본을 쓴다. */
 (function (global) {
   'use strict';
 
   var W = 1080, H = 1080;
   var INK = '#232019', INK_SOFT = '#4B4438', PAPER = '#FAF8F3';
+
+  /* ───────── 글씨체 ─────────
+     css: 캔버스에 넘길 font-family 스택 (null 이면 템플릿 기본)
+     family: document.fonts.load 에 넘길 패밀리 이름
+     wT / wB: 제목 / 본문에 쓸 굵기 (한 굵기만 있는 폰트는 400 으로 둬서 가짜 굵기 방지)
+     sizeK: em 대비 작게 그려지는 폰트 보정 배율 */
+  var FONTS = {
+    auto:          { name: '템플릿 기본', note: '장마다 원래 글씨', css: null },
+    pretendard:    { name: '프리텐다드', note: '깔끔한 라인 고딕', css: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif', family: 'Pretendard Variable', wT: '700', wB: '400', sizeK: 1 },
+    notosans:      { name: '본고딕', note: '무난한 본문 고딕', css: '"Noto Sans KR", "Apple SD Gothic Neo", sans-serif', family: 'Noto Sans KR', wT: '700', wB: '400', sizeK: 1 },
+    notoserif:     { name: '본명조', note: '단정한 명조', css: '"Noto Serif KR", "AppleMyungjo", serif', family: 'Noto Serif KR', wT: '700', wB: '400', sizeK: 1 },
+    gowunbatang:   { name: '고운바탕', note: '부드러운 바탕', css: '"Gowun Batang", "AppleMyungjo", serif', family: 'Gowun Batang', wT: '700', wB: '400', sizeK: 1 },
+    gowundodum:    { name: '고운돋움', note: '동글동글 고딕', css: '"Gowun Dodum", "Apple SD Gothic Neo", sans-serif', family: 'Gowun Dodum', wT: '400', wB: '400', sizeK: 1.02 },
+    maruburi:      { name: '마루부리', note: '네이버 바탕 계열', css: '"MaruBuri", "AppleMyungjo", serif', family: 'MaruBuri', wT: '700', wB: '400', sizeK: 1 },
+    nanummyeongjo: { name: '나눔명조', note: '클래식한 명조', css: '"Nanum Myeongjo", "AppleMyungjo", serif', family: 'Nanum Myeongjo', wT: '800', wB: '400', sizeK: 1 },
+    gmkt:          { name: '지마켓 산스', note: '광고 느낌 산스', css: '"GmarketSans", "Apple SD Gothic Neo", sans-serif', family: 'GmarketSans', wT: '700', wB: '500', sizeK: 1 },
+    ibmplex:       { name: 'IBM 플렉스', note: '정돈된 영문 겸용', css: '"IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif', family: 'IBM Plex Sans KR', wT: '600', wB: '400', sizeK: 1 },
+    nanumpen:      { name: '나눔손글씨 펜', note: '가벼운 손글씨', css: '"Nanum Pen Script", "Apple SD Gothic Neo", cursive', family: 'Nanum Pen Script', wT: '400', wB: '400', sizeK: 1.34 },
+    poorstory:     { name: '푸어스토리', note: '삐뚤빼뚤 손글씨', css: '"Poor Story", "Apple SD Gothic Neo", cursive', family: 'Poor Story', wT: '400', wB: '400', sizeK: 1.12 },
+    blackhan:      { name: '블랙 한산스', note: '두꺼운 타이틀', css: '"Black Han Sans", "Apple SD Gothic Neo", sans-serif', family: 'Black Han Sans', wT: '400', wB: '400', sizeK: 1 },
+    jua:           { name: '주아', note: '동글동글 제목', css: 'Jua, "Apple SD Gothic Neo", sans-serif', family: 'Jua', wT: '400', wB: '400', sizeK: 1.04 },
+    wildgag:       { name: '와일드각', note: '각진 장식체', css: '"WILDgag", "Apple SD Gothic Neo", sans-serif', family: 'WILDgag', wT: '400', wB: '400', sizeK: 1 },
+    chosungu:      { name: '조선굴림', note: '조선일보 굴림', css: '"ChosunGu", "Apple SD Gothic Neo", sans-serif', family: 'ChosunGu', wT: '400', wB: '400', sizeK: 1 },
+    kkubulim:      { name: '꾸불림체', note: '배민 꾸불꾸불', css: '"KkuBulLim", "Apple SD Gothic Neo", cursive', family: 'KkuBulLim', wT: '400', wB: '400', sizeK: 1.04 }
+  };
+  var FONT_ORDER = ['auto', 'pretendard', 'notosans', 'notoserif', 'gowunbatang', 'gowundodum', 'maruburi',
+    'nanummyeongjo', 'gmkt', 'ibmplex', 'nanumpen', 'poorstory', 'blackhan', 'jua', 'wildgag', 'chosungu', 'kkubulim'];
 
   var F = {
     batang: '"Gowun Batang", "AppleMyungjo", "Nanum Myeongjo", serif',
@@ -15,6 +43,59 @@
     hand: '"Poor Story", "Apple SD Gothic Neo", cursive',
     num: '"Inter", "Helvetica Neue", Arial, sans-serif'
   };
+
+  /* 템플릿이 기본으로 쓰는 폰트(미리 받아 둘 목록) */
+  var TEMPLATE_FONTS = {
+    note: [['Gowun Batang', '400'], ['Gowun Batang', '700'], ['Gowun Dodum', '400'], ['Poor Story', '400']],
+    magazine: [['Nanum Myeongjo', '400'], ['Nanum Myeongjo', '700'], ['IBM Plex Sans KR', '400'], ['IBM Plex Sans KR', '500']],
+    fintech: [['IBM Plex Sans KR', '400'], ['IBM Plex Sans KR', '500'], ['IBM Plex Sans KR', '600'], ['IBM Plex Sans KR', '700'], ['Inter', '400'], ['Inter', '700']],
+    photo: [['Gowun Batang', '700'], ['Gowun Dodum', '400'], ['IBM Plex Sans KR', '400'], ['IBM Plex Sans KR', '500'], ['IBM Plex Sans KR', '700']]
+  };
+
+  /* ───────── 배경 ───────── */
+  var BACKGROUNDS = [
+    { id: 'auto', name: '템플릿 기본', sw: 'linear-gradient(140deg,#FAF8F3,#EDE6D7)' },
+    { id: 'forest', name: '포레스트 그레인', img: 'assets/bg-forest.jpg', dark: true, scrim: 0.14,
+      sw: 'linear-gradient(140deg,#4F7A48,#2A3226 60%,#8C8B72)' },
+    { id: 'slate', name: '슬레이트 오라', img: 'assets/bg-slate.jpg', dark: true, scrim: 0.10,
+      sw: 'linear-gradient(140deg,#8DA5A6,#7E9A9E 60%,#A9BEBB)' },
+    { id: 'butter', name: '버터 오라', img: 'assets/bg-butter.jpg', dark: false, scrim: 0.04,
+      sw: 'linear-gradient(140deg,#F3EDC9,#E6E2C8 55%,#C9C7B6)' },
+    { id: 'linen', name: '린넨 별밤', img: 'assets/bg-linen.jpg', dark: true, scrim: 0.10,
+      sw: 'linear-gradient(140deg,#4A322C,#2E1E1B 60%,#8FA9D8)' },
+    { id: 'white', name: '빈 화이트', fill: '#FFFFFF', sw: '#FFFFFF' },
+    { id: 'cream', name: '미색 종이', fill: '#FBF6EB', sw: '#FBF6EB' },
+    { id: 'grid', name: '모눈노트', fill: '#FDFBF3', grid: true,
+      sw: 'linear-gradient(#E5DFD0 1px, transparent 1px) 0 0/9px 9px, linear-gradient(90deg,#E5DFD0 1px, transparent 1px) 0 0/9px 9px, #FDFBF3' },
+    { id: 'kraft', name: '크라프트지', fill: '#CBA97B', speckle: true, kraft: true,
+      sw: 'radial-gradient(#B08E60 1.2px, transparent 1.3px) 0 0/6px 6px, #CBA97B' },
+    { id: 'charcoal', name: '딥 차콜', fill: '#262725', dark: true,
+      sw: 'linear-gradient(150deg,#302F2C,#1C1D1B)' },
+    { id: 'navy', name: '딥 네이비', fill: '#1B2432', dark: true,
+      sw: 'linear-gradient(150deg,#22304A,#151C27)' },
+    { id: 'sunset', name: '선셋', grad: ['#F9DFCE', '#FBF0E3', '#F3F6F3'],
+      sw: 'linear-gradient(150deg,#F9DFCE,#FBF0E3 52%,#F3F6F3)' },
+    { id: 'lavender', name: '라벤더', grad: ['#E7E3F2', '#E4ECF5', '#F6F4EF'],
+      sw: 'linear-gradient(150deg,#E7E3F2,#E4ECF5 52%,#F6F4EF)' },
+    { id: 'sage', name: '세이지', grad: ['#DFE7D9', '#EEF1E4', '#FAF7EE'],
+      sw: 'linear-gradient(150deg,#DFE7D9,#EEF1E4 52%,#FAF7EE)' },
+    { id: 'dots', name: '도트', fill: '#FBF8F1', dots: true,
+      sw: 'radial-gradient(#D8D1C0 1.3px, transparent 1.4px) 0 0/8px 8px, #FBF8F1' },
+    { id: 'speckle', name: '스톤', fill: '#F0EBE1', speckle: true,
+      sw: 'radial-gradient(#DED6C5 1.2px, transparent 1.3px) 0 0/5px 5px, #F0EBE1' },
+    { id: 'dark', name: '다크', fill: '#191816', dark: true, sw: '#191816' },
+    { id: 'photo', name: '내 사진', photo: true,
+      sw: 'linear-gradient(135deg,#CFC7B8,#8B8474)' }
+  ];
+  var BG_MAP = {};
+  BACKGROUNDS.forEach(function (b) { BG_MAP[b.id] = b; });
+
+  /* 배경 이미지(정적 파일) 캐시 — app.js 가 setBgImages 로 넣어 준다 */
+  var bgImages = {};
+  function setBgImages(map) { bgImages = map || {}; }
+  function imagePresets() {
+    return BACKGROUNDS.filter(function (b) { return !!b.img; });
+  }
 
   var TEMPLATES = [
     { id: 'note', name: '노트 · 펜선', desc: '미색 종이에 얇은 검정 펜선. 기본' },
@@ -64,6 +145,197 @@
     }
     grain = c;
     return c;
+  }
+
+  function hexToRgb(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (h.length !== 6 || /[^0-9a-f]/i.test(h)) return { r: 255, g: 255, b: 255 };
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+  }
+
+  function isDarkHex(hex) {
+    var c = hexToRgb(hex);
+    return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255 < 0.55;
+  }
+
+  function rgba(hex, a) {
+    var c = hexToRgb(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+  }
+
+  /* ───────── 배경 그리기 ───────── */
+
+  function drawCover(ctx, img) {
+    var s = Math.max(W / img.width, H / img.height);
+    var dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(12,11,9,.30)');
+    g.addColorStop(0.26, 'rgba(12,11,9,.04)');
+    g.addColorStop(0.5, 'rgba(12,11,9,.16)');
+    g.addColorStop(0.76, 'rgba(10,9,7,.66)');
+    g.addColorStop(1, 'rgba(10,9,8,.9)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawCoverFlat(ctx, img) {
+    var s = Math.max(W / img.width, H / img.height);
+    var dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+
+  function drawDots(ctx, hex) {
+    var r = rng(77);
+    ctx.fillStyle = rgba(hex, 0.16);
+    for (var y = 26; y < H; y += 34) {
+      for (var x = 26 + ((y / 34) % 2 ? 17 : 0); x < W; x += 34) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.1 + r() * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawSpeckle(ctx, dark) {
+    var r = rng(941);
+    for (var i = 0; i < 5200; i++) {
+      var a = 0.03 + r() * 0.07;
+      ctx.fillStyle = dark ? 'rgba(60,45,28,' + a.toFixed(3) + ')' : 'rgba(120,106,78,' + a.toFixed(3) + ')';
+      var s = 0.8 + r() * 2.2;
+      ctx.fillRect(r() * W, r() * H, s, s);
+    }
+    for (var j = 0; j < 120; j++) {
+      var x = r() * W, y = r() * H, len = 24 + r() * 120;
+      ctx.strokeStyle = dark ? 'rgba(80,60,38,.05)' : 'rgba(120,106,78,.05)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len * (r() - 0.5), y + len * (r() - 0.5) * 0.3);
+      ctx.stroke();
+    }
+  }
+
+  function drawGrid(ctx, hex) {
+    ctx.strokeStyle = rgba(hex, 0.1);
+    ctx.lineWidth = 1;
+    for (var x = 54; x < W; x += 54) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
+    }
+    for (var y = 54; y < H; y += 54) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke();
+    }
+  }
+
+  function resolveBg(card) {
+    var id = card.bg || 'auto';
+    if (id === 'custom') id = card.bgColor || '#FFFFFF';
+    if (id === 'photo' && !card.photo) id = 'auto';
+    if (String(id).charAt(0) === '#') {
+      return { id: id, hex: id, fill: id, dark: isDarkHex(id), custom: true };
+    }
+    return BG_MAP[id] || BG_MAP.auto;
+  }
+
+  /* 템플릿 기본 배경도 여기서 칠한다. 사진 풀블리드는 renderPhoto 가 직접 그린다. */
+  function paintBg(ctx, bg, tpl, img) {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+
+    if (bg.id === 'auto') {
+      if (tpl === 'magazine') { ctx.fillStyle = '#FDFCF9'; ctx.fillRect(0, 0, W, H); return; }
+      if (tpl === 'fintech') return;
+      if (tpl === 'photo') {
+        if (img) { drawCover(ctx, img); return; }
+        ctx.fillStyle = '#EFE7D8'; ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(paperTexture(), 0, 0, W, H);
+        return;
+      }
+      ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(paperTexture(), 0, 0, W, H);
+      return;
+    }
+
+    if (bg.photo) {
+      if (img) { drawCover(ctx, img); return; }
+      ctx.fillStyle = '#F1EADC'; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(paperTexture(), 0, 0, W, H);
+      return;
+    }
+
+    if (bg.img) {
+      var bi = bgImages[bg.id];
+      if (bi && bi.width) {
+        drawCoverFlat(ctx, bi);
+        if (bg.scrim) {
+          ctx.fillStyle = 'rgba(0,0,0,' + bg.scrim + ')';
+          ctx.fillRect(0, 0, W, H);
+        }
+        return;
+      }
+      ctx.fillStyle = bg.dark ? '#2A2B27' : '#EFE9DC';
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
+
+    if (bg.grad) {
+      var g = ctx.createLinearGradient(0, 0, W * 0.55, H);
+      g.addColorStop(0, bg.grad[0]);
+      g.addColorStop(0.52, bg.grad[1]);
+      g.addColorStop(1, bg.grad[2]);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
+
+    ctx.fillStyle = bg.fill;
+    ctx.fillRect(0, 0, W, H);
+    if (bg.dots) drawDots(ctx, bg.dark ? '#FFFFFF' : '#5C5445');
+    if (bg.grid) drawGrid(ctx, bg.dark ? '#FFFFFF' : '#6B6152');
+    if (bg.speckle) drawSpeckle(ctx, !!bg.kraft);
+    if (bg.kraft) {
+      var v = ctx.createLinearGradient(0, 0, W * 0.4, H);
+      v.addColorStop(0, 'rgba(255,255,255,.10)');
+      v.addColorStop(0.6, 'rgba(120,90,50,.06)');
+      v.addColorStop(1, 'rgba(90,65,35,.12)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  /* ───────── 색 결정 ───────── */
+
+  var DEFAULT_PAL = {
+    note: { ink: INK, soft: INK_SOFT, mute: 'rgba(35,32,25,.52)', line: 'rgba(35,32,25,.18)', frame: 'rgba(35,32,25,.34)', point: INK },
+    magazine: { ink: '#1F1D19', soft: '#33312B', mute: '#7C7870', line: 'rgba(35,32,25,.18)', frame: 'rgba(35,32,25,.35)', point: '#1F1D19' },
+    fintech: { ink: '#0F0F0E', soft: '#5E5E58', mute: '#9A9A94', line: 'rgba(15,15,14,.12)', frame: 'rgba(15,15,14,.22)', point: '#0F0F0E' },
+    photo: { ink: '#232019', soft: INK_SOFT, mute: 'rgba(35,32,25,.5)', line: 'rgba(35,32,25,.2)', frame: 'rgba(35,32,25,.24)', point: '#232019' }
+  };
+  var DARK_PAL = { ink: '#FFFFFF', soft: 'rgba(255,255,255,.8)', mute: 'rgba(255,255,255,.6)', line: 'rgba(255,255,255,.22)', frame: 'rgba(255,255,255,.32)', point: '#FFFFFF' };
+
+  function paletteOf(card, hasImg) {
+    var bg = resolveBg(card);
+    var tpl = card.template || 'note';
+    var dark = !!bg.dark || (bg.id === 'auto' && tpl === 'photo' && hasImg);
+    var d;
+    if (dark) d = DARK_PAL;
+    else if (bg.id === 'auto') d = DEFAULT_PAL[tpl] || DEFAULT_PAL.note;
+    else {
+      d = { ink: INK, soft: INK_SOFT, mute: 'rgba(35,32,25,.55)', line: 'rgba(35,32,25,.18)', frame: 'rgba(35,32,25,.32)', point: INK };
+    }
+    return {
+      bg: bg,
+      tpl: tpl,
+      dark: dark,
+      ink: card.colorTitle || d.ink,
+      soft: card.colorBody || d.soft,
+      point: card.colorPoint || d.point,
+      eyebrow: card.colorPoint || d.mute,
+      mute: d.mute,
+      line: d.line,
+      frame: d.frame
+    };
   }
 
   /* ───────── 손그림 펜선 ───────── */
@@ -152,10 +424,11 @@
 
   var DOODLE_KEYS = ['none', 'house', 'key', 'star', 'check', 'arrow', 'heart', 'pin', 'book', 'coin', 'bulb'];
 
-  function drawDoodle(ctx, name, x, y, size, seed) {
+  function drawDoodle(ctx, name, x, y, size, seed, color) {
     if (!name || name === 'none') return;
     var paths = DOODLES[name];
     if (!paths) return;
+    var col = color || INK;
     var k = size / 100;
     var r = rng((seed || 1) * 97 + 13);
     ctx.save();
@@ -163,19 +436,19 @@
     ctx.scale(k, k);
     paths.forEach(function (pts) {
       var closed = pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
-      strokeSketch(ctx, pts, { rnd: r, jit: 1.7 / k, width: 2.5 / k, alpha: 0.7, close: closed });
+      strokeSketch(ctx, pts, { rnd: r, jit: 1.7 / k, width: 2.5 / k, alpha: 0.7, close: closed, color: col });
     });
     if (name === 'key') {
       ctx.beginPath();
       ctx.arc(30, 50, 18, 0, Math.PI * 2);
       ctx.lineWidth = 2.2 / k;
-      ctx.strokeStyle = INK;
+      ctx.strokeStyle = col;
       ctx.globalAlpha = 0.7;
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
     if (name === 'coin') {
-      ctx.fillStyle = INK;
+      ctx.fillStyle = col;
       ctx.globalAlpha = 0.72;
       ctx.font = font(38, '700', F.hand);
       ctx.textAlign = 'center';
@@ -188,16 +461,25 @@
     ctx.restore();
   }
 
-  /* ───────── 텍스트 ───────── */
+  /* ───────── 텍스트 ─────────
+     줄바꿈 규칙: 사용자가 넣은 Enter 는 무조건 그 줄에서 끊고, 한 줄이 폭보다 길 때만 자동으로 접는다. */
 
   var CLOSE = '.,!?·:;)]}”’…%';
   var OPEN = '([{“‘';
 
+  function normText(text) {
+    return String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+  }
+
+  function countParas(text) {
+    return normText(text).split('\n').length;
+  }
+
   function wrapText(ctx, text, maxW) {
     var out = [];
-    String(text == null ? '' : text).split('\n').forEach(function (raw) {
+    normText(text).split('\n').forEach(function (raw) {
       var para = raw.replace(/\s+$/, '');
-      if (!para) { out.push(''); return; }
+      if (!para.trim()) { out.push(''); return; }
       var line = '';
       for (var i = 0; i < para.length; i++) {
         var ch = para.charAt(i);
@@ -220,26 +502,42 @@
     return out;
   }
 
-  function fitBlock(ctx, text, maxW, maxH, sizes, lineH, weight, family) {
+  function scaleSizes(sizes, k) {
+    if (!k || k === 1) return sizes;
+    return sizes.map(function (s) { return Math.round(s * k); });
+  }
+
+  /* opt: { minLines: 자동 줄바꿈 허용 줄 수, maxLines: 최대 줄 수, hardMax: 이 높이까지만 } */
+  function fitBlock(ctx, text, maxW, maxH, sizes, lineH, weight, family, opt) {
+    opt = opt || {};
+    var want = countParas(text);
+    var maxL = Math.max(1, Math.min(opt.maxLines || 99, Math.max(want, opt.minLines || 1)));
+    var cap = Math.min(opt.hardMax || maxH, H);
+    var minSize = sizes[sizes.length - 1];
+    var need = Math.min(want, maxL) * minSize * lineH;
+    var eff = Math.max(maxH, Math.min(need, cap));
     var res = null;
     for (var i = 0; i < sizes.length; i++) {
       var s = sizes[i];
       ctx.font = font(s, weight, family);
       var lines = wrapText(ctx, text, maxW);
       var lh = s * lineH;
-      res = { size: s, lines: lines, lh: lh, h: lines.length * lh, weight: weight, family: family, lineH: lineH };
-      if (res.h <= maxH) return res;
+      res = { size: s, lines: lines, lh: lh, h: lines.length * lh, weight: weight, family: family, lineH: lineH, maxLines: maxL };
+      if (res.h <= eff) return res;
     }
     return res;
   }
 
   function clipFit(fit, maxL) {
-    if (!fit || !fit.lines || fit.lines.length <= maxL) return fit;
-    var lines = fit.lines.slice(0, maxL);
-    var last = lines[maxL - 1].replace(/\s+$/, '');
-    lines[maxL - 1] = (last.length > 6 ? last.slice(0, last.length - 1) : last) + '…';
+    if (!fit || !fit.lines || !fit.lines.length) return fit;
+    var cap = maxL == null ? fit.maxLines : Math.min(maxL, fit.maxLines);
+    if (cap == null) cap = fit.lines.length;
+    if (!cap || fit.lines.length <= cap) return fit;
+    var lines = fit.lines.slice(0, cap);
+    var last = (lines[cap - 1] || '').replace(/\s+$/, '');
+    lines[cap - 1] = (last.length > 6 ? last.slice(0, last.length - 1) : last) + '…';
     fit.lines = lines;
-    fit.h = maxL * fit.lh;
+    fit.h = cap * fit.lh;
     return fit;
   }
 
@@ -270,7 +568,6 @@
     return 0;
   }
 
-  /* 숫자 한 덩어리(숫자 + 단위)의 폭·높이 계산 */
   function measureNum(ctx, num, unit, maxW, base, weight, family, unitFamily, unitRatio) {
     var ns = base;
     ctx.font = font(ns, weight, family);
@@ -289,45 +586,59 @@
     return { size: ns, width: nw, unitSize: us, unitWidth: uw, gap: Math.round(ns * 0.34), totalHeight: ns * 1.06 };
   }
 
+  /* 카드에 고른 글씨체를 반영한 폰트 묶음 */
+  function famOf(card) {
+    var f = FONTS[card.font] || FONTS.auto;
+    var k = f.sizeK || 1;
+    return {
+      key: card.font && FONTS[card.font] ? card.font : 'auto',
+      on: !!f.css,
+      title: f.css || null,
+      body: f.css || null,
+      wT: f.wT || '700',
+      wB: f.wB || '400',
+      k: k
+    };
+  }
+
   /* ───────── 1. 노트 · 펜선 ───────── */
 
-  function renderNote(ctx, c, m) {
+  function renderNote(ctx, c, m, p, fa) {
     var M = 96, CW = W - M * 2;
     var r = rng(1000 + m.index * 13);
-
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(paperTexture(), 0, 0, W, H);
+    var tFam = fa.title || F.batang, tW = fa.title ? fa.wT : '700';
+    var bFam = fa.body || F.dodum, bW = fa.body ? fa.wB : '400';
+    var hFam = fa.on ? bFam : F.hand;
 
     strokeSketch(ctx, [[46, 58], [1032, 50], [1026, 1032], [52, 1026]],
-      { close: true, rnd: r, jit: 1.0, width: 1.6, alpha: 0.34 });
+      { close: true, rnd: r, jit: 1.0, width: 1.6, alpha: 0.34, color: p.frame });
 
-    drawTracked(ctx, 'no.' + pad(m.index), M, 118, 34, '400', F.hand, 1.6, 'rgba(35,32,25,.55)');
-    if (m.date) drawTracked(ctx, m.date, W - M, 122, 30, '400', F.hand, 1.4, 'rgba(35,32,25,.38)', 'right');
+    drawTracked(ctx, 'no.' + pad(m.index), M, 118, 34, '400', hFam, 1.6, p.mute);
+    if (m.date) drawTracked(ctx, m.date, W - M, 122, 30, '400', hFam, 1.4, p.mute, 'right');
 
     var hasDoodle = c.doodle && c.doodle !== 'none';
-    if (hasDoodle) drawDoodle(ctx, c.doodle, W - M - 124, 138, 124, m.index * 5 + 1);
+    if (hasDoodle) drawDoodle(ctx, c.doodle, W - M - 124, 138, 124, m.index * 5 + 1, p.ink);
 
     var y = 196;
     if (c.eyebrow) {
-      drawTracked(ctx, c.eyebrow, M, y, 36, '400', F.hand, 1.8, 'rgba(35,32,25,.6)');
+      drawTracked(ctx, c.eyebrow, M, y, 36, '400', hFam, 1.8, p.eyebrow);
       y += 62;
     }
 
-    var tf = fitBlock(ctx, c.title || '', CW, 336, [96, 90, 84, 78, 72, 66, 60, 54], 1.3, '700', F.batang);
-    clipFit(tf, 3);
-    if (tf.lines.join('')) drawFit(ctx, tf, M, y, INK);
+    var tf = fitBlock(ctx, c.title || '', CW, 400, scaleSizes([96, 90, 84, 78, 72, 66, 60, 54, 48], fa.k), 1.3, tW, tFam,
+      { minLines: 2, maxLines: 6, hardMax: 470 });
+    clipFit(tf, Math.max(1, Math.floor(440 / tf.lh)));
+    if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
     var uw = Math.min(CW * 0.6, 540);
     strokeSketch(ctx, [[M - 2, tb + 34], [M + uw * 0.5, tb + 27], [M + uw, tb + 35]],
-      { rnd: r, jit: 1.7, width: 2.6, alpha: 0.58 });
+      { rnd: r, jit: 1.7, width: 2.6, alpha: 0.5, color: p.frame });
 
     var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
     var footY = H - 196;
     var contentTop = tb + 100;
 
-    /* 밀도(d)를 낮춰 가며 숫자·표·본문이 겹치지 않는 조합을 찾는다 */
     var d = 1, plan = null;
     for (var step = 0; step < 7; step++) {
       var ns = Math.max(78, Math.round(126 * d));
@@ -336,7 +647,7 @@
       var tableY = footY - tableH;
       var innerBot = rows.length ? tableY - 46 : footY;
       var num = null;
-      if (c.num) num = measureNum(ctx, c.num, c.unit, CW * 0.72, ns, '700', F.batang, F.dodum, 0.3);
+      if (c.num) num = measureNum(ctx, c.num, c.unit, CW * 0.72, ns, fa.on ? fa.wT : '700', fa.on ? tFam : F.batang, bFam, 0.3);
       var numH = num ? num.totalHeight + 34 : 0;
       var bodyTop = contentTop + numH;
       var avail = innerBot - bodyTop;
@@ -345,9 +656,9 @@
       d -= 0.07;
     }
 
-    /* 표가 없고 숫자가 있으면 숫자+본문을 아래쪽에 묶어 둔다(페이지가 비어 보이지 않게) */
     if (!rows.length && c.num && c.body && plan.num) {
-      var probe = fitBlock(ctx, c.body, CW, 210, [36, 34, 32, 30, 28, 26], 1.9, '400', F.dodum);
+      var probe = fitBlock(ctx, c.body, CW, 210, scaleSizes([36, 34, 32, 30, 28, 26], fa.k), 1.9, bW, bFam,
+        { minLines: 3, maxLines: 6, hardMax: 300 });
       clipFit(probe, 3);
       var blockH = plan.num.totalHeight + 40 + probe.h;
       var blockTop = Math.max(contentTop, footY - blockH);
@@ -360,48 +671,51 @@
       var ny = plan.numTop == null ? contentTop : plan.numTop;
       sketchCircle(ctx, M + plan.num.width / 2, ny + plan.num.size * 0.5,
         plan.num.width / 2 + 26, plan.num.size * 0.54,
-        { rnd: r, jit: 2.4, width: 2.6, alpha: 0.42 });
-      ctx.font = font(plan.num.size, '700', F.batang);
-      ctx.fillStyle = INK;
+        { rnd: r, jit: 2.4, width: 2.6, alpha: 0.4, color: p.frame });
+      ctx.font = font(plan.num.size, fa.on ? fa.wT : '700', fa.on ? tFam : F.batang);
+      ctx.fillStyle = p.point;
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, ny);
       if (c.unit) {
-        ctx.font = font(plan.num.unitSize, '400', F.dodum);
-        ctx.fillStyle = 'rgba(35,32,25,.58)';
+        ctx.font = font(plan.num.unitSize, '400', bFam);
+        ctx.fillStyle = p.mute;
         ctx.fillText(c.unit, M + plan.num.width + plan.num.gap, ny + plan.num.size * 0.55);
       }
     }
 
     if (c.body && plan.avail >= 52) {
-      var bf = fitBlock(ctx, c.body, CW, plan.avail, [37, 35, 33, 31, 29, 27, 25], 1.9, '400', F.dodum);
-      var maxL = Math.max(1, Math.floor(plan.avail / bf.lh));
-      clipFit(bf, rows.length ? Math.min(maxL, 3) : maxL);
-      if (bf.h <= plan.avail + 1) drawFit(ctx, bf, M, plan.bodyTop, INK_SOFT);
+      var bf = fitBlock(ctx, c.body, CW, plan.avail, scaleSizes([37, 35, 33, 31, 29, 27, 25], fa.k), 1.9, bW, bFam,
+        { minLines: 5, maxLines: 10, hardMax: plan.avail });
+      var room = Math.max(1, Math.floor(plan.avail / bf.lh));
+      clipFit(bf, rows.length ? Math.min(room, 6) : room);
+      if (bf.h <= plan.avail + 1) drawFit(ctx, bf, M, plan.bodyTop, p.soft);
     }
 
-    if (rows.length) drawNoteTable(ctx, rows, M, plan.tableY, CW, plan.rowH, r);
+    if (rows.length) drawNoteTable(ctx, rows, M, plan.tableY, CW, plan.rowH, r, p, fa);
 
-    strokeSketch(ctx, [[M, H - 168], [M + 112, H - 172]], { rnd: r, jit: 1.1, width: 2, alpha: 0.42 });
-    if (m.brand) drawTracked(ctx, m.brand, M, H - 150, 36, '400', F.hand, 1.4, 'rgba(35,32,25,.72)');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 144, 30, '400', F.hand, 1.4, 'rgba(35,32,25,.38)', 'right');
+    strokeSketch(ctx, [[M, H - 168], [M + 112, H - 172]], { rnd: r, jit: 1.1, width: 2, alpha: 0.42, color: p.frame });
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 150, 36, '400', hFam, 1.4, p.mute);
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 144, 30, '400', hFam, 1.4, p.mute, 'right');
   }
 
-  function drawNoteTable(ctx, rows, x, y, w, rowH, r) {
+  function drawNoteTable(ctx, rows, x, y, w, rowH, r, p, fa) {
+    var bFam = fa.body || F.dodum, bW = fa.body ? fa.wB : '400';
+    var tFam = fa.title || F.batang, tW = fa.title ? fa.wT : '700';
     rows.forEach(function (row, i) {
       var ry = y + i * rowH + (rowH - 32) / 2;
       strokeSketch(ctx, [[x, ry], [x + 28, ry - 2], [x + 30, ry + 30], [x + 1, ry + 31]],
-        { close: true, rnd: r, jit: 0.9, width: 1.7, alpha: 0.45 });
+        { close: true, rnd: r, jit: 0.9, width: 1.7, alpha: 0.45, color: p.frame });
       strokeSketch(ctx, [[x + 7, ry + 17], [x + 13, ry + 24], [x + 24, ry + 7]],
-        { rnd: r, jit: 0.7, width: 2.1, alpha: 0.55 });
+        { rnd: r, jit: 0.7, width: 2.1, alpha: 0.55, color: p.frame });
 
-      ctx.font = font(30, '400', F.dodum);
-      ctx.fillStyle = INK_SOFT;
+      ctx.font = font(30, bW, bFam);
+      ctx.fillStyle = p.soft;
       ctx.textAlign = 'left';
       ctx.fillText(row.k || '', x + 52, ry + 1);
 
       if (row.v) {
-        ctx.font = font(32, '700', F.batang);
-        ctx.fillStyle = INK;
+        ctx.font = font(32, tW, tFam);
+        ctx.fillStyle = p.ink;
         ctx.textAlign = 'right';
         ctx.fillText(row.v, x + w, ry);
         ctx.textAlign = 'left';
@@ -411,43 +725,44 @@
 
   /* ───────── 2. 매거진 ───────── */
 
-  function renderMagazine(ctx, c, m) {
+  function renderMagazine(ctx, c, m, p, fa) {
     var M = 96, CW = W - M * 2;
+    var tFam = fa.title || F.serif, tW = fa.title ? fa.wT : '700';
+    var bFam = fa.body || F.sans, bW = fa.body ? fa.wB : '400';
+    var strong = p.dark ? 'rgba(255,255,255,.8)' : 'rgba(35,32,25,.8)';
 
-    ctx.fillStyle = '#FDFCF9';
-    ctx.fillRect(0, 0, W, H);
-
-    drawTracked(ctx, c.eyebrow || 'CARD', M, 62, 20, '500', F.sans, 3.2, '#3B3933');
+    drawTracked(ctx, c.eyebrow || 'CARD', M, 62, 20, '500', bFam, 3.2, p.eyebrow);
     drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total) + (m.date ? '   ·   ' + m.date : ''),
-      W - M, 62, 18, '400', F.sans, 2.2, '#6E6B64', 'right');
+      W - M, 62, 18, '400', bFam, 2.2, p.mute, 'right');
 
-    ctx.fillStyle = 'rgba(35,32,25,.8)';
+    ctx.fillStyle = strong;
     ctx.fillRect(M, 108, CW, 1);
 
     var y = 180;
-    var tf = fitBlock(ctx, c.title || '', CW, 300, [86, 78, 70, 63, 56, 50], 1.34, '700', F.serif);
-    clipFit(tf, 3);
-    if (tf.lines.join('')) drawFit(ctx, tf, M, y, '#1F1D19');
+    var tf = fitBlock(ctx, c.title || '', CW, 360, scaleSizes([86, 78, 70, 63, 56, 50, 46], fa.k), 1.34, tW, tFam,
+      { minLines: 2, maxLines: 6, hardMax: 440 });
+    clipFit(tf, Math.max(1, Math.floor(420 / tf.lh)));
+    if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
     var ruleY = tb + 44;
-    ctx.fillStyle = 'rgba(35,32,25,.18)';
+    ctx.fillStyle = p.line;
     ctx.fillRect(M, ruleY, CW, 1);
 
     var after = ruleY + 58;
     if (c.num) {
-      var num = measureNum(ctx, c.num, c.unit, CW * 0.8, 118, '900', F.serif, F.sans, 0.26);
-      ctx.font = font(num.size, '900', F.serif);
-      ctx.fillStyle = '#1F1D19';
+      var num = measureNum(ctx, c.num, c.unit, CW * 0.8, 118, fa.on ? fa.wT : '900', fa.on ? tFam : F.serif, bFam, 0.26);
+      ctx.font = font(num.size, fa.on ? fa.wT : '900', fa.on ? tFam : F.serif);
+      ctx.fillStyle = p.point;
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, after);
       if (c.unit) {
-        ctx.font = font(num.unitSize, '400', F.sans);
-        ctx.fillStyle = '#6E6B64';
+        ctx.font = font(num.unitSize, '400', bFam);
+        ctx.fillStyle = p.mute;
         ctx.fillText(c.unit, M + num.width + num.gap, after + num.size * 0.55);
       }
       after += num.size * 1.02;
-      ctx.fillStyle = 'rgba(35,32,25,.18)';
+      ctx.fillStyle = p.line;
       ctx.fillRect(M, after + 26, CW, 1);
       after += 76;
     }
@@ -460,68 +775,73 @@
 
     var avail = (rows.length ? tableY - 44 : footRule - 40) - after;
     if (c.body && avail > 50) {
-      var bf = fitBlock(ctx, c.body, CW, avail, [33, 31, 29, 27, 25], 1.95, '400', F.sans);
-      var maxL = Math.max(1, Math.floor(avail / bf.lh));
-      clipFit(bf, rows.length ? Math.min(maxL, 4) : maxL);
-      if (bf.h <= avail + 1) drawFit(ctx, bf, M, after, '#33312B');
+      var bf = fitBlock(ctx, c.body, CW, avail, scaleSizes([33, 31, 29, 27, 25], fa.k), 1.95, bW, bFam,
+        { minLines: 4, maxLines: 10, hardMax: avail });
+      var room = Math.max(1, Math.floor(avail / bf.lh));
+      clipFit(bf, rows.length ? Math.min(room, 6) : room);
+      if (bf.h <= avail + 1) drawFit(ctx, bf, M, after, p.soft);
     }
 
-    if (rows.length) drawMagTable(ctx, rows, M, tableY, CW, rowH);
+    if (rows.length) drawMagTable(ctx, rows, M, tableY, CW, rowH, p, fa);
 
-    ctx.fillStyle = 'rgba(35,32,25,.8)';
+    ctx.fillStyle = strong;
     ctx.fillRect(M, footRule, CW, 1);
-    if (m.brand) drawTracked(ctx, m.brand, M, footRule + 32, 19, '500', F.sans, 3.4, '#3B3933');
-    drawTracked(ctx, pad(m.index) + ' — ' + pad(m.total), W - M, footRule + 32, 18, '400', F.sans, 2.4, '#8A867C', 'right');
+    if (m.brand) drawTracked(ctx, m.brand, M, footRule + 32, 19, '500', bFam, 3.4, p.eyebrow);
+    drawTracked(ctx, pad(m.index) + ' — ' + pad(m.total), W - M, footRule + 32, 18, '400', bFam, 2.4, p.mute, 'right');
   }
 
-  function drawMagTable(ctx, rows, x, y, w, rowH) {
-    ctx.fillStyle = 'rgba(35,32,25,.75)';
+  function drawMagTable(ctx, rows, x, y, w, rowH, p, fa) {
+    var tFam = fa.title || F.serif, tW = fa.title ? fa.wT : '400';
+    var bFam = fa.body || F.sans;
+    var strong = p.dark ? 'rgba(255,255,255,.75)' : 'rgba(35,32,25,.75)';
+    ctx.fillStyle = strong;
     ctx.fillRect(x, y, w, 1.6);
     rows.forEach(function (row, i) {
       var ry = y + i * rowH;
-      drawTracked(ctx, row.k || '', x, ry + 26, 22, '400', F.sans, 1.6, '#6E6B64');
+      drawTracked(ctx, row.k || '', x, ry + 26, 22, '400', bFam, 1.6, p.mute);
       if (row.v) {
-        ctx.font = font(31, '400', F.serif);
-        ctx.fillStyle = '#1F1D19';
+        ctx.font = font(31, tW, tFam);
+        ctx.fillStyle = p.ink;
         ctx.textAlign = 'right';
         ctx.fillText(row.v, x + w, ry + 19);
         ctx.textAlign = 'left';
       }
-      ctx.fillStyle = 'rgba(35,32,25,.12)';
+      ctx.fillStyle = p.line;
       ctx.fillRect(x, ry + rowH - 1, w, 1);
     });
-    ctx.fillStyle = 'rgba(35,32,25,.75)';
+    ctx.fillStyle = strong;
     ctx.fillRect(x, y + rows.length * rowH, w, 1.6);
   }
 
   /* ───────── 3. 클린 숫자 ───────── */
 
-  function renderFintech(ctx, c, m) {
+  function renderFintech(ctx, c, m, p, fa) {
     var M = 96, CW = W - M * 2;
+    var tFam = fa.title || F.sans, tW = fa.title ? fa.wT : '700';
+    var bFam = fa.body || F.sans, bW = fa.body ? fa.wB : '400';
+    var nFam = fa.on ? tFam : F.num;
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, W, H);
-
-    drawTracked(ctx, c.eyebrow || 'SUMMARY', M, 90, 19, '500', F.sans, 4, '#8C8B86');
+    drawTracked(ctx, c.eyebrow || 'SUMMARY', M, 90, 19, '500', bFam, 4, p.eyebrow);
 
     var y = 168;
     if (c.num) {
-      var num = measureNum(ctx, c.num, c.unit, CW, 196, '700', F.num, F.sans, 0.26);
-      ctx.font = font(num.size, '700', F.num);
-      ctx.fillStyle = '#0F0F0E';
+      var num = measureNum(ctx, c.num, c.unit, CW, 196, fa.on ? fa.wT : '700', nFam, bFam, 0.26);
+      ctx.font = font(num.size, fa.on ? fa.wT : '700', nFam);
+      ctx.fillStyle = p.point;
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, y);
       if (c.unit) {
-        ctx.font = font(num.unitSize, '500', F.sans);
-        ctx.fillStyle = '#4A4A45';
+        ctx.font = font(num.unitSize, '500', bFam);
+        ctx.fillStyle = p.mute;
         ctx.fillText(c.unit, M + num.width + num.gap, y + num.size * 0.62);
       }
       y += num.size * 1.02 + 40;
     }
 
-    var tf = fitBlock(ctx, c.title || '', CW, 230, [50, 46, 42, 38, 34, 30], 1.32, '700', F.sans);
-    clipFit(tf, 3);
-    if (tf.lines.join('')) drawFit(ctx, tf, M, y, '#0F0F0E');
+    var tf = fitBlock(ctx, c.title || '', CW, 260, scaleSizes([50, 46, 42, 38, 34, 30, 27], fa.k), 1.32, tW, tFam,
+      { minLines: 2, maxLines: 5, hardMax: 330 });
+    clipFit(tf, Math.max(1, Math.floor(300 / tf.lh)));
+    if (tf.lines.join('')) drawFit(ctx, tf, M, y, p.ink);
     var tb = y + tf.h;
 
     var rows = (c.table || []).filter(function (x) { return (x.k && x.k.trim()) || (x.v && x.v.trim()); });
@@ -533,130 +853,128 @@
     var bodyTop = tb + 34;
     var avail = (rows.length ? tableY - 40 : footY) - bodyTop;
     if (c.body && avail > 46) {
-      var bf = fitBlock(ctx, c.body, CW, avail, [29, 27, 25, 23], 1.72, '400', F.sans);
-      var maxL = Math.max(1, Math.floor(avail / bf.lh));
-      clipFit(bf, Math.min(maxL, 3));
-      if (bf.h <= avail + 1) drawFit(ctx, bf, M, bodyTop, '#6E6E68');
+      var bf = fitBlock(ctx, c.body, CW, avail, scaleSizes([29, 27, 25, 23], fa.k), 1.72, bW, bFam,
+        { minLines: 3, maxLines: 8, hardMax: avail });
+      var room = Math.max(1, Math.floor(avail / bf.lh));
+      clipFit(bf, Math.min(room, 5));
+      if (bf.h <= avail + 1) drawFit(ctx, bf, M, bodyTop, p.soft);
     }
 
     if (rows.length) {
-      ctx.fillStyle = '#0F0F0E';
+      ctx.fillStyle = p.ink;
       ctx.fillRect(M, tableY, CW, 2.5);
       rows.forEach(function (row, i) {
         var ry = tableY + i * rowH;
-        ctx.font = font(26, '400', F.sans);
-        ctx.fillStyle = '#6E6E68';
+        ctx.font = font(26, bW, bFam);
+        ctx.fillStyle = p.mute;
         ctx.textAlign = 'left';
         ctx.fillText(row.k || '', M, ry + (rowH - 30) / 2 + 2);
         if (row.v) {
-          ctx.font = font(34, '600', F.sans);
-          ctx.fillStyle = '#0F0F0E';
+          ctx.font = font(34, fa.on ? fa.wT : '600', fa.on ? tFam : bFam);
+          ctx.fillStyle = p.ink;
           ctx.textAlign = 'right';
           ctx.fillText(row.v, W - M, ry + (rowH - 30) / 2 - 1);
           ctx.textAlign = 'left';
         }
-        ctx.fillStyle = '#EAEAE7';
+        ctx.fillStyle = p.line;
         ctx.fillRect(M, ry + rowH - 1, CW, 1);
       });
-      ctx.fillStyle = '#0F0F0E';
+      ctx.fillStyle = p.ink;
       ctx.fillRect(M, tableY + rows.length * rowH, CW, 2.5);
     }
 
-    if (m.brand) drawTracked(ctx, m.brand, M, H - 118, 19, '500', F.sans, 2.6, '#9A9A94');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 118, 18, '400', F.sans, 1.6, '#9A9A94', 'right');
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 118, 19, '500', bFam, 2.6, p.mute);
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 118, 18, '400', bFam, 1.6, p.mute, 'right');
   }
 
   /* ───────── 4. 사진 풀블리드 ───────── */
 
-  function renderPhoto(ctx, c, m, img) {
-    if (!img) return renderPhotoType(ctx, c, m);
-
+  function renderPhoto(ctx, c, m, p, fa, hasImg) {
     var M = 88, CW = W - M * 2;
-    var s = Math.max(W / img.width, H / img.height);
-    var dw = img.width * s, dh = img.height * s;
-    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    var tFam = fa.title || F.sans, tW = fa.title ? fa.wT : '700';
+    var bFam = fa.body || F.sans, bW = fa.body ? fa.wB : '400';
 
-    var g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(12,11,9,.30)');
-    g.addColorStop(0.26, 'rgba(12,11,9,.04)');
-    g.addColorStop(0.5, 'rgba(12,11,9,.16)');
-    g.addColorStop(0.76, 'rgba(10,9,7,.68)');
-    g.addColorStop(1, 'rgba(10,9,8,.9)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    if (!hasImg) return renderPhotoType(ctx, c, m, p, fa);
 
-    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 94, 21, '500', F.sans, 3.6, 'rgba(255,255,255,.92)');
+    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 94, 21, '500', bFam, 3.6, p.eyebrow);
 
     var brandY = H - 90;
-    if (m.brand) drawTracked(ctx, m.brand, M, brandY, 22, '500', F.sans, 2.4, 'rgba(255,255,255,.86)');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', F.sans, 1.6, 'rgba(255,255,255,.6)', 'right');
+    if (m.brand) drawTracked(ctx, m.brand, M, brandY, 22, '500', bFam, 2.4, p.mute);
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', bFam, 1.6, p.mute, 'right');
 
     var bottom = brandY - 48;
-    var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '700', F.sans);
-    clipFit(tf, 3);
+    var tf = fitBlock(ctx, c.title || '', CW, 380, scaleSizes([94, 86, 78, 70, 62, 56], fa.k), 1.26, tW, tFam,
+      { minLines: 2, maxLines: 5, hardMax: 470 });
+    clipFit(tf, Math.max(1, Math.floor(440 / tf.lh)));
     var titleH = tf.lines.length ? tf.h : 0;
     var titleTop = bottom - titleH;
 
     var bf = null;
     if (c.body) {
-      bf = fitBlock(ctx, c.body, CW, 190, [31, 29, 27, 25], 1.62, '400', F.sans);
-      clipFit(bf, 3);
+      bf = fitBlock(ctx, c.body, CW, 220, scaleSizes([31, 29, 27, 25, 23], fa.k), 1.62, bW, bFam,
+        { minLines: 3, maxLines: 7, hardMax: 300 });
+      clipFit(bf, Math.max(1, Math.floor(240 / bf.lh)));
     }
     var bodyTop = titleTop - (bf ? bf.h + 24 : 0);
 
     if (c.num) {
-      var num = measureNum(ctx, c.num, c.unit, CW, 56, '700', F.sans, F.sans, 0.62);
-      ctx.font = font(num.size, '700', F.sans);
-      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      var num = measureNum(ctx, c.num, c.unit, CW, 56, fa.on ? fa.wT : '700', fa.on ? tFam : bFam, bFam, 0.62);
+      ctx.font = font(num.size, fa.on ? fa.wT : '700', fa.on ? tFam : bFam);
+      ctx.fillStyle = p.point;
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, bodyTop - 60);
       if (c.unit) {
-        ctx.font = font(num.unitSize, '400', F.sans);
+        ctx.font = font(num.unitSize, '400', bFam);
         ctx.fillText(c.unit, M + num.width + 10, bodyTop - 60);
       }
     }
 
-    ctx.shadowColor = 'rgba(0,0,0,.45)';
-    ctx.shadowBlur = 26;
-    ctx.shadowOffsetY = 4;
-    if (bf && bf.h) drawFit(ctx, bf, M, bodyTop, 'rgba(255,255,255,.85)');
-    if (titleH) drawFit(ctx, tf, M, titleTop, '#FFFFFF');
+    if (p.bg.id === 'auto') {
+      ctx.shadowColor = 'rgba(0,0,0,.45)';
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetY = 4;
+    }
+    if (bf && bf.h) drawFit(ctx, bf, M, bodyTop, p.soft);
+    if (titleH) drawFit(ctx, tf, M, titleTop, p.ink);
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
   }
 
   /* 사진이 없을 때: 활자 카드로 쓴다(빈 배경 위 가운데 정렬) */
-  function renderPhotoType(ctx, c, m) {
+  function renderPhotoType(ctx, c, m, p, fa) {
     var M = 88, CW = W - M * 2;
+    var tFam = fa.title || F.batang, tW = fa.title ? fa.wT : '700';
+    var bFam = fa.body || F.dodum, bW = fa.body ? fa.wB : '400';
+    var r = rng(4242);
 
-    ctx.fillStyle = '#EFE7D8';
-    ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(paperTexture(), 0, 0, W, H);
-    strokeSketch(ctx, [[58, 66], [1022, 58], [1016, 1022], [64, 1016]],
-      { close: true, rnd: rng(4242), jit: 1.2, width: 1.8, alpha: 0.22 });
+    if (p.bg.id === 'auto') {
+      strokeSketch(ctx, [[58, 66], [1022, 58], [1016, 1022], [64, 1016]],
+        { close: true, rnd: r, jit: 1.2, width: 1.8, alpha: 0.22, color: p.frame });
+    }
 
-    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 96, 21, '500', F.sans, 3.6, 'rgba(35,32,25,.5)');
+    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 96, 21, '500', bFam, 3.6, p.eyebrow);
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 116, 22, '500', bFam, 2.4, p.mute);
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 116, 20, '400', bFam, 1.6, p.mute, 'right');
 
-    if (m.brand) drawTracked(ctx, m.brand, M, H - 116, 22, '500', F.sans, 2.4, 'rgba(35,32,25,.6)');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 116, 20, '400', F.sans, 1.6, 'rgba(35,32,25,.4)', 'right');
-
-    var tf = fitBlock(ctx, c.title || '', CW, 520, [96, 88, 80, 72, 64, 58], 1.3, '700', F.batang);
-    clipFit(tf, 3);
+    var tf = fitBlock(ctx, c.title || '', CW, 520, scaleSizes([96, 88, 80, 72, 64, 58, 52], fa.k), 1.3, tW, tFam,
+      { minLines: 2, maxLines: 6, hardMax: 620 });
+    clipFit(tf, Math.max(1, Math.floor(590 / tf.lh)));
     var bf = null;
     if (c.body) {
-      bf = fitBlock(ctx, c.body, CW, 210, [34, 32, 30, 28], 1.78, '400', F.dodum);
-      clipFit(bf, 2);
+      bf = fitBlock(ctx, c.body, CW, 210, scaleSizes([34, 32, 30, 28, 26], fa.k), 1.78, bW, bFam,
+        { minLines: 2, maxLines: 6, hardMax: 300 });
+      clipFit(bf, Math.max(1, Math.floor(230 / bf.lh)));
     }
     var gap = bf ? 44 : 0;
     var total = tf.h + gap + (bf ? bf.h : 0);
     var top = Math.max(300, 548 - total / 2);
 
-    drawFit(ctx, tf, M, top, INK);
+    drawFit(ctx, tf, M, top, p.ink);
     if (bf && bf.h) {
-      ctx.fillStyle = 'rgba(35,32,25,.28)';
+      ctx.fillStyle = p.line;
       ctx.fillRect(M, top + tf.h + 22, 96, 1);
-      drawFit(ctx, bf, M, top + tf.h + gap, INK_SOFT);
+      drawFit(ctx, bf, M, top + tf.h + gap, p.soft);
     }
   }
 
@@ -671,6 +989,10 @@
       date: (meta && meta.date) || '',
       brand: (meta && meta.brand) || ''
     };
+    var img = opt.img || null;
+    var p = paletteOf(card, !!img);
+    var fa = famOf(card);
+
     ctx.save();
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
@@ -678,20 +1000,45 @@
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
+    ctx.letterSpacing = '0px';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
+
+    paintBg(ctx, p.bg, card.template || 'note', img);
+
     switch (card.template) {
-      case 'magazine': renderMagazine(ctx, card, m); break;
-      case 'fintech': renderFintech(ctx, card, m); break;
-      case 'photo': renderPhoto(ctx, card, m, opt.img || null); break;
-      default: renderNote(ctx, card, m);
+      case 'magazine': renderMagazine(ctx, card, m, p, fa); break;
+      case 'fintech': renderFintech(ctx, card, m, p, fa); break;
+      case 'photo': renderPhoto(ctx, card, m, p, fa, !!img); break;
+      default: renderNote(ctx, card, m, p, fa);
     }
     ctx.restore();
   }
 
+  /* 지금 카드가 쓰는 폰트 스펙(미리 로드용) */
+  function fontSpecs(card) {
+    card = card || {};
+    var out = [];
+    var seen = {};
+    function add(family, weight) {
+      if (!family) return;
+      var spec = weight + ' 40px "' + family + '"';
+      if (seen[spec]) return;
+      seen[spec] = 1;
+      out.push({ spec: spec, family: family, weight: weight });
+    }
+    (TEMPLATE_FONTS[card.template || 'note'] || []).forEach(function (x) { add(x[0], x[1]); });
+    var f = FONTS[card.font];
+    if (f && f.family) { add(f.family, f.wT || '400'); add(f.family, f.wB || '400'); }
+    return out;
+  }
+
   global.CardStudioRender = {
     W: W, H: H, TEMPLATES: TEMPLATES, DOODLE_KEYS: DOODLE_KEYS,
+    FONTS: FONTS, FONT_ORDER: FONT_ORDER, BACKGROUNDS: BACKGROUNDS,
     renderCard: renderCard, drawDoodle: drawDoodle, paperTexture: paperTexture,
-    _util: { wrapText: wrapText, fitBlock: fitBlock, pad: pad }
+    fontSpecs: fontSpecs, resolveBg: resolveBg, paletteOf: paletteOf, isDarkHex: isDarkHex,
+    setBgImages: setBgImages, imagePresets: imagePresets,
+    _util: { wrapText: wrapText, fitBlock: fitBlock, pad: pad, countParas: countParas, paintBg: paintBg }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1960,8 +1960,8 @@ ${factRule}
     const hook = q.title ? String(q.title).replace(/^[^,]*,?\s*/, '').slice(0, 40) : kw + ' 정리';  
     const a = [
       '오늘 ' + kw + ' 정리해서 올렸어요.',
-      facts[0] || hook,
-      facts[1] || '적어두고 나니 다음에 또 찾게 되더라고요.',
+      facts[0] || (hook ? hook + ' 쪽을 먼저 봤어요.' : '한 번 정리해 두면 다음에 찾기 편하더라고요.'),
+      facts[1] || '한 번 정리해 두면 다음에 찾기 편하더라고요.',
       '궁금한 거 있으면 댓글로 물어봐 주세요.'
     ].filter(Boolean).join('\n');
     const b = [

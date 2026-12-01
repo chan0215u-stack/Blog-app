@@ -25,7 +25,8 @@
   function blankCard(tpl) {
     return {
       id: uid(), template: tpl || 'note', eyebrow: '', title: '', body: '',
-      num: '', unit: '', table: [], doodle: 'house', photo: null
+      num: '', unit: '', table: [], doodle: 'house', photo: null,
+      font: 'auto', colorTitle: null, colorBody: null, colorPoint: null, bg: 'auto', bgColor: '#F6F1E6'
     };
   }
 
@@ -108,30 +109,24 @@
 
   /* ───────── 폰트 ───────── */
 
-  function collectText() {
+  function textOf(card) {
     var t = state.brand + '0123456789.,%/·— ' + state.date;
-    state.cards.forEach(function (c) {
-      t += ' ' + (c.eyebrow || '') + ' ' + (c.title || '') + ' ' + (c.body || '') + ' ' + (c.num || '') + ' ' + (c.unit || '');
-      (c.table || []).forEach(function (r) { t += ' ' + (r.k || '') + ' ' + (r.v || ''); });
-    });
+    if (card) {
+      t += ' ' + (card.eyebrow || '') + ' ' + (card.title || '') + ' ' + (card.body || '') + ' ' + (card.num || '') + ' ' + (card.unit || '');
+      (card.table || []).forEach(function (r) { t += ' ' + (r.k || '') + ' ' + (r.v || ''); });
+    }
     return t;
   }
 
-  function ensureFonts() {
+  /* 카드에 쓰인 폰트를 실제로 받아 온 뒤에 그린다(바꾼 글씨체가 캔버스에 바로 반영되도록) */
+  function ensureFonts(card) {
+    var target = card || state.cards[idx];
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
-    var text = collectText();
-    var specs = [
-      '700 96px "Gowun Batang"', '400 40px "Gowun Batang"',
-      '400 40px "Gowun Dodum"',
-      '400 36px "Poor Story"',
-      '400 40px "Nanum Myeongjo"', '700 86px "Nanum Myeongjo"',
-      '400 32px "IBM Plex Sans KR"', '500 32px "IBM Plex Sans KR"',
-      '600 34px "IBM Plex Sans KR"', '700 50px "IBM Plex Sans KR"', '700 94px "IBM Plex Sans KR"',
-      '700 100px "Inter"', '800 100px "Inter"'
-    ];
-    return Promise.all(specs.map(function (s) {
-      try { return document.fonts.load(s, text); } catch (e) { return Promise.resolve(); }
-    })).catch(function () { });
+    var text = textOf(target);
+    var jobs = R.fontSpecs(target).map(function (s) {
+      try { return document.fonts.load(s.spec, text); } catch (e) { return Promise.resolve(); }
+    });
+    return Promise.all(jobs).catch(function () { });
   }
 
   /* ───────── 이미지 ───────── */
@@ -175,6 +170,13 @@
   function schedule() {
     clearTimeout(paintTimer);
     paintTimer = setTimeout(function () { ensureFonts().then(paint); }, 55);
+  }
+
+  /* 폰트·색·배경을 바꾼 직후: 폰트 로드를 기다렸다가 곧바로 다시 그린다 */
+  function paintNow() {
+    clearTimeout(paintTimer);
+    var card = state.cards[idx];
+    return ensureFonts(card).then(function () { paint(); });
   }
 
   function meta(i) {
@@ -515,7 +517,7 @@
 
   function makePNG(card, i, img) {
     return new Promise(function (res, rej) {
-      ensureFonts().then(function () {
+      ensureFonts(card).then(function () {
         var c = document.createElement('canvas');
         c.width = W; c.height = H;
         var ctx = c.getContext('2d');
@@ -583,7 +585,9 @@
   function sig(card) {
     return [card.id, card.template, card.eyebrow, card.title, card.body, card.num, card.unit,
       (card.table || []).map(function (r) { return r.k + '\u0001' + r.v; }).join('\u0002'),
-      card.doodle, (card.photo || '').length, state.brand, state.cards.length].join('\u0003');
+      card.doodle, (card.photo || '').length, state.brand, state.cards.length,
+      card.font || 'auto', card.colorTitle || '', card.colorBody || '', card.colorPoint || '',
+      card.bg || 'auto', card.bgColor || ''].join('\u0003');
   }
 
   function warm() {
