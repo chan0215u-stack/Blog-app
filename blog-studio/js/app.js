@@ -1540,8 +1540,11 @@ ${d.q.length ? '네이버 AI 관련질문 3종:\n- ' + d.q.join('\n- ') : '네�
     if (!pool.length) pool = base.filter(x => compOf(x) < 1.5);
     // 경쟁강도 + 월 발행량(체급) 가중 — 비율만 낮고 발행량 큰 키워드를 걸러낸다
     const score = x => compOf(x) + (x.posts || 0) / 5000;
-    const info = pool.filter(k => !needVisit(k)).sort((a, b) => score(a) - score(b));
-    const visit = pool.filter(k => needVisit(k)).sort((a, b) => score(a) - score(b));
+    // 추천 제목이 있는 후보를 먼저 (카드에서 바로 제목까지 보이게)
+    const hasTitle = x => ((x.titles || []).filter(Boolean).length ? 0 : 1);
+    const ord = (a, b) => hasTitle(a) - hasTitle(b) || score(a) - score(b);
+    const info = pool.filter(k => !needVisit(k)).sort(ord);
+    const visit = pool.filter(k => needVisit(k)).sort(ord);
     return info.concat(visit);
   }
   function kwCycle() {
