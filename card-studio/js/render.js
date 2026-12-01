@@ -347,8 +347,19 @@
       d -= 0.07;
     }
 
+    /* 표가 없고 숫자가 있으면 숫자+본문을 아래쪽에 묶어 둔다(페이지가 비어 보이지 않게) */
+    if (!rows.length && c.num && c.body && plan.num) {
+      var probe = fitBlock(ctx, c.body, CW, 210, [36, 34, 32, 30, 28, 26], 1.9, '400', F.dodum);
+      clipFit(probe, 3);
+      var blockH = plan.num.totalHeight + 40 + probe.h;
+      var blockTop = Math.max(contentTop, footY - blockH);
+      plan.numTop = blockTop;
+      plan.bodyTop = blockTop + plan.num.totalHeight + 40;
+      plan.avail = footY - plan.bodyTop;
+    }
+
     if (c.num && plan.num) {
-      var ny = contentTop;
+      var ny = plan.numTop == null ? contentTop : plan.numTop;
       sketchCircle(ctx, M + plan.num.width / 2, ny + plan.num.size * 0.5,
         plan.num.width / 2 + 30, plan.num.size * 0.54,
         { rnd: r, jit: 2.4, width: 2.6, alpha: 0.42 });
@@ -560,41 +571,27 @@
   /* ───────── 4. 사진 풀블리드 ───────── */
 
   function renderPhoto(ctx, c, m, img) {
+    if (!img) return renderPhotoType(ctx, c, m);
+
     var M = 88, CW = W - M * 2;
+    var s = Math.max(W / img.width, H / img.height);
+    var dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
 
-    if (img) {
-      var s = Math.max(W / img.width, H / img.height);
-      var dw = img.width * s, dh = img.height * s;
-      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(12,11,9,.30)');
-      g.addColorStop(0.26, 'rgba(12,11,9,.04)');
-      g.addColorStop(0.5, 'rgba(12,11,9,.16)');
-      g.addColorStop(0.76, 'rgba(12,11,9,.62)');
-      g.addColorStop(1, 'rgba(10,9,8,.9)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    } else {
-      var bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#EFE9DC');
-      bg.addColorStop(0.55, '#E4DBC9');
-      bg.addColorStop(1, '#D6CAB4');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-      strokeSketch(ctx, [[58, 66], [1022, 58], [1016, 1022], [64, 1016]],
-        { close: true, rnd: rng(4242), jit: 1.2, width: 1.8, alpha: 0.2 });
-    }
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(12,11,9,.30)');
+    g.addColorStop(0.26, 'rgba(12,11,9,.04)');
+    g.addColorStop(0.5, 'rgba(12,11,9,.16)');
+    g.addColorStop(0.76, 'rgba(12,11,9,.62)');
+    g.addColorStop(1, 'rgba(10,9,8,.9)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
 
-    var onPhoto = !!img;
-    var fg = onPhoto ? '#FFFFFF' : INK;
-    var fgSoft = onPhoto ? 'rgba(255,255,255,.85)' : 'rgba(35,32,25,.66)';
-
-    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 94, 21, '500', F.sans, 3.6, onPhoto ? 'rgba(255,255,255,.92)' : 'rgba(35,32,25,.5)');
+    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 94, 21, '500', F.sans, 3.6, 'rgba(255,255,255,.92)');
 
     var brandY = H - 90;
-    if (m.brand) drawTracked(ctx, m.brand, M, brandY, 22, '500', F.sans, 2.4, onPhoto ? 'rgba(255,255,255,.86)' : 'rgba(35,32,25,.6)');
-    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', F.sans, 1.6,
-      onPhoto ? 'rgba(255,255,255,.6)' : 'rgba(35,32,25,.4)', 'right');
+    if (m.brand) drawTracked(ctx, m.brand, M, brandY, 22, '500', F.sans, 2.4, 'rgba(255,255,255,.86)');
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, brandY, 20, '400', F.sans, 1.6, 'rgba(255,255,255,.6)', 'right');
 
     var bottom = brandY - 48;
     var tf = fitBlock(ctx, c.title || '', CW, 380, [94, 86, 78, 70, 62], 1.26, '700', F.sans);
@@ -612,7 +609,7 @@
     if (c.num) {
       var num = measureNum(ctx, c.num, c.unit, CW, 56, '700', F.sans, F.sans, 0.62);
       ctx.font = font(num.size, '700', F.sans);
-      ctx.fillStyle = fgSoft;
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
       ctx.textAlign = 'left';
       ctx.fillText(c.num, M, bodyTop - 60);
       if (c.unit) {
@@ -621,16 +618,48 @@
       }
     }
 
-    if (onPhoto) {
-      ctx.shadowColor = 'rgba(0,0,0,.45)';
-      ctx.shadowBlur = 26;
-      ctx.shadowOffsetY = 4;
-    }
-    if (bf && bf.h) drawFit(ctx, bf, M, bodyTop, fgSoft);
-    if (titleH) drawFit(ctx, tf, M, titleTop, fg);
+    ctx.shadowColor = 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 4;
+    if (bf && bf.h) drawFit(ctx, bf, M, bodyTop, 'rgba(255,255,255,.85)');
+    if (titleH) drawFit(ctx, tf, M, titleTop, '#FFFFFF');
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
+  }
+
+  /* 사진이 없을 때: 활자 카드로 쓴다(빈 배경 위 가운데 정렬) */
+  function renderPhotoType(ctx, c, m) {
+    var M = 88, CW = W - M * 2;
+
+    ctx.fillStyle = '#EFE7D8';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(paperTexture(), 0, 0, W, H);
+    strokeSketch(ctx, [[58, 66], [1022, 58], [1016, 1022], [64, 1016]],
+      { close: true, rnd: rng(4242), jit: 1.2, width: 1.8, alpha: 0.22 });
+
+    if (c.eyebrow) drawTracked(ctx, c.eyebrow, M, 96, 21, '500', F.sans, 3.6, 'rgba(35,32,25,.5)');
+
+    if (m.brand) drawTracked(ctx, m.brand, M, H - 90, 22, '500', F.sans, 2.4, 'rgba(35,32,25,.6)');
+    drawTracked(ctx, pad(m.index) + ' / ' + pad(m.total), W - M, H - 90, 20, '400', F.sans, 1.6, 'rgba(35,32,25,.4)', 'right');
+
+    var tf = fitBlock(ctx, c.title || '', CW, 520, [96, 88, 80, 72, 64, 58], 1.3, '700', F.batang);
+    clipFit(tf, 3);
+    var bf = null;
+    if (c.body) {
+      bf = fitBlock(ctx, c.body, CW, 210, [34, 32, 30, 28], 1.78, '400', F.dodum);
+      clipFit(bf, 2);
+    }
+    var gap = bf ? 44 : 0;
+    var total = tf.h + gap + (bf ? bf.h : 0);
+    var top = Math.max(300, 486 - total / 2);
+
+    drawFit(ctx, tf, M, top, INK);
+    if (bf && bf.h) {
+      ctx.fillStyle = 'rgba(35,32,25,.28)';
+      ctx.fillRect(M, top + tf.h + 22, 96, 1);
+      drawFit(ctx, bf, M, top + tf.h + gap, INK_SOFT);
+    }
   }
 
   /* ───────── 공통 진입점 ───────── */
