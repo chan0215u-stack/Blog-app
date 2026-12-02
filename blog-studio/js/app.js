@@ -1717,7 +1717,7 @@ ${factRule}
   })();
 
   /* ══════════ 업로드 · 협찬 · 달력 (2026-12-02 개편) ══════════ */
-  let spMonth = null, calMonth = null, spTab = 'won';
+  let spMonth = null, calMonth = null, spTab = 'won', calSel = null;
 
   /* 오늘 방문하는 협찬 (예약 완료 · 방문일이 오늘) */
   function todayVisits() {
@@ -2078,11 +2078,14 @@ ${factRule}
     return map;
   }
 
-  function openDaySheet(date) {
+  /* ── 달력 바로 아래에 붙는 그날 기록 (2026-12-02: 바텀시트 → 인라인) ── */
+  function dayPanelHtml(date) {
     const map = dayMap();
     const day = map[date] || { up: [], sp: [] };
     const dd = (B ? B.parse(date) : new Date(date + 'T00:00:00')).getDay();
     const head = mdLabel(date) + ' (' + ['일', '월', '화', '수', '목', '금', '토'][dd] + ')';
+    const isToday = date === (B ? B.todayKey() : dateKey());
+    const top = `<div class="dp-h"><b>${head} 기록</b>${isToday ? '<span class="dp-today">오늘</span>' : ''}<i class="dp-snow" aria-hidden="true">❄️</i></div>`;
     const upHtml = day.up.map(e => `
       <div class="sheet-row">
         <span class="sr-i">❄️</span>
@@ -2116,18 +2119,32 @@ ${factRule}
     const dueRows = day.sp.filter(x => x.kind === 'due').map(spRow).join('');
 
     if (!day.up.length && !day.sp.length) {
-      openSheet(head + ' ❄️', `<div class="day-empty">
-        <b>이 날은 업로드·협찬 기록이 없어요</b>
-        <span>${head} · 다른 날짜를 누르면 그날 기록을 볼 수 있어요</span>
-      </div>`);
-      return;
+      return `<div class="day-panel" id="dayPanel" aria-live="polite">${top}
+        <div class="dp-empty">이 날은 업로드·협찬 기록이 없어요</div>
+      </div>`;
     }
 
-    openSheet(head + ' 기록 ❄️', `
-      ${day.up.length ? '<div class="sec-label">올린 글</div>' + upHtml : ''}
-      ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
-      ${waitRows ? '<div class="sec-label">발표 대기</div>' + waitRows : ''}
-      ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}`);
+    return `<div class="day-panel" id="dayPanel" aria-live="polite">${top}
+      <div class="dp-body">
+        ${day.up.length ? '<div class="sec-label">올린 글</div>' + upHtml : ''}
+        ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
+        ${waitRows ? '<div class="sec-label">발표 대기</div>' + waitRows : ''}
+        ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}
+      </div>
+    </div>`;
+  }
+
+  /* 날짜를 고르면 카드는 그대로 두고, 선택 표시와 아래 기록만 갈아 끼워요 */
+  function selectCalDay(date) {
+    if (!date || date === calSel) return;   /* 같은 날을 다시 눌러도 선택은 그대로 */
+    calSel = date;
+    $$('#homeCalendar .cal-cell[data-day]').forEach(c => {
+      const on = c.dataset.day === date;
+      c.classList.toggle('sel', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const p = $('#dayPanel');
+    if (p) p.outerHTML = dayPanelHtml(date);
   }
 
   function renderHomeCalendar() {
@@ -2136,6 +2153,12 @@ ${factRule}
     const mk = calMonth || tk.slice(0, 7);
     const mo = B.monthDays(mk);
     const map = dayMap();
+    /* 선택된 날짜는 늘 1개: 보이는 달에 있으면 유지, 아니면 오늘 → 기록 있는 첫날 → 1일 */
+    if (!calSel || calSel.slice(0, 7) !== mk) {
+      if (tk.slice(0, 7) === mk) calSel = tk;
+      else calSel = mo.days.find(d => map[d] && (map[d].up.length || map[d].sp.length)) || mo.days[0];
+    }
+    const sel = calSel;
     const cells = [];
     for (let i = 0; i < mo.first.getDay(); i++) cells.push('<div class="cal-cell empty"></div>');
     mo.days.forEach(d => {
@@ -2143,8 +2166,8 @@ ${factRule}
       const got = day.sp.some(x => x.kind === 'got' || x.kind === 'visit');
       const apply = day.sp.some(x => x.kind === 'apply');
       const due = day.sp.some(x => x.kind === 'due');
-      const cls = [d === tk ? 'today' : '', day.up.length ? 'has' : '', got ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
-      cells.push(`<div class="cal-cell ${cls}" data-day="${d}" role="button" tabindex="0" aria-label="${mdLabel(d)}">
+      const cls = [d === tk ? 'today' : '', d === sel ? 'sel' : '', day.up.length ? 'has' : '', got ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
+      cells.push(`<div class="cal-cell ${cls}" data-day="${d}" role="button" tabindex="0" aria-pressed="${d === sel}" aria-label="${mdLabel(d)}">
         <span class="cd">${Number(d.slice(8))}</span>
         <span class="cmarks">
           ${day.up.length ? '<i class="cm up"></i>' : ''}
@@ -2161,6 +2184,7 @@ ${factRule}
       </div>
       <div class="cal-grid">${['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells.join('')}</div>
       <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>예약 완료</span><span><i class="cm apply"></i>발표 대기</span><span><i class="cm due">⏰</i>마감</span></div>
+      ${dayPanelHtml(sel)}
       ${dl.length ? `<div class="sec-label">이번 주 일정</div>${dl.map(x => {
         const gap = B.dday(x.date);
         const isVisit = x.kind === '방문';
@@ -2169,7 +2193,7 @@ ${factRule}
           : mdLabel(x.date) + ' · ' + esc(x.kind);
         return `<div class="dl-row${isVisit ? ' sp-won' : ''}">${ddayChip(gap)}<b>${esc(x.it.n)}</b><span>${when}${x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`;
       }).join('')}` : ''}
-      <div class="mini-note">날짜를 누르면 그날 올린 글 링크와 협찬 내역이 보여요</div>`;
+      <div class="mini-note">날짜를 누르면 그날 올린 글 링크와 협찬 내역이 달력 아래에 바로 보여요</div>`;
     $$('#homeCalendar .cal-nav button').forEach(b => b.addEventListener('click', e => {
       e.preventDefault();
       const p = mk.split('-').map(Number);
@@ -2177,7 +2201,12 @@ ${factRule}
       calMonth = nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0');
       renderHomeCalendar();
     }));
-    $$('#homeCalendar .cal-cell[data-day]').forEach(c => c.addEventListener('click', () => openDaySheet(c.dataset.day)));
+    $$('#homeCalendar .cal-cell[data-day]').forEach(c => {
+      c.addEventListener('click', () => selectCalDay(c.dataset.day));
+      c.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectCalDay(c.dataset.day); }
+      });
+    });
   }
 
   /* ── 협찬 표시 · 체크리스트 ── */
