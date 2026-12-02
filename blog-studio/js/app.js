@@ -1644,6 +1644,8 @@ ${factRule}
   }
   function renderKwToday() { const el = $('#kwToday'); if (el) el.innerHTML = kwTodayHtml(); }
 
+  const DL = window.CS_DAILY;
+
   function renderHome() {
     const dt = new Date();
     const dow = ['일', '월', '화', '수', '목', '금', '토'];
