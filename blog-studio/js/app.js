@@ -1658,11 +1658,14 @@ ${factRule}
       (d.sunday ? '휴식일이에요 ❄️' : (d.published ? '오늘 업로드 완료' : '오늘 글 하나 올려볼까요?'));
 
     $('#homeToday').innerHTML = `
-      <div class="money-hero">
-        <div class="mh-k">이번 달 협찬 받은 금액</div>
+      <button class="money-hero" type="button" data-money="1" aria-haspopup="dialog" aria-label="이번 달 협찬 받은 금액 내역 보기">
+        <div class="mh-head">
+          <div class="mh-k">이번 달 협찬 받은 금액</div>
+          <span class="mh-more">내역 보기 ›</span>
+        </div>
         <div class="mh-num">${num(ms.total)}<i>원</i></div>
         <div class="mh-sub">받은 ${ms.count}건 · 확정 ${num(ms.confirmed)}원${ms.upcoming ? ' · 방문 예정 ' + num(ms.upcoming) + '원' : ''}</div>
-      </div>
+      </button>
       <div class="mini-stats">
         <div class="ms"><b>${wk.done}<i>/${wk.goal}</i></b><em>이번 주 업로드</em></div>
         <div class="ms"><b>${d.streak}<i>일</i></b><em>연속 업로드</em></div>
@@ -1836,12 +1839,45 @@ ${factRule}
     toast('달력에 올렸어요 ❄️ ' + mdLabel(date));
   }
 
-  function setUploadDate(date) {
-    const el = $('#upDate'); if (el) el.value = date;
-    renderUploadBox();
-    setHomePanel('visitors');
-    const box = $('#homeUpload');
-    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  /* ── 이번 달 협찬 받은 금액 상세 ── */
+  function moneyWhen(it, st) {
+    const d = it.visit || it.date || '';
+    const dateLine = d ? mdLabel(d) + (it.time ? ' ' + it.time : '') : '';
+    const state = st === '후기완료' ? '후기 완료'
+      : st === '방문완료' ? '방문 완료'
+      : (it.visit && it.visit > DL.todayKey()) ? '방문 예정'
+      : '예약 완료';
+    return [dateLine, state].filter(Boolean).join(' · ');
+  }
+
+  function openMoneySheet() {
+    const ms = DL.monthStats();
+    const mm = Number(ms.mk.slice(5, 7));
+    const items = ms.items.slice().sort((a, b) =>
+      String(b.visit || b.date || '').localeCompare(String(a.visit || a.date || '')));
+    const rows = items.map(it => {
+      const st = DL.statusOf(it);
+      return `<div class="sheet-row sp won">
+        <span class="sr-i">🎁</span>
+        <div class="sr-b">
+          <b>${esc(it.n)}</b>
+          <span class="sr-m">${esc(it.ch || '협찬')} · ${moneyWhen(it, st)}${it.due && st !== '후기완료' ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}</span>
+        </div>
+        <b class="sr-amt">${Number(it.amt) ? num(it.amt) + '원' : '금액 미정'}</b>
+      </div>`;
+    }).join('');
+    const body = items.length
+      ? `<div class="money-sum">
+          <span>${mm}월 · 체험일 기준 ${ms.count}건</span>
+          <b>${num(ms.total)}원</b>
+          <em>${ms.upcoming ? '방문 전 ' + num(ms.upcoming) + '원 · 확정 ' + num(ms.confirmed) + '원' : '모두 다녀온 금액이에요'}</em>
+        </div>
+        ${rows}
+        <div class="amt-total"><span>합계</span><b>${num(ms.total)}원</b></div>`
+      : `<div class="day-empty"><b>${mm}월에 받은 협찬이 아직 없어요</b><span>예약·방문이 잡히면 금액이 여기에 쌓여요</span></div>`;
+    openSheet(mm + '월 협찬 받은 내역 ❄️', `${body}
+      <p class="help" style="margin-top:10px">체험일(방문일)이 이번 달인 건만 넣었어요. 방문 전 건도 받은 달에 넣습니다.</p>
+      <button class="btn soft block" style="margin-top:8px" data-money-sponsor="1">협찬·성장 탭에서 전체 보기</button>`);
   }
 
   /* ── 방문자 200명 목표 · 최근 7일 ── */
@@ -2045,12 +2081,14 @@ ${factRule}
   function openDaySheet(date) {
     const map = dayMap();
     const day = map[date] || { up: [], sp: [] };
-    const upHtml = day.up.length ? day.up.map(e => `
+    const dd = (B ? B.parse(date) : new Date(date + 'T00:00:00')).getDay();
+    const head = mdLabel(date) + ' (' + ['일', '월', '화', '수', '목', '금', '토'][dd] + ')';
+    const upHtml = day.up.map(e => `
       <div class="sheet-row">
         <span class="sr-i">❄️</span>
-        <div class="sr-b"><b>${esc(e.title)}</b><span class="sr-m">${esc(e.kw || (e.mine ? '직접 입력' : '업로드'))}</span></div>
+        <div class="sr-b"><b>${e.title === '발행 체크' ? '발행 완료 · 제목 미기록' : esc(e.title)}</b><span class="sr-m">${esc(e.kw || (e.mine ? '직접 입력' : (e.title === '발행 체크' ? '발행 체크만 기록된 날' : '업로드')))}</span></div>
         ${e.url ? `<a class="sr-go" href="${esc(e.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
-      </div>`).join('') : '<div class="empty">이 날 올린 글은 없어요</div>';
+      </div>`).join('');
 
     const seenSp = new Set();
     const spRow = (x) => {
@@ -2074,12 +2112,19 @@ ${factRule}
     const waitRows = day.sp.filter(x => x.kind !== 'due' && x.st === '지원').map(spRow).join('');
     const dueRows = day.sp.filter(x => x.kind === 'due').map(spRow).join('');
 
-    openSheet(mdLabel(date) + ' 기록 ❄️', `
-      ${upHtml}
+    if (!day.up.length && !day.sp.length) {
+      openSheet(head + ' ❄️', `<div class="day-empty">
+        <b>이 날은 업로드·협찬 기록이 없어요</b>
+        <span>${head} · 다른 날짜를 누르면 그날 기록을 볼 수 있어요</span>
+      </div>`);
+      return;
+    }
+
+    openSheet(head + ' 기록 ❄️', `
+      ${day.up.length ? '<div class="sec-label">올린 글</div>' + upHtml : ''}
       ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
       ${waitRows ? '<div class="sec-label">발표 대기</div>' + waitRows : ''}
-      ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}
-      <button class="btn ghost block" style="margin-top:14px" data-setdate="${date}">이 날 글 올리기</button>`);
+      ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}`);
   }
 
   function renderHomeCalendar() {
@@ -2883,8 +2928,10 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
         toast('지웠어요');
         return;
       }
-      const sd = e.target.closest('[data-setdate]');
-      if (sd) { closeSheet(); setUploadDate(sd.dataset.setdate); return; }
+      const mon = e.target.closest('[data-money-sponsor]');
+      if (mon) { closeSheet(); goTab('sponsor'); return; }
+      const mmoney = e.target.closest('[data-money]');
+      if (mmoney) { openMoneySheet(); return; }
       if (e.target.closest('#btnAddSponsor')) { addSponsor(); return; }
     });
     const spFilterEl = $('#spFilter');
