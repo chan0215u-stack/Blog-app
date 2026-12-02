@@ -2563,7 +2563,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원 · 이번 달 수익+절약</div></div>
       <div class="earn-grid">
         <div class="earn"><div class="k">애드포스트</div><div class="v">${num(ads)}</div><div class="s">${esc(latest.m)} 정산</div></div>
-        <div class="earn"><div class="k">협찬</div><div class="v">${num(sp)}</div><div class="s">이번 달 받은 ${won.length}건</div></div>
+        <div class="earn"><div class="k">협찬</div><div class="v">${num(sp)}</div><div class="s">이번 달 받은 ${DL.monthStats().count}건</div></div>
         <div class="earn"><div class="k">설문·기타</div><div class="v">${num(etc)}</div><div class="s">기프티콘 등</div></div>
       </div>
       <div class="mchart">${bars}</div>
@@ -2661,12 +2661,11 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
   function renderSponsor() {
     const groups = DL.groups();
     const ms = DL.monthStats();
-    const sum = x => x.reduce((a, y) => a + (Number(y.amt) || 0), 0);
     const view = spFilter === 'won' ? groups.won : spFilter === 'wait' ? groups.applied : spFilter === 'miss' ? groups.missed : groups.all;
     $('#sponsorSummary').innerHTML = `
       <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">체험일 기준 · 미선정 제외</span></div>
       <div class="sp-total"><div class="num">${num(ms.total)}</div><div class="unit">원</div></div>
-      <div class="mini-note">받음 ${groups.won.length}건 · 지원금액 ${num(sum(groups.won))}원 · 지원중 ${groups.applied.length}건 · 미선정 ${groups.missed.length}건</div>
+      <div class="mini-note">받음 ${groups.won.length}건 · 지원중 ${groups.applied.length}건 · 미선정 ${groups.missed.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
       <button class="btn soft block" style="margin-top:10px" data-goto-home="money">홈에서 협찬 추가 · 상태 바꾸기</button>`;
     $('#sponsorList').innerHTML = view.length ? view.map(x => {
       const st = x.st;
