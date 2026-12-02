@@ -1106,7 +1106,7 @@ ${factRule}
     const title = $('#tTitle').value.trim();
     if (!head.length || !rows.length) return null;
     const cell = 'border:1px solid #E6E8EC;padding:10px 12px;font-size:14px;line-height:1.5;';
-    let h = '<table style="border-collapse:collapse;width:100%;table-layout:fixed;font-family:Pretendard,sans-serif;">';
+    let h = '<table style="border-collapse:collapse;width:100%;table-layout:fixed;font-family:inherit;">';
     if (title) h += `<caption style="caption-side:top;text-align:left;font-weight:800;font-size:15px;padding:0 0 8px;">${esc(title)}</caption>`;
     h += '<thead><tr>' + head.map((c, i) => `<th style="${cell}background:#F7F8FA;font-weight:800;text-align:${i ? 'center' : 'left'}">${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
     rows.forEach(r => {
@@ -1195,24 +1195,24 @@ ${factRule}
     const gy = y(D.visitorGoal);
 
     let s = `<defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FF8FAB" stop-opacity=".28"/><stop offset="100%" stop-color="#FF8FAB" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#6FA3E8" stop-opacity=".28"/><stop offset="100%" stop-color="#6FA3E8" stop-opacity="0"/>
     </linearGradient></defs>`;
     // grid
     [0, 100, 200, 300, 400].forEach(v => {
       if (v > max) return;
-      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#F8DCE6" stroke-width="1"/>`;
-      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#9AA0A8" font-family="Pretendard,sans-serif">${v}</text>`;
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#E2ECF5" stroke-width="1"/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#9AA0A8" font-family="GriunMyoeunHeullim,Pretendard,sans-serif">${v}</text>`;
     });
-    s += `<line x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}" stroke="#7BA7F5" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-    s += `<text x="${W - R}" y="${gy - 6}" text-anchor="end" font-size="10" font-weight="700" fill="#7BA7F5" font-family="Pretendard,sans-serif">목표 ${D.visitorGoal}</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}" stroke="#6FA3E8" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    s += `<text x="${W - R}" y="${gy - 6}" text-anchor="end" font-size="10" font-weight="700" fill="#6FA3E8" font-family="GriunMyoeunHeullim,Pretendard,sans-serif">목표 ${D.visitorGoal}</text>`;
     s += `<line x1="${L}" x2="${W - R}" y1="${y(avg)}" y2="${y(avg)}" stroke="#9AA0A8" stroke-width="1" stroke-dasharray="2 3"/>`;
     s += `<path d="${area}" fill="url(#vg)"/>`;
-    s += `<path d="${line}" fill="none" stroke="#FF6B9D" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${line}" fill="none" stroke="#4B89DC" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
     pts.forEach((p, i) => {
       const d = data[i];
-      s += `<circle cx="${p[0]}" cy="${p[1]}" r="${d.live ? 4.5 : 3.4}" fill="${d.live ? '#FF6B9D' : '#fff'}" stroke="#FF6B9D" stroke-width="2"/>`;
-      s += `<text x="${p[0]}" y="${p[1] - 11}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${d.live ? '#FF6B9D' : '#4A3B44'}" font-family="Pretendard,sans-serif">${d.v}</text>`;
-      if (i % 3 === 0 || d.live) s += `<text x="${p[0]}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#B9A6B0" font-family="Pretendard,sans-serif">${d.d.slice(5).replace('-', '/')}</text>`;
+      s += `<circle cx="${p[0]}" cy="${p[1]}" r="${d.live ? 4.5 : 3.4}" fill="${d.live ? '#4B89DC' : '#fff'}" stroke="#4B89DC" stroke-width="2"/>`;
+      s += `<text x="${p[0]}" y="${p[1] - 11}" text-anchor="middle" font-size="11" font-weight="800" fill="${d.live ? '#4B89DC' : '#2C3E50'}" font-family="GriunMyoeunHeullim,Pretendard,sans-serif">${d.v}</text>`;
+      if (i % 3 === 0 || d.live) s += `<text x="${p[0]}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#93A5B6" font-family="GriunMyoeunHeullim,Pretendard,sans-serif">${d.d.slice(5).replace('-', '/')}</text>`;
     });
     $('#visitorChart').innerHTML = s;
 
@@ -1655,7 +1655,7 @@ ${factRule}
     const all = visitorsData();
     const lastV = all[all.length - 1] || { v: 0 };
     $('#homeDate').textContent = (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + dow[dt.getDay()] + '요일 · ' +
-      (d.sunday ? '휴식일이에요 🩷' : (d.published ? '오늘 업로드 완료' : '오늘 글 하나 올려볼까요?'));
+      (d.sunday ? '휴식일이에요 ❄️' : (d.published ? '오늘 업로드 완료' : '오늘 글 하나 올려볼까요?'));
 
     $('#homeToday').innerHTML = `
       <div class="money-hero">
@@ -1671,7 +1671,7 @@ ${factRule}
       <div class="week-dots">
         ${wk.slots.map(s => `<span class="wd ${s.on ? 'on' : ''}${s.today ? ' today' : ''}${s.future ? ' future' : ''}" title="${mdLabel(s.k)} (${s.label})${s.on ? ' · 업로드' : ''}"><i>${s.on ? '✓' : s.label}</i></span>`).join('')}
       </div>
-      <div class="week-note">${wk.left ? `주 1회는 쉬어도 돼요 · 이번 주 <b>${wk.left}일</b> 남았어요` : '이번 주 6일 목표 달성! 하루는 마음껏 쉬어요 🩷'}</div>`;
+      <div class="week-note">${wk.left ? `주 1회는 쉬어도 돼요 · 이번 주 <b>${wk.left}일</b> 남았어요` : '이번 주 6일 목표 달성! 하루는 마음껏 쉬어요 ❄️'}</div>`;
 
     renderUploadBox();
     renderHomeWeek(); renderHomeSponsor(); renderHomeCalendar();
@@ -1793,12 +1793,12 @@ ${factRule}
     const mine = DL.uploads().filter(u => u.date === date);
     const auto = uploadEntries().filter(e => e.date === date && !e.mine);
     if (!mine.length && !auto.length) {
-      el.innerHTML = `<div class="empty">${mdLabel(date)}에는 아직 글이 없어요 🩷</div>`;
+      el.innerHTML = `<div class="empty">${mdLabel(date)}에는 아직 글이 없어요 ❄️</div>`;
       return;
     }
     el.innerHTML = mine.map(u => `
       <div class="up-row">
-        <span class="up-i">🩷</span>
+        <span class="up-i">❄️</span>
         <div class="up-t">
           <b>${esc(u.title)}</b>
           ${u.url ? `<a href="${esc(u.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : '<span class="muted">링크 없음</span>'}
@@ -1824,7 +1824,7 @@ ${factRule}
     if ($('#upTitle')) $('#upTitle').value = '';
     if ($('#upUrl')) $('#upUrl').value = '';
     renderUploadBox(); renderHomeWeek(); renderHomeCalendar(); renderDayBadge();
-    toast('달력에 올렸어요 🩷 ' + mdLabel(date));
+    toast('달력에 올렸어요 ❄️ ' + mdLabel(date));
   }
 
   function setUploadDate(date) {
@@ -2022,7 +2022,7 @@ ${factRule}
     const day = map[date] || { up: [], sp: [] };
     const upHtml = day.up.length ? day.up.map(e => `
       <div class="sheet-row">
-        <span class="sr-i">🩷</span>
+        <span class="sr-i">❄️</span>
         <div class="sr-b"><b>${esc(e.title)}</b><span class="sr-m">${esc(e.kw || (e.mine ? '직접 입력' : '업로드'))}</span></div>
         ${e.url ? `<a class="sr-go" href="${esc(e.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
       </div>`).join('') : '<div class="empty">이 날 올린 글은 없어요</div>';
@@ -2050,7 +2050,7 @@ ${factRule}
     const missRows = day.sp.filter(x => x.kind !== 'due' && x.st !== '지원' && !DL.isWon(x.st)).map(spRow).join('');
     const dueRows = day.sp.filter(x => x.kind === 'due').map(spRow).join('');
 
-    openSheet(mdLabel(date) + ' 기록 🩷', `
+    openSheet(mdLabel(date) + ' 기록 ❄️', `
       ${upHtml}
       ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
       ${waitRows ? '<div class="sec-label">지원중</div>' + waitRows : ''}

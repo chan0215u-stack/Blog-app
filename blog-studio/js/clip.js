@@ -238,12 +238,12 @@ window.CS_CLIP = (function () {
       c.fillStyle = 'rgba(255,255,255,0.94)';
       rr(c, (W - bw) / 2, by, bw, bh, W * 0.028); c.fill();
       c.restore();
-      c.fillStyle = '#2B2327';
+      c.fillStyle = '#232F3B';
       const mm2 = /^(.*?)\s*(\([^)]*\))\s*$/.exec(text);
       l.forEach((t, i) => c.fillText(t, W / 2, by + W * 0.025 + fs * 0.7 + i * fs * 1.34));
       if (mm2 && mm2[2] && l.length === 1) {
         c.font = font(600, Math.round(fs * 0.72), false);
-        c.fillStyle = 'rgba(43,35,39,.62)';
+        c.fillStyle = 'rgba(35,47,59,.62)';
         c.fillText(mm2[2], W / 2, by + bh - W * 0.012);
       }
       return;
