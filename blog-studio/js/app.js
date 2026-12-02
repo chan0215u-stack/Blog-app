@@ -1835,6 +1835,8 @@ ${factRule}
     DL.addUpload({ date, title, url });
     if ($('#upTitle')) $('#upTitle').value = '';
     if ($('#upUrl')) $('#upUrl').value = '';
+    /* 방금 올린 날짜를 달력에서 바로 보여 줘요 */
+    calMonth = date.slice(0, 7); calSel = date;
     renderUploadBox(); renderHomeWeek(); renderHomeCalendar(); renderDayBadge();
     toast('달력에 올렸어요 ❄️ ' + mdLabel(date));
   }
