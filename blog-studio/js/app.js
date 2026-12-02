@@ -1671,7 +1671,8 @@ ${factRule}
       <div class="week-dots">
         ${wk.slots.map(s => `<span class="wd ${s.on ? 'on' : ''}${s.today ? ' today' : ''}${s.future ? ' future' : ''}" title="${mdLabel(s.k)} (${s.label})${s.on ? ' · 업로드' : ''}"><i>${s.on ? '✓' : s.label}</i></span>`).join('')}
       </div>
-      <div class="week-note">${wk.left ? `주 1회는 쉬어도 돼요 · 이번 주 <b>${wk.left}일</b> 남았어요` : '이번 주 6일 목표 달성! 하루는 마음껏 쉬어요 ❄️'}</div>`;
+      <div class="week-note">${wk.left ? `주 1회는 쉬어도 돼요 · 이번 주 <b>${wk.left}일</b> 남았어요` : '이번 주 6일 목표 달성! 하루는 마음껏 쉬어요 ❄️'}</div>
+      ${todayVisits().map(v => `<div class="today-visit"><b>🎁 오늘 ${v.time ? v.time + ' ' : ''}${esc(v.n)}</b><span>${esc(v.ch || '')}${v.due ? ' · 리뷰 마감 ' + mdLabel(v.due) : ''}</span></div>`).join('')}`;
 
     renderUploadBox();
     renderHomeWeek(); renderHomeSponsor(); renderHomeCalendar();
@@ -1714,6 +1715,14 @@ ${factRule}
 
   /* ══════════ 업로드 · 협찬 · 달력 (2026-12-02 개편) ══════════ */
   let spMonth = null, calMonth = null, spTab = 'won';
+
+  /* 오늘 방문하는 협찬 (예약 완료 · 방문일이 오늘) */
+  function todayVisits() {
+    const t = dstr2(new Date());
+    return DL.list()
+      .map(x => Object.assign({}, x, { st: DL.statusOf(x) }))
+      .filter(x => DL.isWon(x.st) && x.st !== '후기완료' && x.visit === t);
+  }
 
   function dstr2(d) { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function weekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); const w = x.getDay(); x.setDate(x.getDate() - (w === 0 ? 6 : w - 1)); return x; }
@@ -1878,16 +1887,16 @@ ${factRule}
 
   /* ── 협찬 상태 뱃지 ── */
   function spBadge(st) {
-    if (st === '당첨') return '<span class="tag won">🎁 당첨</span>';
+    if (st === '당첨') return '<span class="tag won">🎁 예약 완료</span>';
     if (st === '방문완료') return '<span class="tag won">🎁 방문 완료</span>';
     if (st === '후기완료') return '<span class="tag won">🎁 후기 완료</span>';
-    if (st === '지원') return '<span class="tag wait">💌 지원중</span>';
+    if (st === '지원') return '<span class="tag wait">💌 발표 대기</span>';
     return '<span class="tag miss">미선정</span>';
   }
   function spDateLine(it, st) {
     if (DL.isWon(st)) {
       const parts = [];
-      if (it.visit) parts.push('방문 ' + mdLabel(it.visit));
+      if (it.visit) parts.push('방문 ' + mdLabel(it.visit) + (it.time ? ' ' + it.time : ''));
       if (it.due) parts.push('리뷰 마감 ' + mdLabel(it.due));
       return parts.join(' · ');
     }
@@ -1914,7 +1923,7 @@ ${factRule}
         </div>
       </div>`;
     }).join('') : '<div class="empty">해당하는 협찬이 없어요</div>';
-    const view = spTab === 'won' ? groups.won : spTab === 'wait' ? groups.applied : spTab === 'miss' ? groups.missed : groups.all;
+    const view = spTab === 'won' ? groups.won : spTab === 'wait' ? groups.applied : groups.all;
     el.innerHTML = `
       <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${Number(ms.mk.slice(5, 7))}월 · 체험일 기준</span></div>
       <div class="money-hero">
@@ -1923,12 +1932,11 @@ ${factRule}
       </div>
       <div class="chips candy" id="spTabs">
         <button class="chip ${spTab === 'all' ? 'on' : ''}" data-spt="all">전체 ${groups.all.length}</button>
-        <button class="chip ${spTab === 'won' ? 'on' : ''}" data-spt="won">🎁 받음 ${groups.won.length}</button>
-        <button class="chip ${spTab === 'wait' ? 'on' : ''}" data-spt="wait">💌 지원중 ${groups.applied.length}</button>
-        <button class="chip ${spTab === 'miss' ? 'on' : ''}" data-spt="miss">미선정 ${groups.missed.length}</button>
+        <button class="chip ${spTab === 'won' ? 'on' : ''}" data-spt="won">🎁 예약·후기 ${groups.won.length}</button>
+        <button class="chip ${spTab === 'wait' ? 'on' : ''}" data-spt="wait">💌 발표 대기 ${groups.applied.length}</button>
       </div>
       <div class="sp-list3">${rows(view)}</div>
-      <div class="mini-note">카드를 누르면 상태가 바뀌어요 · 발표일이 지나도록 당첨 소식이 없으면 자동으로 미선정이 돼요.</div>
+      <div class="mini-note">카드를 누르면 상태가 바뀌어요 (발표 대기 → 예약 완료 → 방문 완료 → 후기 완료)</div>
       <details class="add-box">
         <summary>＋ 협찬 직접 추가</summary>
         <div style="margin-top:12px">
@@ -1940,8 +1948,8 @@ ${factRule}
           <div class="row">
             <div class="field"><label>상태</label>
               <select class="select" id="spStatus">
-                <option value="지원">지원중</option>
-                <option value="당첨">당첨</option>
+                <option value="지원">발표 대기</option>
+                <option value="당첨">예약 완료</option>
                 <option value="방문완료">방문 완료</option>
                 <option value="후기완료">후기 완료</option>
               </select>
@@ -1991,7 +1999,7 @@ ${factRule}
     const next = order[(idx < 0 ? 1 : idx + 1) % order.length];
     DL.setStatus(id, next);
     renderHomeSponsor(); renderHomeCalendar(); renderHome();
-    toast(it.n + ' · ' + (next === '지원' ? '지원중' : next));
+    toast(it.n + ' · ' + (next === '지원' ? '발표 대기' : next === '당첨' ? '예약 완료' : next));
   }
 
   /* ── 업로드 · 협찬 달력 ── */
@@ -2009,8 +2017,8 @@ ${factRule}
         add(it.date, 'sp', { it, st, kind: 'got' });
         if (it.visit && it.visit !== it.date) add(it.visit, 'sp', { it, st, kind: 'visit' });
         if (it.due) add(it.due, 'sp', { it, st, kind: 'due' });
-      } else {
-        if (it.announce) add(it.announce, 'sp', { it, st, kind: st === '미선정' ? 'miss' : 'apply' });
+      } else if (st !== '미선정') {
+        if (it.announce) add(it.announce, 'sp', { it, st, kind: 'apply' });
         if (it.due && st === '지원') add(it.due, 'sp', { it, st, kind: 'due' });
       }
     });
@@ -2034,8 +2042,8 @@ ${factRule}
       if (seenSp.has(key)) return '';
       seenSp.add(key);
       const when = x.kind === 'got'
-        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : '당첨')
-        : x.kind === 'visit' ? '방문' : x.kind === 'apply' ? '발표 예정' : x.kind === 'miss' ? '발표' : '마감';
+        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : '예약 완료' + (it.time ? ' ' + it.time : ''))
+        : x.kind === 'visit' ? '예약 완료 · 방문' + (it.time ? ' ' + it.time : '') : x.kind === 'apply' ? '발표 예정' : '마감';
       return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
         <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
         <div class="sr-b">
@@ -2047,14 +2055,12 @@ ${factRule}
     };
     const wonRows = day.sp.filter(x => x.kind !== 'due' && DL.isWon(x.st)).map(spRow).join('');
     const waitRows = day.sp.filter(x => x.kind !== 'due' && x.st === '지원').map(spRow).join('');
-    const missRows = day.sp.filter(x => x.kind !== 'due' && x.st !== '지원' && !DL.isWon(x.st)).map(spRow).join('');
     const dueRows = day.sp.filter(x => x.kind === 'due').map(spRow).join('');
 
     openSheet(mdLabel(date) + ' 기록 ❄️', `
       ${upHtml}
       ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
-      ${waitRows ? '<div class="sec-label">지원중</div>' + waitRows : ''}
-      ${missRows ? '<div class="sec-label">미선정</div>' + missRows : ''}
+      ${waitRows ? '<div class="sec-label">발표 대기</div>' + waitRows : ''}
       ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}
       <button class="btn ghost block" style="margin-top:14px" data-setdate="${date}">이 날 글 올리기</button>`);
   }
@@ -2071,7 +2077,6 @@ ${factRule}
       const day = map[d] || { up: [], sp: [] };
       const got = day.sp.some(x => x.kind === 'got' || x.kind === 'visit');
       const apply = day.sp.some(x => x.kind === 'apply');
-      const miss = day.sp.some(x => x.kind === 'miss');
       const due = day.sp.some(x => x.kind === 'due');
       const cls = [d === tk ? 'today' : '', day.up.length ? 'has' : '', got ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
       cells.push(`<div class="cal-cell ${cls}" data-day="${d}" role="button" tabindex="0" aria-label="${mdLabel(d)}">
@@ -2080,7 +2085,6 @@ ${factRule}
           ${day.up.length ? '<i class="cm up"></i>' : ''}
           ${got ? '<i class="cm got">🎁</i>' : ''}
           ${apply ? '<i class="cm apply"></i>' : ''}
-          ${miss ? '<i class="cm miss"></i>' : ''}
           ${due ? '<i class="cm due">⏰</i>' : ''}
         </span>
       </div>`);
@@ -2091,9 +2095,15 @@ ${factRule}
         <div class="cal-nav"><button data-cal="-1" aria-label="지난 달">‹</button><span>${Number(mk.slice(5, 7))}월</span><button data-cal="1" aria-label="다음 달">›</button></div>
       </div>
       <div class="cal-grid">${['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells.join('')}</div>
-      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>협찬 받음</span><span><i class="cm apply"></i>지원중</span><span><i class="cm miss"></i>미선정</span><span><i class="cm due">⏰</i>마감</span></div>
-      ${dl.length ? `<div class="sec-label">이번 주 발표 · 마감</div>${dl.map(x => `
-        <div class="dl-row">${ddayChip(B.dday(x.date))}<b>${esc(x.it.n)}</b><span>${mdLabel(x.date)} · ${esc(x.kind)}${x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`).join('')}` : ''}
+      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>예약 완료</span><span><i class="cm apply"></i>발표 대기</span><span><i class="cm due">⏰</i>마감</span></div>
+      ${dl.length ? `<div class="sec-label">이번 주 일정</div>${dl.map(x => {
+        const gap = B.dday(x.date);
+        const isVisit = x.kind === '방문';
+        const when = isVisit
+          ? '<b class="tag won" style="margin-right:6px">🎁 예약 완료</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '') + ' 방문'
+          : mdLabel(x.date) + ' · ' + esc(x.kind);
+        return `<div class="dl-row${isVisit ? ' sp-won' : ''}">${ddayChip(gap)}<b>${esc(x.it.n)}</b><span>${when}${x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`;
+      }).join('')}` : ''}
       <div class="mini-note">날짜를 누르면 그날 올린 글 링크와 협찬 내역이 보여요</div>`;
     $$('#homeCalendar .cal-nav button').forEach(b => b.addEventListener('click', e => {
       e.preventDefault();
@@ -2576,7 +2586,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
         <div class="row-3" style="margin-top:8px">${monthInputs([3, 4, 5])}</div>
         <div class="field" style="margin-top:12px"><label>설문·기타 이번 달</label><input class="input" id="earnEtc" type="number" inputmode="numeric" value="${etc}" placeholder="9700"></div>
         <button class="btn block" id="btnSaveEarn">저장</button>
-        <p class="help">협찬 금액은 협찬 탭의 당첨·업로드 합계를 그대로 써요.</p>
+        <p class="help">협찬 금액은 협찬 탭의 예약 완료·후기 합계를 그대로 써요.</p>
       </details>`;
   }
   function saveEarn() {
@@ -2663,11 +2673,11 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
   function renderSponsor() {
     const groups = DL.groups();
     const ms = DL.monthStats();
-    const view = spFilter === 'won' ? groups.won : spFilter === 'wait' ? groups.applied : spFilter === 'miss' ? groups.missed : groups.all;
+    const view = spFilter === 'won' ? groups.won : spFilter === 'wait' ? groups.applied : groups.all;
     $('#sponsorSummary').innerHTML = `
-      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">체험일 기준 · 미선정 제외</span></div>
+      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">체험일 기준</span></div>
       <div class="sp-total"><div class="num">${num(ms.total)}</div><div class="unit">원</div></div>
-      <div class="mini-note">받음 ${groups.won.length}건 · 지원중 ${groups.applied.length}건 · 미선정 ${groups.missed.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
+      <div class="mini-note">받음 ${groups.won.length}건 · 지원중 ${groups.applied.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
       <button class="btn soft block" style="margin-top:10px" data-goto-home="money">홈에서 협찬 추가 · 상태 바꾸기</button>`;
     $('#sponsorList').innerHTML = view.length ? view.map(x => {
       const st = x.st;
@@ -2677,7 +2687,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
           <div class="sp-meta">${esc(x.ch || '')} · ${esc(spDateLine(x, st) || x.note || '')}</div>
         </div>
         <div class="sp-amt">${Number(x.amt) ? num(x.amt) + '원' : '금액 미정'}</div>
-        <button class="st-chip ${DL.isWon(st) ? 'st-당첨' : 'st-신청'}" data-spid="${esc(x.id)}">${DL.isWon(st) ? '받음' : st === '지원' ? '지원중' : '미선정'}</button>
+        <button class="st-chip ${DL.isWon(st) ? 'st-당첨' : 'st-신청'}" data-spid="${esc(x.id)}">${DL.isWon(st) ? '받음' : '지원중'}</button>
       </div>`;
     }).join('') : '<div class="help">해당 상태가 없어요</div>';
   }

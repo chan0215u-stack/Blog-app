@@ -56,14 +56,16 @@ window.CS_DAILY = (function () {
     if (!manual && it.announce && it.announce < todayKey()) return '미선정';
     return '지원';
   }
+  /* 미선정은 화면에 보여주지 않아요 (홈·달력·협찬 탭 어디에도) — 그래서 all에도 넣지 않습니다 */
   function groups() {
-    const all = list().map(x => Object.assign({}, x, { st: statusOf(x) }));
+    const raw = list().map(x => Object.assign({}, x, { st: statusOf(x) }));
+    const all = raw.filter(x => x.st !== '미선정');
     const byDate = (a, b) => String(a.visit || a.date || '') < String(b.visit || b.date || '') ? 1 : -1;
     return {
       all,
       won: all.filter(x => isWon(x.st)).sort(byDate),
       applied: all.filter(x => x.st === '지원').sort((a, b) => String(a.announce || '9999') < String(b.announce || '9999') ? -1 : 1),
-      missed: all.filter(x => !isWon(x.st) && x.st !== '지원').sort(byDate)
+      missed: []
     };
   }
   /* 이번 달 받은 금액 — 체험일(방문일, 없으면 당첨일)이 이 달인 받은 건만 */
