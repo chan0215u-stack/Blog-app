@@ -1838,6 +1838,9 @@ ${factRule}
     /* 방금 올린 날짜를 달력에서 바로 보여 줘요 */
     calMonth = date.slice(0, 7); calSel = date;
     renderUploadBox(); renderHomeWeek(); renderHomeCalendar(); renderDayBadge();
+    /* 달력이 '오늘 올린 글' 위로 올라가서, 방금 올린 날짜가 보이게 달력으로 이동 */
+    const cal = $('#homeCalendar');
+    if (cal) cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
     toast('달력에 올렸어요 ❄️ ' + mdLabel(date));
   }
 
