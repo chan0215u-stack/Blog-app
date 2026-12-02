@@ -2064,9 +2064,12 @@ ${factRule}
       const key = it.id + '|' + x.kind;
       if (seenSp.has(key)) return '';
       seenSp.add(key);
+      const clock = it.time ? it.time + ' ' : '';
       const when = x.kind === 'got'
-        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : '예약 완료' + (it.time ? ' ' + it.time : ''))
-        : x.kind === 'visit' ? '예약 완료 · 방문' + (it.time ? ' ' + it.time : '') : x.kind === 'apply' ? '발표 예정' : '마감';
+        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : clock + '예약 완료')
+        : x.kind === 'visit'
+          ? (st === '후기완료' ? '방문 · 후기 완료' : st === '방문완료' ? '방문 완료' : clock + '예약 완료 · 방문')
+        : x.kind === 'apply' ? '발표 예정' : '마감';
       return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
         <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
         <div class="sr-b">
