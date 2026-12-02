@@ -1986,7 +1986,9 @@ ${factRule}
     const it = DL.list().find(x => x.id === id); if (!it) return;
     const cur = DL.statusOf(it);
     const order = ['지원', '당첨', '방문완료', '후기완료'];
-    const next = order[(order.indexOf(cur) + 1) % order.length];
+    const idx = order.indexOf(cur);
+    /* 미선정 카드를 누르면 곧바로 당첨(그 발표가 늦게 온 경우)으로 */
+    const next = order[(idx < 0 ? 1 : idx + 1) % order.length];
     DL.setStatus(id, next);
     renderHomeSponsor(); renderHomeCalendar(); renderHome();
     toast(it.n + ' · ' + (next === '지원' ? '지원중' : next));
