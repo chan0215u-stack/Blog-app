@@ -1698,10 +1698,10 @@ ${factRule}
     setHomePanel(homePanel);
   }
 
-  /* ── 홈 세그먼트: 📊 방문자 · 📅 달력 · 🎁 협찬 ── */
+  /* ── 홈 세그먼트: 📊 방문자 · 🎁 협찬 (달력은 히어로 카드 바로 아래에 늘 보여요) ── */
   let homePanel = LS.get('homePanel', 'visitors');
   function setHomePanel(p) {
-    if (['visitors', 'cal', 'money'].indexOf(p) < 0) p = 'visitors';
+    if (['visitors', 'money'].indexOf(p) < 0) p = 'visitors';
     homePanel = p; LS.set('homePanel', p);
     $$('#homeSeg button').forEach(b => b.classList.toggle('on', b.dataset.hp === p));
     $$('.home-panel').forEach(el => el.classList.toggle('hidden', el.dataset.hp !== p));
