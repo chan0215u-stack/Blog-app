@@ -13,10 +13,11 @@
 </style>
 </head>
 <body>
-<div id="stage"><iframe id="app" src="index.html"></iframe></div>
+<div id="stage"><iframe id="app" src="index.html?t=0"></iframe></div>
 <pre id="out">…</pre>
 <script>
   var f = document.getElementById('app'), out = document.getElementById('out');
+  f.src = 'index.html?t=' + Date.now();
   f.addEventListener('load', function () {
     var w = f.contentWindow;
     w.__errs = w.__errs || [];
