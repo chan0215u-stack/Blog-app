@@ -641,8 +641,8 @@ body{
   background-repeat:no-repeat;
 }
 ::selection{background:#FFD3E2}
-.app-head{background:rgba(255,247,250,.9);padding:12px 16px 10px}
-.app-head.stuck{border-bottom-color:#F8DCE6}
+.app-head{background:#FFF7FA;padding:12px 16px 10px;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0}
+.app-head.stuck{box-shadow:0 8px 18px -16px rgba(214,120,155,.95)}
 .brand{align-items:center;gap:9px}
 .brand .logo{
   width:34px;height:34px;border-radius:12px;display:grid;place-items:center;
@@ -831,7 +831,8 @@ details.card > summary::after,.sub-details > summary::after{color:#D9BCC9}
 .sheet-row .sr-i{flex:0 0 auto;font-size:14px;line-height:1.4}
 .sheet-row .sr-b{flex:1;min-width:0}
 .sheet-row .sr-b b{display:block;font-size:12.5px;font-weight:800;line-height:1.45;color:#4A3B44}
-.sheet-row .sr-b span{display:block;font-size:10.5px;font-weight:600;color:#B098A3;margin-top:2px;line-height:1.45}
+.sheet-row .sr-b .sr-m{display:block;font-size:10.5px;font-weight:600;color:#B098A3;margin-top:3px;line-height:1.45}
+.sheet-row .sr-b .tag{margin-left:4px;vertical-align:1px}
 .sheet-row .sr-go{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#5E8FE0;padding-top:2px;white-space:nowrap}
 .sheet-row.sp.miss .sr-b b{color:#9C8A94}
 .sheet .sec-label{margin-top:14px}

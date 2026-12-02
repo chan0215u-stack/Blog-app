@@ -1872,7 +1872,7 @@ ${factRule}
         <input class="input" id="homeTodayVisitors" type="number" inputmode="numeric" placeholder="오늘 방문자 넣기">
         <button class="btn sm point" id="homeSaveToday">저장</button>
       </div>
-      <div class="mini-note">최근 7일 막대 · 점선은 목표 ${goal}명이에요</div>`;
+      <div class="mini-note">최근 7일 막대 · 진한 막대가 오늘 점심 집계예요</div>`;
     if (LS.get('todayVisitors', null) != null && $('#homeTodayVisitors')) $('#homeTodayVisitors').value = LS.get('todayVisitors', null);
   }
 
@@ -2021,7 +2021,7 @@ ${factRule}
     const upHtml = day.up.length ? day.up.map(e => `
       <div class="sheet-row">
         <span class="sr-i">🩷</span>
-        <div class="sr-b"><b>${esc(e.title)}</b><span>${esc(e.kw || (e.mine ? '직접 입력' : '업로드'))}</span></div>
+        <div class="sr-b"><b>${esc(e.title)}</b><span class="sr-m">${esc(e.kw || (e.mine ? '직접 입력' : '업로드'))}</span></div>
         ${e.url ? `<a class="sr-go" href="${esc(e.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
       </div>`).join('') : '<div class="empty">이 날 올린 글은 없어요</div>';
 
@@ -2038,7 +2038,7 @@ ${factRule}
         <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
         <div class="sr-b">
           <b>${esc(it.n)} ${spBadge(st)}</b>
-          <span>${esc(it.ch || '')} · ${when}${Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>
+          <span class="sr-m">${esc(it.ch || '')} · ${when}${Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>
         </div>
         ${it.url ? `<a class="sr-go" href="${esc(it.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
       </div>`;
