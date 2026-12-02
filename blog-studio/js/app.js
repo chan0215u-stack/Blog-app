@@ -31,7 +31,7 @@
      window.CS_PUBLISHED: 이미 발행된 글(기본 시드)
      cs_doneLog: 이 폰에서 ✅ 발행 완료를 누른 글 (localStorage 유지)
      cs_publishLog: 1일 1블로그 체크 날짜 */
-  const PUB_SEED = '2026-12-01a';
+  const PUB_SEED = '2026-12-02a';
   function seedDone() {
     let list = LS.get('doneLog', null);
     if (!Array.isArray(list)) list = [];
@@ -1173,10 +1173,13 @@ ${factRule}
 
   function visitorsData() {
     const override = LS.get('todayVisitors', null);
-    return D.visitors.map(v => {
-      if (v.live && override != null) return { d: v.d, v: Number(override), live: true };
-      return v;
-    });
+    const arr = (D.visitors || []).map(v => Object.assign({}, v));
+    if (override != null && arr.length) {
+      const last = arr[arr.length - 1];
+      last.v = Number(override);
+      if (!last.live) last.edited = true;
+    }
+    return arr;
   }
 
   function renderChart() {
@@ -1192,31 +1195,31 @@ ${factRule}
     const gy = y(D.visitorGoal);
 
     let s = `<defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FF5A36" stop-opacity=".22"/><stop offset="100%" stop-color="#FF5A36" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#FF8FAB" stop-opacity=".28"/><stop offset="100%" stop-color="#FF8FAB" stop-opacity="0"/>
     </linearGradient></defs>`;
     // grid
     [0, 100, 200, 300, 400].forEach(v => {
       if (v > max) return;
-      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#EDEFF3" stroke-width="1"/>`;
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#F8DCE6" stroke-width="1"/>`;
       s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#9AA0A8" font-family="Pretendard,sans-serif">${v}</text>`;
     });
-    s += `<line x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}" stroke="#3182F6" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-    s += `<text x="${W - R}" y="${gy - 6}" text-anchor="end" font-size="10" font-weight="700" fill="#3182F6" font-family="Pretendard,sans-serif">목표 300</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${gy}" y2="${gy}" stroke="#7BA7F5" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    s += `<text x="${W - R}" y="${gy - 6}" text-anchor="end" font-size="10" font-weight="700" fill="#7BA7F5" font-family="Pretendard,sans-serif">목표 ${D.visitorGoal}</text>`;
     s += `<line x1="${L}" x2="${W - R}" y1="${y(avg)}" y2="${y(avg)}" stroke="#9AA0A8" stroke-width="1" stroke-dasharray="2 3"/>`;
     s += `<path d="${area}" fill="url(#vg)"/>`;
-    s += `<path d="${line}" fill="none" stroke="#FF5A36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${line}" fill="none" stroke="#FF6B9D" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
     pts.forEach((p, i) => {
       const d = data[i];
-      s += `<circle cx="${p[0]}" cy="${p[1]}" r="${d.live ? 4.5 : 3.4}" fill="${d.live ? '#FF5A36' : '#fff'}" stroke="#FF5A36" stroke-width="2"/>`;
-      s += `<text x="${p[0]}" y="${p[1] - 11}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${d.live ? '#FF5A36' : '#17181C'}" font-family="Pretendard,sans-serif">${d.v}</text>`;
-      if (i % 2 === 0 || d.live) s += `<text x="${p[0]}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#9AA0A8" font-family="Pretendard,sans-serif">${d.d}</text>`;
+      s += `<circle cx="${p[0]}" cy="${p[1]}" r="${d.live ? 4.5 : 3.4}" fill="${d.live ? '#FF6B9D' : '#fff'}" stroke="#FF6B9D" stroke-width="2"/>`;
+      s += `<text x="${p[0]}" y="${p[1] - 11}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${d.live ? '#FF6B9D' : '#4A3B44'}" font-family="Pretendard,sans-serif">${d.v}</text>`;
+      if (i % 3 === 0 || d.live) s += `<text x="${p[0]}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#B9A6B0" font-family="Pretendard,sans-serif">${d.d.slice(5).replace('-', '/')}</text>`;
     });
     $('#visitorChart').innerHTML = s;
 
     const last = data[data.length - 1];
     const prev = data[data.length - 2];
     const diff = last.v - prev.v;
-    $('#visitorSummary').innerHTML = `최근 7일 평균 <b>${avg.toFixed(1)}명</b> · 목표 300명까지 <b>${Math.max(0, 300 - last.v)}명</b> · 어제 대비 <b style="color:${diff >= 0 ? 'var(--green)' : 'var(--red)'}">${diff >= 0 ? '+' : ''}${diff}명</b>${last.live ? ' · 오늘은 집계 중' : ''}`;
+    $('#visitorSummary').innerHTML = `최근 7일 평균 <b>${avg.toFixed(1)}명</b> · 목표 ${D.visitorGoal}명까지 <b>${Math.max(0, D.visitorGoal - last.v)}명</b> · 어제 대비 <b style="color:${diff >= 0 ? 'var(--green)' : 'var(--red)'}">${diff >= 0 ? '+' : ''}${diff}명</b>${last.live ? ' · 오늘은 집계 중' : ''}`;
     if (LS.get('todayVisitors', null) != null) $('#todayVisitors').value = LS.get('todayVisitors', null);
   }
 
@@ -1518,20 +1521,10 @@ ${factRule}
   }
   function publishLog() { return new Set(publishList()); }
   function dayInfo() {
-    const pub = publishLog();
+    const dates = uploadDates();
     const today = new Date();
     const tk = dstr(today);
-    const cur = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    let streak = 0, guard = 0;
-    if (!pub.has(tk)) cur.setDate(cur.getDate() - 1);
-    while (guard++ < 400) {
-      const k = dstr(cur);
-      if (pub.has(k)) streak++;
-      else if (cur.getDay() === 0) { /* 일요일은 휴식일 — 끊지 않음 */ }
-      else break;
-      cur.setDate(cur.getDate() - 1);
-    }
-    return { streak, today: tk, published: pub.has(tk), sunday: today.getDay() === 0 };
+    return { streak: streakDays(), today: tk, published: dates.has(tk), sunday: today.getDay() === 0 };
   }
   function togglePublish() {
     const list = publishList().slice();
@@ -1543,13 +1536,12 @@ ${factRule}
     toast(i >= 0 ? '오늘 발행 체크를 해제했어요' : '오늘 발행 완료! 일차가 올라갔어요');
   }
   function renderDayBadge() {
-    const d = dayInfo();
+    const w = weekGoal(), d = dayInfo();
     const el = $('#dayBadge');
     if (!el) return;
-    el.textContent = '1일 1블로그 D+' + d.streak;
-    el.style.background = d.published ? 'var(--green-dim)' : 'var(--point-dim)';
-    el.style.color = d.published ? 'var(--green)' : 'var(--point)';
-    el.style.borderColor = d.published ? '#C9EEDD' : '#FFD8CC';
+    el.textContent = w.done + '/6일';
+    el.title = '이번 주 6일 목표 · 연속 ' + d.streak + '일' + (d.published ? ' · 오늘 완료' : '');
+    el.classList.toggle('done', w.done >= w.goal);
   }
 
   function kwTodayPick() {
@@ -1653,34 +1645,34 @@ ${factRule}
   function renderKwToday() { const el = $('#kwToday'); if (el) el.innerHTML = kwTodayHtml(); }
 
   function renderHome() {
-    const v = visitorsData();
-    const today = v[v.length - 1], yest = v[v.length - 2] || today;
-    const last = today;
-    const diff = today.v - yest.v;
-    const pct = Math.min(100, today.v / D.visitorGoal * 100);
-    const b = D.blspi;
-    const d = dayInfo();
     const dt = new Date();
-    const days = ['일', '월', '화', '수', '목', '금', '토'];
-    $('#homeDate').textContent = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${days[dt.getDay()]}요일` + (d.sunday ? ' · 블로그 휴식일' : '');
+    const dow = ['일', '월', '화', '수', '목', '금', '토'];
+    const d = dayInfo();
+    const wk = weekGoal();
+    const ms = DL.monthStats();
+    const all = visitorsData();
+    const lastV = all[all.length - 1] || { v: 0 };
+    $('#homeDate').textContent = (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + dow[dt.getDay()] + '요일 · ' +
+      (d.sunday ? '휴식일이에요 🩷' : (d.published ? '오늘 업로드 완료' : '오늘 글 하나 올려볼까요?'));
 
-    const md = (dt.getMonth() + 1) + '/' + dt.getDate();
-    const sameDay = last.d === md || last.d === String(dt.getMonth() + 1) + '/' + String(dt.getDate());
-    const label = sameDay ? '오늘' : '최근 집계';
     $('#homeToday').innerHTML = `
-      <div class="card-h"><h3>${label}</h3><span class="hint">${sameDay && today.live ? '집계 중' : last.d}</span></div>
-      <div class="hero-stats">
-        <div class="hero-stat"><div class="k">방문자</div><div class="v">${today.v}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${diff}</div></div>
-        <div class="hero-stat"><div class="k">블스피</div><div class="v">${b.score.toFixed(1)}</div><div class="d flat">${b.grade} · 실측 ${b.optimal3}</div></div>
-        <div class="hero-stat"><div class="k">이웃</div><div class="v">${D.neighbors.current}</div><div class="d flat">${D.neighbors.goal - D.neighbors.current}명 남음</div></div>
+      <div class="money-hero">
+        <div class="mh-k">이번 달 협찬 받은 금액</div>
+        <div class="mh-num">${num(ms.total)}<i>원</i></div>
+        <div class="mh-sub">받은 ${ms.count}건 · 확정 ${num(ms.confirmed)}원${ms.upcoming ? ' · 방문 예정 ' + num(ms.upcoming) + '원' : ''}</div>
       </div>
-      <div class="goal-row"><span>목표 300명</span><b>${pct.toFixed(0)}%</b></div>
-      <div class="gauge thin"><i style="width:${pct}%;background:var(--point)"></i></div>
-      <div class="mini-note">${last.d} ${yest.v}명 → ${today.v}명 (${diff >= 0 ? '+' : ''}${diff}) · 실측 최적3 ${b.optimal3}점 · 최적+까지 ${b.optimalGap}점</div>
-      <button class="publish-btn ${d.published ? 'done' : ''}" id="btnPublishToday">
-        <span>${d.published ? '✓ 오늘 발행 완료' : '오늘 발행 체크'}</span>
-        <span class="st">1일 1블로그 D+${d.streak}</span>
-      </button>`;
+      <div class="mini-stats">
+        <div class="ms"><b>${wk.done}<i>/${wk.goal}</i></b><em>이번 주 업로드</em></div>
+        <div class="ms"><b>${d.streak}<i>일</i></b><em>연속 업로드</em></div>
+        <div class="ms"><b>${num(lastV.v)}<i>명</i></b><em>${lastV.live ? '오늘 점심 방문' : '최근 방문자'}</em></div>
+      </div>
+      <div class="week-dots">
+        ${wk.slots.map(s => `<span class="wd ${s.on ? 'on' : ''}${s.today ? ' today' : ''}${s.future ? ' future' : ''}" title="${mdLabel(s.k)} (${s.label})${s.on ? ' · 업로드' : ''}"><i>${s.on ? '✓' : s.label}</i></span>`).join('')}
+      </div>
+      <div class="week-note">${wk.left ? `주 1회는 쉬어도 돼요 · 이번 주 <b>${wk.left}일</b> 남았어요` : '이번 주 6일 목표 달성! 하루는 마음껏 쉬어요 🩷'}</div>`;
+
+    renderUploadBox();
+    renderHomeWeek(); renderHomeSponsor(); renderHomeCalendar();
 
     const order = queueOrder();
     const items = order.slice(0, 2).map(id => queueAll().find(q => q.id === id)).filter(Boolean);
@@ -1697,15 +1689,10 @@ ${factRule}
           </div>
         </div>`).join('') : '<div class="help">대기 원고가 없어요</div>'}
       <button class="btn ghost block" style="margin-top:10px" data-goto="queue">대기열 전체 보기</button>`;
-
-    const sp = sponsorState();
-    const next = sp.filter(x => x.st !== '업로드').slice(0, 1)[0];
-    void next;
-    renderHomeWeek(); renderHomeSponsor(); renderHomeDeadline(); renderHomeCalendar();
     setHomePanel(homePanel);
   }
 
-  /* ── 홈 세그먼트: 📊 방문자 · 📅 달력 · 🎁 협찬·수익 ── */
+  /* ── 홈 세그먼트: 📊 방문자 · 📅 달력 · 🎁 협찬 ── */
   let homePanel = LS.get('homePanel', 'visitors');
   function setHomePanel(p) {
     if (['visitors', 'cal', 'money'].indexOf(p) < 0) p = 'visitors';
@@ -1723,216 +1710,383 @@ ${factRule}
     });
   })();
 
-  /* ══════════ 대시보드 · 협찬 · 달력 (2026-12-01 개편) ══════════ */
-  let spMonth = null, calMonth = null;
+  /* ══════════ 업로드 · 협찬 · 달력 (2026-12-02 개편) ══════════ */
+  let spMonth = null, calMonth = null, spTab = 'all';
 
+  function dstr2(d) { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function weekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); const w = x.getDay(); x.setDate(x.getDate() - (w === 0 ? 6 : w - 1)); return x; }
+  function mdLabel(k) { const p = String(k).split('-'); return Number(p[1]) + '/' + Number(p[2]); }
   function ddayChip(n) {
     return `<span class="dday ${B ? B.ddayTone(n) : ''}">${B ? B.ddayLabel(n) : 'D-' + n}</span>`;
   }
-  function won(n) { return num(n) + '원'; }
 
-  /* ── 최근 7일 방문자 (막대는 최대 7칸) ── */
+  /* 이 폰에 기록된 업로드 날짜·글 (발행 완료 + 순위 글 + 직접 입력 + 발행 체크) */
+  function uploadEntries() {
+    const out = [], seen = new Set();
+    const push = e => {
+      if (!e.date) return;
+      const k = e.date + '|' + String(e.kw || e.title || '').trim();
+      if (seen.has(k)) return;
+      seen.add(k); out.push(e);
+    };
+    seedDone().forEach(x => push({ date: x.date, title: x.title, kw: x.kw || '', url: x.url || '' }));
+    (D.posts || []).forEach(p => {
+      const q = String(p.date || '').split('/');
+      if (q.length < 2) return;
+      const dk = '2026-' + String(q[0]).padStart(2, '0') + '-' + String(q[1]).padStart(2, '0');
+      push({ date: dk, title: p.kw, kw: p.kw, url: p.id ? 'https://m.blog.naver.com/chan0_0u/' + p.id : '', rank: p.blog });
+    });
+    DL.uploads().forEach(u => push({ date: u.date, title: u.title, kw: '', url: u.url || '', mine: true, id: u.id }));
+    publishList().forEach(k => push({ date: k, title: '발행 완료', kw: '', url: '' }));
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+  function uploadDates() { return new Set(uploadEntries().map(e => e.date)); }
+
+  /* 이번 주(월~일) 업로드 — 주 6일 목표, 1일 휴식 허용 */
+  function weekGoal() {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const mon = weekStart(t);
+    const dates = uploadDates();
+    const labels = ['월', '화', '수', '목', '금', '토', '일'];
+    const slots = [];
+    let done = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(mon); d.setDate(mon.getDate() + i);
+      const k = dstr2(d), on = dates.has(k);
+      if (on) done++;
+      slots.push({ k, on, label: labels[i], future: d > t, today: k === dstr2(t) });
+    }
+    return { done, goal: 6, slots, left: Math.max(0, 6 - done), range: mdLabel(dstr2(mon)) + '~' + mdLabel(dstr2(new Date(mon.getTime() + 6 * 864e5))) };
+  }
+
+  /* 연속 업로드 — 일요일 + 주 1회 휴식 허용 */
+  function streakDays() {
+    const dates = uploadDates();
+    let cur = new Date(); cur.setHours(0, 0, 0, 0);
+    if (!dates.has(dstr2(cur))) cur.setDate(cur.getDate() - 1);
+    const restWeeks = new Set();
+    let n = 0, guard = 0;
+    while (guard++ < 400) {
+      const k = dstr2(cur);
+      if (dates.has(k)) n++;
+      else if (cur.getDay() === 0) { /* 일요일은 원래 휴식 */ }
+      else {
+        const wk = dstr2(weekStart(cur));
+        if (restWeeks.has(wk)) break;
+        restWeeks.add(wk);
+      }
+      cur.setDate(cur.getDate() - 1);
+    }
+    return n;
+  }
+
+  /* ── 오늘 올린 글 입력 · 목록 ── */
+  function renderUploadBox() {
+    const el = $('#upList'); if (!el) return;
+    const dateEl = $('#upDate');
+    if (dateEl && !dateEl.value) dateEl.value = dateKey();
+    const date = (dateEl && dateEl.value) || dateKey();
+    const mine = DL.uploads().filter(u => u.date === date);
+    const auto = uploadEntries().filter(e => e.date === date && !e.mine);
+    if (!mine.length && !auto.length) {
+      el.innerHTML = `<div class="empty">${mdLabel(date)}에는 아직 글이 없어요 🩷</div>`;
+      return;
+    }
+    el.innerHTML = mine.map(u => `
+      <div class="up-row">
+        <span class="up-i">🩷</span>
+        <div class="up-t">
+          <b>${esc(u.title)}</b>
+          ${u.url ? `<a href="${esc(u.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : '<span class="muted">링크 없음</span>'}
+        </div>
+        <button class="up-del" data-delup="${esc(u.id)}" aria-label="삭제">✕</button>
+      </div>`).join('') + auto.map(e => `
+      <div class="up-row done">
+        <span class="up-i">✓</span>
+        <div class="up-t">
+          <b>${esc(e.title)}</b>
+          ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : `<span class="muted">${esc(e.kw || '발행 완료')}</span>`}
+        </div>
+      </div>`).join('');
+  }
+
+  function addUpload() {
+    const date = ($('#upDate') && $('#upDate').value) || dateKey();
+    const title = ($('#upTitle') || {}).value ? $('#upTitle').value.trim() : '';
+    let url = ($('#upUrl') || {}).value ? $('#upUrl').value.trim() : '';
+    if (!title) { toast('글 제목을 넣어 주세요'); if ($('#upTitle')) $('#upTitle').focus(); return; }
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+    DL.addUpload({ date, title, url });
+    if ($('#upTitle')) $('#upTitle').value = '';
+    if ($('#upUrl')) $('#upUrl').value = '';
+    renderUploadBox(); renderHomeWeek(); renderHomeCalendar(); renderDayBadge();
+    toast('달력에 올렸어요 🩷 ' + mdLabel(date));
+  }
+
+  function setUploadDate(date) {
+    const el = $('#upDate'); if (el) el.value = date;
+    renderUploadBox();
+    setHomePanel('visitors');
+    const box = $('#homeUpload');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ── 방문자 200명 목표 · 최근 7일 ── */
   function renderHomeWeek() {
-    const el = $('#homeWeek'); if (!el || !B) return;
-    const w = B.weekStats();
-    const days = w.recent || [];
-    const max = Math.max.apply(null, days.map(x => x.v)) || 1;
+    const el = $('#homeWeek'); if (!el) return;
+    const all = visitorsData();
+    const days = all.slice(-7);
+    const last = days[days.length - 1], prev = days[days.length - 2];
+    const goal = D.visitorGoal || 200;
+    const pct = Math.min(100, last.v / goal * 100);
+    const left = Math.max(0, goal - last.v);
+    const sum = days.reduce((a, x) => a + x.v, 0);
+    const avg = Math.round(sum / days.length);
+    const max = Math.max(goal, Math.max.apply(null, days.map(x => x.v))) * 1.08;
     const dow = ['일', '월', '화', '수', '목', '금', '토'];
-    const live = days.filter(x => x.live)[0];
-    const lastNote = days.filter(x => x.note).slice(-1)[0];
-    const total = w.recentTotal || 0, daily = w.recentAvg || 0, prevAvg = w.prevAvg || 0;
-    const diff = daily - prevAvg;
-    const range = days.length ? B.md(days[0].d) + '~' + B.md(days[days.length - 1].d) : '';
+    const prevLeft = prev ? goal - prev.v : 0;
     el.innerHTML = `
-      <div class="card-h"><h3>최근 7일 방문자</h3><span class="hint">${range}</span></div>
-      <div class="stat2">
-        <div><div class="k">7일 합계</div><div class="v">${num(total)}</div><div class="d">${days.length}일 집계</div></div>
-        <div><div class="k">하루 평균</div><div class="v">${num(daily)}</div><div class="d ${diff >= 0 ? 'up' : 'down'}">지난 7일 ${num(prevAvg)} (${diff >= 0 ? '+' : ''}${diff})</div></div>
+      <div class="card-h"><h3>이번 주 방문자</h3><span class="hint">목표 ${goal}명</span></div>
+      <div class="goal-hero">
+        <div class="gh-num">${num(last.v)}<i>명</i></div>
+        <div class="gh-left">${left ? `<b>${num(left)}</b>명 남았어요` : '목표 달성! 🎉'}</div>
       </div>
-      <div class="bars">${days.map(x => {
-        const dt = B.parse(x.d), h = Math.max(8, Math.round(x.v / max * 100));
-        return `<div class="bar ${x.live ? 'live' : ''}${x.d === B.todayKey() ? ' today' : ''}" title="${B.md(x.d)} ${x.v}명">
-          <b>${x.v}</b><i style="height:${h}%"></i><span>${dow[dt.getDay()]}</span></div>`;
+      <div class="gauge candy"><i style="width:${pct}%"></i></div>
+      <div class="goal-sub"><span>${mdLabel(last.d)} ${last.live ? '점심 집계' : '마감'} · 목표의 ${pct.toFixed(0)}%</span><span>${last.live ? '마감 뒤 한 번 더 볼게요' : ''}</span></div>
+      <div class="goal-pair">
+        <div><span class="k">어제 마감</span><b>${prev ? num(prev.v) + '명' : '—'}</b><em>${prev ? (prevLeft > 0 ? prevLeft + '명 남았어요' : '목표 달성 🎉') : ''}</em></div>
+        <div><span class="k">7일 합계</span><b>${num(sum)}명</b><em>하루 평균 ${num(avg)}명</em></div>
+      </div>
+      <div class="bars candy">${days.map(x => {
+        const d = new Date(x.d + 'T00:00:00');
+        const h = Math.max(8, Math.round(x.v / max * 100));
+        const t = x.d === dstr2(new Date());
+        return `<div class="bar ${x.live ? 'live' : ''}${t ? ' today' : ''}" title="${mdLabel(x.d)} ${x.v}명">
+          <b>${x.v}</b><i style="height:${h}%"></i><span>${dow[d.getDay()]}</span></div>`;
       }).join('')}</div>
-      <div class="mini-note">${lastNote ? esc(lastNote.note) + ' · ' : ''}${live ? B.md(live.d) + ' ' + live.v + '명은 점심 집계라 마감 뒤에 한 번 더 볼게요' : '최근 ' + days.length + '일 마감 기준'}</div>`;
+      <div class="today-row">
+        <input class="input" id="homeTodayVisitors" type="number" inputmode="numeric" placeholder="오늘 방문자 넣기">
+        <button class="btn sm point" id="homeSaveToday">저장</button>
+      </div>
+      <div class="mini-note">최근 7일 막대 · 점선은 목표 ${goal}명이에요</div>`;
+    if (LS.get('todayVisitors', null) != null && $('#homeTodayVisitors')) $('#homeTodayVisitors').value = LS.get('todayVisitors', null);
   }
 
-  /* ── 협찬 금액 · 애드포스트 (월 전환 · 금액 직접 입력) ── */
-  function spOverrides() {
-    const o = LS.get('spAmt', null);
-    return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+  /* ── 협찬 상태 뱃지 ── */
+  function spBadge(st) {
+    if (st === '당첨') return '<span class="tag won">🎁 당첨</span>';
+    if (st === '방문완료') return '<span class="tag won">🎁 방문 완료</span>';
+    if (st === '후기완료') return '<span class="tag won">🎁 후기 완료</span>';
+    if (st === '지원') return '<span class="tag wait">💌 지원중</span>';
+    return '<span class="tag miss">미선정</span>';
   }
-  function spAmount(monthKey, it) {
-    const o = spOverrides(), k = monthKey + '|' + it.n;
-    if (Object.prototype.hasOwnProperty.call(o, k)) return Math.max(0, Number(o[k]) || 0);
-    return Math.max(0, Number(it.amt) || 0);
-  }
-  /* 애드포스트는 성장 탭 월간 성적표(cs_earnings)와 같은 값을 써요 */
-  function adpostLabel(monthKey) { return Number(String(monthKey).slice(5, 7)) + '월'; }
-  function adpostOf(monthKey) {
-    const st = earnState();
-    const m = (st.months || []).find(x => x.m === adpostLabel(monthKey));
-    return m ? Math.max(0, Number(m.v) || 0) : 0;
-  }
-  function setAdpost(monthKey, v) {
-    const st = earnState();
-    const label = adpostLabel(monthKey);
-    if (!Array.isArray(st.months)) st.months = [];
-    let m = st.months.find(x => x.m === label);
-    if (!m) { m = { m: label, v: 0 }; st.months.push(m); }
-    m.v = Math.max(0, Number(v) || 0);
-    LS.set('earnings', st);
+  function spDateLine(it, st) {
+    if (DL.isWon(st)) {
+      const parts = [];
+      if (it.visit) parts.push('방문 ' + mdLabel(it.visit));
+      if (it.due) parts.push('리뷰 마감 ' + mdLabel(it.due));
+      return parts.join(' · ');
+    }
+    if (st === '지원' && it.announce) return '발표 ' + mdLabel(it.announce) + (it.due ? ' · 마감 ' + mdLabel(it.due) : '');
+    if (st === '미선정' && it.announce) return '발표 ' + mdLabel(it.announce) + ' · 연락 없음';
+    return it.note || '';
   }
 
   function renderHomeSponsor() {
-    const el = $('#homeSponsor'); if (!el || !B) return;
-    const months = Object.keys(B.sponsors);
-    const cur = spMonth && B.sponsors[spMonth] ? spMonth : months[months.length - 1];
-    const m = B.sponsors[cur];
-    const sumSp = () => m.items.reduce((a, x) => a + spAmount(cur, x), 0);
-    const spTotal = sumSp();
-    const adp = adpostOf(cur);
-    const rows = m.items.map(x => {
-      const dd = x.due ? B.dday(x.due) : null;
-      const amt = spAmount(cur, x);
-      return `<div class="sp-row2">
-        <div class="sp-main">
-          <div class="sp-name">${esc(x.n)} <span class="badge st">${esc(x.st)}</span>${dd != null && dd >= 0 && dd <= 14 ? ddayChip(dd) : ''}</div>
-          <div class="sp-meta">${esc(x.ch)} · ${esc(x.dateLabel)}${x.due ? ' · 마감 ' + B.md(x.due) : ''}${x.note ? ' · ' + esc(x.note) : ''}</div>
+    const el = $('#homeSponsor'); if (!el) return;
+    const ms = DL.monthStats();
+    const groups = DL.groups();
+    const rows = (list) => list.length ? list.map(it => {
+      const st = DL.statusOf(it);
+      const dueD = it.due ? B.dday(it.due) : null;
+      return `<div class="sp-card ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}" data-spid="${esc(it.id)}">
+        <div class="sp-l">
+          <div class="sp-n">${esc(it.n)}</div>
+          <div class="sp-m">${esc(it.ch || '')}${spDateLine(it, st) ? ' · ' + esc(spDateLine(it, st)) : ''}</div>
         </div>
-        <label class="amt-edit"><input class="amt-in" data-amt="${esc(cur + '|' + x.n)}" type="text" inputmode="numeric" autocomplete="off" value="${amt ? num(amt) : ''}" placeholder="금액" aria-label="${esc(x.n)} 금액"><i>원</i></label>
+        <div class="sp-r">
+          <div class="sp-a">${Number(it.amt) ? num(it.amt) + '원' : '금액 미정'}</div>
+          ${spBadge(st)}${DL.isWon(st) && dueD != null && dueD >= 0 && dueD <= 14 ? ddayChip(dueD) : ''}
+        </div>
       </div>`;
-    }).join('');
+    }).join('') : '<div class="empty">해당하는 협찬이 없어요</div>';
+    const view = spTab === 'won' ? groups.won : spTab === 'wait' ? groups.applied : spTab === 'miss' ? groups.missed : groups.all;
     el.innerHTML = `
-      <div class="card-h"><h3>이번 달 수익</h3>
-        <div class="seg mini" id="spMonthSeg">${months.map(k => `<button data-spm="${k}" class="${k === cur ? 'on' : ''}">${B.sponsors[k].label}</button>`).join('')}</div>
+      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${Number(ms.mk.slice(5, 7))}월 · 체험일 기준</span></div>
+      <div class="money-hero">
+        <div class="mh-num">${num(ms.total)}<i>원</i></div>
+        <div class="mh-sub">받은 ${ms.count}건 · 확정 ${num(ms.confirmed)}원${ms.upcoming ? ' · 방문 예정 ' + num(ms.upcoming) + '원' : ''}</div>
       </div>
-      <div class="sp-total"><div class="num" id="revNum">${num(spTotal + adp)}</div><div class="unit">원 · ${esc(m.label)} 총 수익</div></div>
-      <div class="rev-split">협찬 <b id="revSp">${num(spTotal)}원</b> + 애드포스트 <b id="revAdp">${num(adp)}원</b></div>
-      <div class="adp-row">
-        <span class="adp-k">애드포스트</span>
-        <label class="amt-edit"><input class="amt-in" id="adpIn" type="text" inputmode="numeric" autocomplete="off" value="${adp ? num(adp) : ''}" placeholder="정산 금액" aria-label="애드포스트 정산 금액"><i>원</i></label>
-        <a class="btn xs ghost adp-go" href="https://adpost.naver.com/" target="_blank" rel="noopener noreferrer">바로가기 ↗</a>
+      <div class="chips candy" id="spTabs">
+        <button class="chip ${spTab === 'all' ? 'on' : ''}" data-spt="all">전체 ${groups.all.length}</button>
+        <button class="chip ${spTab === 'won' ? 'on' : ''}" data-spt="won">🎁 받음 ${groups.won.length}</button>
+        <button class="chip ${spTab === 'wait' ? 'on' : ''}" data-spt="wait">💌 지원중 ${groups.applied.length}</button>
+        <button class="chip ${spTab === 'miss' ? 'on' : ''}" data-spt="miss">미선정 ${groups.missed.length}</button>
       </div>
-      <div class="sp-list2">${rows}</div>
-      <div class="mini-note">${esc(m.caption)} · 금액 칸은 직접 고쳐서 저장돼요(이 폰)</div>`;
-
-    const sync = () => {
-      const s = sumSp(), a2 = adpostOf(cur);
-      const n = $('#revNum'), sp = $('#revSp'), ad = $('#revAdp');
-      if (n) n.textContent = num(s + a2);
-      if (sp) sp.textContent = num(s) + '원';
-      if (ad) ad.textContent = num(a2) + '원';
-    };
-    $$('#spMonthSeg button').forEach(b => b.addEventListener('click', e => {
-      e.preventDefault(); spMonth = b.dataset.spm; renderHomeSponsor();
+      <div class="sp-list3">${rows(view)}</div>
+      <div class="mini-note">카드를 누르면 상태가 바뀌어요 · 발표일이 지나도록 당첨 소식이 없으면 자동으로 미선정이 돼요.</div>
+      <details class="add-box">
+        <summary>＋ 협찬 직접 추가</summary>
+        <div style="margin-top:12px">
+          <div class="field"><label>업체명</label><input class="input" id="spName" placeholder="예: 살롱더샹델 (부천 상동)"></div>
+          <div class="row">
+            <div class="field"><label>채널</label><input class="input" id="spChannel" placeholder="리뷰노트 · 포포몬"></div>
+            <div class="field"><label>금액(원)</label><input class="input" id="spAmount" type="number" inputmode="numeric" placeholder="150000"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>상태</label>
+              <select class="select" id="spStatus">
+                <option value="지원">지원중</option>
+                <option value="당첨">당첨</option>
+                <option value="방문완료">방문 완료</option>
+                <option value="후기완료">후기 완료</option>
+              </select>
+            </div>
+            <div class="field"><label>발표일</label><input class="input" id="spAnnounce" type="date"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>방문일</label><input class="input" id="spVisit" type="date"></div>
+            <div class="field"><label>리뷰 마감</label><input class="input" id="spDue" type="date"></div>
+          </div>
+          <div class="field"><label>업로드 링크</label><input class="input" id="spUrl" inputmode="url" placeholder="https://m.blog.naver.com/chan0_0u/..."></div>
+          <div class="field"><label>메모</label><input class="input" id="spNote" placeholder="시술 종류·예약 시간"></div>
+          <button class="btn point block" id="btnAddSponsor">협찬 저장</button>
+        </div>
+      </details>`;
+    $$('#spTabs button').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); spTab = b.dataset.spt; renderHomeSponsor();
     }));
-    const digits = v => Number(String(v == null ? '' : v).replace(/[^0-9]/g, '')) || 0;
-    $$('[data-amt]', el).forEach(inp => {
-      const key = inp.dataset.amt;
-      inp.addEventListener('input', () => {
-        const o = spOverrides();
-        o[key] = digits(inp.value);
-        LS.set('spAmt', o);
-        sync();
-      });
-      inp.addEventListener('change', () => {
-        const v = digits(inp.value);
-        inp.value = v ? num(v) : '';
-        const o = spOverrides(); o[key] = v; LS.set('spAmt', o);
-        sync();
-      });
+  }
+
+  function addSponsor() {
+    const n = ($('#spName') || {}).value ? $('#spName').value.trim() : '';
+    if (!n) { toast('업체명을 넣어 주세요'); return; }
+    let url = ($('#spUrl') || {}).value ? $('#spUrl').value.trim() : '';
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+    const st = ($('#spStatus') || {}).value || '지원';
+    const today = dateKey();
+    DL.addSponsor({
+      n, ch: ($('#spChannel') || {}).value ? $('#spChannel').value.trim() : '',
+      amt: Number(($('#spAmount') || {}).value) || 0, st,
+      date: st === '지원' ? today : (($('#spVisit') || {}).value || today),
+      announce: ($('#spAnnounce') || {}).value || '',
+      visit: ($('#spVisit') || {}).value || '',
+      due: ($('#spDue') || {}).value || '',
+      url, note: ($('#spNote') || {}).value ? $('#spNote').value.trim() : ''
     });
-    const adpIn = $('#adpIn', el);
-    if (adpIn) {
-      adpIn.addEventListener('input', () => { setAdpost(cur, digits(adpIn.value)); sync(); });
-      adpIn.addEventListener('change', () => {
-        const v = digits(adpIn.value);
-        adpIn.value = v ? num(v) : '';
-        setAdpost(cur, v); sync();
-        const mc = $('#monthCard');
-        if (mc && mc.innerHTML) renderMonthCard();
-      });
-    }
+    renderHomeSponsor(); renderHomeCalendar(); renderHome();
+    toast('협찬을 저장했어요');
   }
 
-  /* ── 발표 · 마감 임박 / 확정 방문 ── */
-  function renderHomeDeadline() {
-    const el = $('#homeDeadline'); if (!el || !B) return;
-    const rows = B.deadlines
-      .map(x => Object.assign({}, x, { dd: B.dday(x.date) }))
-      .filter(x => x.dd >= 0 && x.dd <= 7)
-      .sort((a, b) => a.date < b.date ? -1 : 1);
-    const groups = {};
-    rows.forEach(x => { (groups[x.date] = groups[x.date] || []).push(x); });
-    el.innerHTML = `
-      <div class="card-h"><h3>발표 · 마감 임박</h3><span class="hint">${B.md(B.todayKey())} 기준</span></div>
-      ${Object.keys(groups).length ? Object.keys(groups).map(d => `
-        <div class="dl-day">${ddayChip(B.dday(d))}<span>${B.md(d)}</span></div>
-        ${groups[d].map(x => `<div class="dl-row"><b>${esc(x.n)}</b><span>${esc(x.ch)} · ${esc(x.kind)}${x.amt ? ' · ' + won(x.amt) : ''}</span></div>`).join('')}
-      `).join('') : '<div class="help">이번 주 안에 마감하는 건이 없어요</div>'}
-      <div class="sec-label" style="margin-top:14px">확정 방문 일정</div>
-      ${B.visits.map(v => `<div class="dl-row">${ddayChip(B.dday(v.date))}<b>${esc(v.n)}</b><span>${B.md(v.date)} ${esc(v.time)} · ${esc(v.ch)} · 리뷰마감 ${B.md(v.due)}</span></div>`).join('')}`;
+  function cycleSponsor(id) {
+    const it = DL.list().find(x => x.id === id); if (!it) return;
+    const cur = DL.statusOf(it);
+    const order = ['지원', '당첨', '방문완료', '후기완료'];
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    DL.setStatus(id, next);
+    renderHomeSponsor(); renderHomeCalendar(); renderHome();
+    toast(it.n + ' · ' + (next === '지원' ? '지원중' : next));
   }
 
-  /* ── 발행 달력 ── */
-  function calEntries() {
+  /* ── 업로드 · 협찬 달력 ── */
+  function dayMap() {
     const map = {};
-    const add = (date, item) => { if (!date) return; (map[date] = map[date] || []).push(item); };
-    (D.posts || []).forEach(p => {
-      const parts = String(p.date || '').split('/');
-      if (parts.length < 2) return;
-      const dk = '2026-' + String(parts[0]).padStart(2, '0') + '-' + String(parts[1]).padStart(2, '0');
-      add(dk, {
-        title: p.kw, kw: p.kw, note: p.note || '',
-        url: p.id ? 'https://m.blog.naver.com/chan0_0u/' + p.id : '',
-        sp: B ? B.sponsorMatch(p.kw) : false, rank: p.blog
-      });
+    const add = (date, kind, item) => {
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      const d = map[date] = map[date] || { up: [], sp: [] };
+      if (kind === 'up') d.up.push(item); else d.sp.push(item);
+    };
+    uploadEntries().forEach(e => add(e.date, 'up', e));
+    DL.list().forEach(it => {
+      const st = DL.statusOf(it);
+      if (DL.isWon(st)) {
+        add(it.date, 'sp', { it, st, kind: 'got' });
+        if (it.visit && it.visit !== it.date) add(it.visit, 'sp', { it, st, kind: 'visit' });
+        if (it.due) add(it.due, 'sp', { it, st, kind: 'due' });
+      } else {
+        if (it.announce) add(it.announce, 'sp', { it, st, kind: st === '미선정' ? 'miss' : 'apply' });
+        if (it.due && st === '지원') add(it.due, 'sp', { it, st, kind: 'due' });
+      }
     });
-    seedDone().forEach(x => add(x.date, {
-      title: x.title, kw: x.kw, note: '발행 완료', url: x.url || '',
-      sp: isSponsorItem(x), done: true
-    }));
-    if (B) {
-      B.visits.forEach(v => add(v.date, { title: v.n, note: '협찬 방문 ' + v.time, sp: true, visit: true }));
-      B.deadlines.forEach(x => add(x.date, { title: x.n, note: x.ch + ' · ' + x.kind, due: true }));
-    }
     return map;
   }
-  function openDaySheet(date, list) {
-    const rows = list.length ? list.map(x => `
-      <div class="day-row">
-        <div class="dr-t">${x.sp ? '<span class="badge sp">🎁 협찬</span>' : ''}${x.visit ? '<span class="badge st">방문</span>' : ''}${x.due ? '<span class="badge st">마감</span>' : ''}${esc(x.title)}</div>
-        <div class="dr-m">${esc(x.note || '')}${x.rank ? ' · 블로그탭 ' + x.rank + '위' : ''}</div>
-        ${x.url ? `<a class="dr-a" href="${esc(x.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
-      </div>`).join('') : '<div class="help">이 날은 기록이 없어요</div>';
-    openSheet((B ? B.md(date) : date) + ' 기록', rows);
+
+  function openDaySheet(date) {
+    const map = dayMap();
+    const day = map[date] || { up: [], sp: [] };
+    const upHtml = day.up.length ? day.up.map(e => `
+      <div class="sheet-row">
+        <span class="sr-i">🩷</span>
+        <div class="sr-b"><b>${esc(e.title)}</b><span>${esc(e.kw || (e.mine ? '직접 입력' : '업로드'))}</span></div>
+        ${e.url ? `<a class="sr-go" href="${esc(e.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
+      </div>`).join('') : '<div class="empty">이 날 올린 글은 없어요</div>';
+
+    const seenSp = new Set();
+    const spRow = (x) => {
+      const it = x.it, st = x.st;
+      const key = it.id + '|' + x.kind;
+      if (seenSp.has(key)) return '';
+      seenSp.add(key);
+      const when = x.kind === 'got' ? (DL.isWon(st) ? '당첨·완료' : '') : x.kind === 'visit' ? '방문' : x.kind === 'apply' ? '발표 예정' : x.kind === 'miss' ? '발표' : '마감';
+      return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
+        <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
+        <div class="sr-b">
+          <b>${esc(it.n)} ${spBadge(st)}</b>
+          <span>${esc(it.ch || '')} · ${when}${Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>
+        </div>
+        ${it.url ? `<a class="sr-go" href="${esc(it.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
+      </div>`;
+    };
+    const wonRows = day.sp.filter(x => x.kind !== 'due' && DL.isWon(x.st)).map(spRow).join('');
+    const waitRows = day.sp.filter(x => x.kind !== 'due' && x.st === '지원').map(spRow).join('');
+    const missRows = day.sp.filter(x => x.kind !== 'due' && x.st !== '지원' && !DL.isWon(x.st)).map(spRow).join('');
+    const dueRows = day.sp.filter(x => x.kind === 'due').map(spRow).join('');
+
+    openSheet(mdLabel(date) + ' 기록 🩷', `
+      ${upHtml}
+      ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
+      ${waitRows ? '<div class="sec-label">지원중</div>' + waitRows : ''}
+      ${missRows ? '<div class="sec-label">미선정</div>' + missRows : ''}
+      ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}
+      <button class="btn ghost block" style="margin-top:14px" data-setdate="${date}">이 날 글 올리기</button>`);
   }
+
   function renderHomeCalendar() {
-    const el = $('#homeCalendar'); if (!el || !B) return;
-    const tk = B.todayKey();
+    const el = $('#homeCalendar'); if (!el) return;
+    const tk = B ? B.todayKey() : dateKey();
     const mk = calMonth || tk.slice(0, 7);
     const mo = B.monthDays(mk);
-    const map = calEntries();
+    const map = dayMap();
     const cells = [];
     for (let i = 0; i < mo.first.getDay(); i++) cells.push('<div class="cal-cell empty"></div>');
     mo.days.forEach(d => {
-      const list = map[d] || [];
-      const posts = list.filter(x => !x.visit && !x.due);
-      const sp = list.some(x => x.sp);
-      const due = list.some(x => x.due);
-      const dd = B.dday(d);
-      cells.push(`<div class="cal-cell ${d === tk ? 'today' : ''} ${posts.length ? 'has' : ''} ${dd < 0 ? 'past' : ''}" data-day="${d}" role="button" tabindex="0" aria-label="${B.md(d)}">
+      const day = map[d] || { up: [], sp: [] };
+      const got = day.sp.some(x => x.kind === 'got' || x.kind === 'visit');
+      const apply = day.sp.some(x => x.kind === 'apply');
+      const miss = day.sp.some(x => x.kind === 'miss');
+      const due = day.sp.some(x => x.kind === 'due');
+      const cls = [d === tk ? 'today' : '', day.up.length ? 'has' : '', got ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
+      cells.push(`<div class="cal-cell ${cls}" data-day="${d}" role="button" tabindex="0" aria-label="${mdLabel(d)}">
         <span class="cd">${Number(d.slice(8))}</span>
-        <span class="cmarks">${posts.length ? '<i class="cmark post"></i>' : ''}${sp ? '<i class="cmark sp">🎁</i>' : ''}${due ? '<i class="cmark due">⏰</i>' : ''}</span>
+        <span class="cmarks">
+          ${day.up.length ? '<i class="cm up"></i>' : ''}
+          ${got ? '<i class="cm got">🎁</i>' : ''}
+          ${apply ? '<i class="cm apply"></i>' : ''}
+          ${miss ? '<i class="cm miss"></i>' : ''}
+          ${due ? '<i class="cm due">⏰</i>' : ''}
+        </span>
       </div>`);
     });
+    const dl = DL.upcoming(7);
     el.innerHTML = `
-      <div class="card-h"><h3>발행 달력</h3>
-        <div class="cal-nav"><button data-cal="-1" aria-label="지난 달">‹</button><span>${mo.label}</span><button data-cal="1" aria-label="다음 달">›</button></div>
+      <div class="card-h"><h3>업로드 · 협찬 달력</h3>
+        <div class="cal-nav"><button data-cal="-1" aria-label="지난 달">‹</button><span>${Number(mk.slice(5, 7))}월</span><button data-cal="1" aria-label="다음 달">›</button></div>
       </div>
       <div class="cal-grid">${['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells.join('')}</div>
-      <div class="cal-legend"><span><i class="cmark post"></i>발행</span><span>🎁 협찬</span><span>⏰ 마감</span><span>눌러서 상세 보기</span></div>`;
+      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>협찬 받음</span><span><i class="cm apply"></i>지원중</span><span><i class="cm miss"></i>미선정</span><span><i class="cm due">⏰</i>마감</span></div>
+      ${dl.length ? `<div class="sec-label">이번 주 발표 · 마감</div>${dl.map(x => `
+        <div class="dl-row">${ddayChip(B.dday(x.date))}<b>${esc(x.it.n)}</b><span>${mdLabel(x.date)} · ${esc(x.kind)}${x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`).join('')}` : ''}
+      <div class="mini-note">날짜를 누르면 그날 올린 글 링크와 협찬 내역이 보여요</div>`;
     $$('#homeCalendar .cal-nav button').forEach(b => b.addEventListener('click', e => {
       e.preventDefault();
       const p = mk.split('-').map(Number);
@@ -1940,7 +2094,7 @@ ${factRule}
       calMonth = nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0');
       renderHomeCalendar();
     }));
-    $$('#homeCalendar .cal-cell[data-day]').forEach(c => c.addEventListener('click', () => openDaySheet(c.dataset.day, map[c.dataset.day] || [])));
+    $$('#homeCalendar .cal-cell[data-day]').forEach(c => c.addEventListener('click', () => openDaySheet(c.dataset.day)));
   }
 
   /* ── 협찬 표시 · 체크리스트 ── */
@@ -2382,8 +2536,8 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
     let latest = months[0], latestIdx = 0;
     months.forEach((x, i) => { if (Number(x.v) > 0) { latest = x; latestIdx = i; } });
     const ads = Number(latest.v) || 0;
-    const won = sponsorState().filter(x => x.st === '당첨' || x.st === '업로드');
-    const sp = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    const won = sponsorState().filter(x => DL.isWon(x.st));
+    const sp = DL.monthStats().total;
     const etc = Number(st.etc) || 0;
     const total = ads + sp + etc;
     const maxV = Math.max.apply(null, months.map(x => Number(x.v) || 0).concat([1]));
@@ -2403,7 +2557,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원 · 이번 달 수익+절약</div></div>
       <div class="earn-grid">
         <div class="earn"><div class="k">애드포스트</div><div class="v">${num(ads)}</div><div class="s">${esc(latest.m)} 정산</div></div>
-        <div class="earn"><div class="k">협찬</div><div class="v">${num(sp)}</div><div class="s">당첨·업로드 ${won.length}건</div></div>
+        <div class="earn"><div class="k">협찬</div><div class="v">${num(sp)}</div><div class="s">이번 달 받은 ${won.length}건</div></div>
         <div class="earn"><div class="k">설문·기타</div><div class="v">${num(etc)}</div><div class="s">기프티콘 등</div></div>
       </div>
       <div class="mchart">${bars}</div>
@@ -2493,41 +2647,32 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
     ].join('\n');
   }
 
-  /* ── 협찬 ── */
+  /* ── 협찬 (자세한 추가·상태 변경은 홈 🎁 협찬에서) ── */
   function sponsorState() {
-    const saved = LS.get('sponsors', null);
-    return (saved && saved.length ? saved : D.sponsors).map(x => Object.assign({}, x));
+    return DL.list().map(x => Object.assign({}, x, { st: DL.statusOf(x) }));
   }
   let spFilter = 'all';
   function renderSponsor() {
-    const list = sponsorState();
-    const won = list.filter(x => x.st === '당첨' || x.st === '업로드');
-    const total = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
-    const applying = list.filter(x => x.st === '신청').length;
-    const dt = new Date();
+    const groups = DL.groups();
+    const ms = DL.monthStats();
+    const sum = x => x.reduce((a, y) => a + (Number(y.amt) || 0), 0);
+    const view = spFilter === 'won' ? groups.won : spFilter === 'wait' ? groups.applied : spFilter === 'miss' ? groups.missed : groups.all;
     $('#sponsorSummary').innerHTML = `
-      <div class="card-h"><h3>협찬 금액</h3><span class="hint">당첨·업로드 합계 · 업체 단위</span></div>
-      <div class="sp-total"><div class="num">${num(total)}</div><div class="unit">원</div></div>
-      <div class="mini-note">당첨·업로드 ${won.length}건 · 신청 대기 ${applying}건 · 금액 미정은 0원으로 잡혀요</div>`;
-    const view = spFilter === 'all' ? list : list.filter(x => x.st === spFilter);
-    $('#sponsorList').innerHTML = view.length ? view.map((x, i) => `
-      <div class="sp-row">
+      <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">체험일 기준 · 미선정 제외</span></div>
+      <div class="sp-total"><div class="num">${num(ms.total)}</div><div class="unit">원</div></div>
+      <div class="mini-note">받음 ${groups.won.length}건 · 지원금액 ${num(sum(groups.won))}원 · 지원중 ${groups.applied.length}건 · 미선정 ${groups.missed.length}건</div>
+      <button class="btn soft block" style="margin-top:10px" data-goto-home="money">홈에서 협찬 추가 · 상태 바꾸기</button>`;
+    $('#sponsorList').innerHTML = view.length ? view.map(x => {
+      const st = x.st;
+      return `<div class="sp-row">
         <div class="sp-main">
-          <div class="sp-name">${esc(x.n)}</div>
-          <div class="sp-meta">${esc(x.ch || '')}${x.date ? ' · ' + esc(x.date) : ''}${x.due && x.due !== '-' ? ' · 마감 ' + esc(x.due) : ''}${x.note ? ' · ' + esc(x.note) : ''}</div>
+          <div class="sp-name">${esc(x.n)} ${spBadge(st)}</div>
+          <div class="sp-meta">${esc(x.ch || '')} · ${esc(spDateLine(x, st) || x.note || '')}</div>
         </div>
-        <div class="sp-amt">${x.amt ? num(x.amt) + '원' : '금액 미정'}</div>
-        <button class="st-chip st-${x.st}" data-sp="${esc(x.n)}">${x.st}</button>
-      </div>`).join('') : '<div class="help">해당 상태가 없어요</div>';
-  }
-  function cycleSponsor(name) {
-    const list = sponsorState();
-    const it = list.find(x => x.n === name); if (!it) return;
-    const order = ['신청', '당첨', '업로드'];
-    it.st = order[(order.indexOf(it.st) + 1) % order.length];
-    LS.set('sponsors', list);
-    renderSponsor(); renderHome();
-    toast(it.st + ' 단계로 바꿨어요');
+        <div class="sp-amt">${Number(x.amt) ? num(x.amt) + '원' : '금액 미정'}</div>
+        <button class="st-chip ${DL.isWon(st) ? 'st-당첨' : 'st-신청'}" data-spid="${esc(x.id)}">${DL.isWon(st) ? '받음' : st === '지원' ? '지원중' : '미선정'}</button>
+      </div>`;
+    }).join('') : '<div class="help">해당 상태가 없어요</div>';
   }
 
   /* ── 벤치마크 ── */
@@ -2685,26 +2830,34 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
         }
         return;
       }
-      const sp = e.target.closest('[data-sp]');
-      if (sp) { cycleSponsor(sp.dataset.sp); return; }
+      const spc = e.target.closest('[data-spid]');
+      if (spc) { cycleSponsor(spc.dataset.spid); return; }
+      const gh = e.target.closest('[data-goto-home]');
+      if (gh) { closeSheet(); goTab('home'); setHomePanel(gh.dataset.gotoHome); return; }
+      if (e.target.closest('#btnAddUpload')) { addUpload(); return; }
+      if (e.target.closest('#homeSaveToday')) {
+        const v = parseInt(($('#homeTodayVisitors') || {}).value, 10);
+        if (isNaN(v) || v < 0) { toast('숫자로 넣어 주세요'); return; }
+        LS.set('todayVisitors', v); renderHomeWeek(); renderHome(); renderChart(); toast('오늘 방문자 저장');
+        return;
+      }
+      const del = e.target.closest('[data-delup]');
+      if (del) {
+        DL.delUpload(del.dataset.delup);
+        renderUploadBox(); renderHomeCalendar(); renderHomeWeek(); renderDayBadge(); renderHome();
+        toast('지웠어요');
+        return;
+      }
+      const sd = e.target.closest('[data-setdate]');
+      if (sd) { closeSheet(); setUploadDate(sd.dataset.setdate); return; }
+      if (e.target.closest('#btnAddSponsor')) { addSponsor(); return; }
     });
-    $('#spFilter').addEventListener('click', e => {
+    const spFilterEl = $('#spFilter');
+    if (spFilterEl) spFilterEl.addEventListener('click', e => {
       const b = e.target.closest('.chip'); if (!b) return;
       spFilter = b.dataset.st;
       $$('#spFilter .chip').forEach(c => c.classList.toggle('on', c === b));
       renderSponsor();
-    });
-    $('#btnAddSponsor').addEventListener('click', () => {
-      const n = $('#spName').value.trim();
-      if (!n) { toast('업체명을 넣어 주세요'); return; }
-      const list = sponsorState();
-      list.unshift({
-        n, ch: $('#spChannel').value.trim(), amt: Number($('#spAmount').value) || 0,
-        st: $('#spStatus').value, date: $('#spDate').value.trim(), due: '-', note: $('#spNote').value.trim()
-      });
-      LS.set('sponsors', list);
-      ['#spName', '#spChannel', '#spAmount', '#spDate', '#spNote'].forEach(s => $(s).value = '');
-      renderSponsor(); renderHome(); toast('협찬을 추가했어요');
     });
     $('#btnCopyAll').addEventListener('click', async () => {
       const title = $('#eTitle').value.trim();

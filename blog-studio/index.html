@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#F5F6F8">
-<meta name="description" content="챈카이브 블로그 스튜디오 — 황금 키워드, 원고 뼈대, 블스피 자가진단, 클립 제작">
-<title>챈카이브 블로그 스튜디오</title>
+<meta name="theme-color" content="#FFF7FA">
+<meta name="description" content="챈카이브 블로그 스튜디오 — 오늘 올린 글과 협찬을 한 장에. 1일 1블로그(주 1회 휴식)·방문자 200명·협찬 장부">
+<title>챈카이브 · 업로드 &amp; 협찬 다이어리</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=Black+Han+Sans&family=Jua&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261202-33">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2317181C'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FF5A36' font-family='sans-serif' font-weight='900'%3EC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css?v=20261202-34">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23FFB3C8'/%3E%3Cstop offset='1' stop-color='%23FF6B9D'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='30' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='26' r='7' fill='%23fff' opacity='.55'/%3E%3Ctext x='50' y='72' font-size='58' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3E%E3%85%8A%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='0' fill='%23FF6B9D'/%3E%3Ctext x='50' y='72' font-size='58' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3E%E3%85%8A%3C/text%3E%3C/svg%3E">
 <script>
 /* ?debug=1 일 때만: 콘솔 에러를 모아 check-390 검증 페이지에서 보여줍니다 */
 (function () {
@@ -28,9 +29,9 @@
 
 <header class="app-head" id="appHead">
   <div class="brand">
-    <span class="wm">챈카이브</span>
-    <span class="tag">STUDIO</span>
-    <button class="day-badge" id="dayBadge" title="1일 1블로그">D+1</button>
+    <span class="logo" aria-hidden="true">ㅊ</span>
+    <span class="brand-tx"><b>챈카이브</b><i>업로드 · 협찬 다이어리</i></span>
+    <button class="day-badge" id="dayBadge" title="이번 주 6일 목표">3/6일</button>
   </div>
   <div class="head-actions">
     <button class="icon-btn" id="btnLock" title="잠금 설정" aria-label="잠금 설정">🔒</button>
@@ -42,16 +43,27 @@
   <!-- ══════════ 홈 ══════════ -->
   <section class="tab on" id="tab-home">
     <div class="page-title">
-      <h2>오늘의 스튜디오</h2>
-      <p id="homeDate">2026-11-30 월요일</p>
+      <h2>오늘의 챈카이브 <span class="heart">🩷</span></h2>
+      <p id="homeDate">12월 2일 수요일</p>
     </div>
 
-    <div class="card" id="homeToday"></div>
+    <div class="card hero-card" id="homeToday"></div>
+
+    <div class="card" id="homeUpload">
+      <div class="card-h"><h3>오늘 올린 글</h3><span class="hint">달력에 바로 올라가요</span></div>
+      <div class="up-form">
+        <input class="input date" id="upDate" type="date" aria-label="업로드 날짜">
+        <input class="input" id="upTitle" maxlength="80" placeholder="글 제목" autocomplete="off">
+        <input class="input" id="upUrl" inputmode="url" autocomplete="off" placeholder="글 링크 (m.blog.naver.com/...)">
+        <button class="btn point block" id="btnAddUpload">🩷 달력에 저장</button>
+      </div>
+      <div class="up-list" id="upList"></div>
+    </div>
 
     <div class="seg seg-scroll home-seg" id="homeSeg">
       <button class="on" data-hp="visitors">📊 방문자</button>
       <button data-hp="cal">📅 달력</button>
-      <button data-hp="money">🎁 협찬·수익</button>
+      <button data-hp="money">🎁 협찬</button>
     </div>
 
     <div class="home-panel" data-hp="visitors">
@@ -59,7 +71,6 @@
     </div>
 
     <div class="home-panel hidden" data-hp="cal">
-      <div class="card" id="homeDeadline"></div>
       <div class="card" id="homeCalendar"></div>
     </div>
 
@@ -431,33 +442,15 @@
       <div class="card" id="monthCard" style="margin-top:12px"></div>
       <div class="card" id="sponsorSummary"></div>
       <div class="card">
-        <div class="card-h"><h3>진행 현황</h3><span class="hint">탭해서 상태 변경</span></div>
-        <div class="chips" id="spFilter">
+        <div class="card-h"><h3>진행 현황</h3><span class="hint">홈에서 상태 변경</span></div>
+        <div class="chips candy" id="spFilter">
           <button class="chip on" data-st="all">전체</button>
-          <button class="chip" data-st="신청">신청</button>
-          <button class="chip" data-st="당첨">당첨</button>
-          <button class="chip" data-st="업로드">업로드</button>
+          <button class="chip" data-st="won">🎁 받음</button>
+          <button class="chip" data-st="wait">💌 지원중</button>
+          <button class="chip" data-st="miss">미선정</button>
         </div>
         <div id="sponsorList"></div>
       </div>
-      <details class="card">
-        <summary>협찬 직접 추가</summary>
-        <div style="margin-top:12px">
-          <div class="field"><label>업체명</label><input class="input" id="spName" placeholder="예: 부천 OO살롱"></div>
-          <div class="row">
-            <div class="field"><label>채널</label><input class="input" id="spChannel" placeholder="리뷰노트"></div>
-            <div class="field"><label>금액(원)</label><input class="input" id="spAmount" type="number" inputmode="numeric" placeholder="30000"></div>
-          </div>
-          <div class="row">
-            <div class="field"><label>상태</label>
-              <select class="select" id="spStatus"><option value="신청">신청</option><option value="당첨">당첨</option><option value="업로드">업로드</option></select>
-            </div>
-            <div class="field"><label>일정</label><input class="input" id="spDate" placeholder="12/5 방문"></div>
-          </div>
-          <div class="field"><label>마감·메모</label><input class="input" id="spNote" placeholder="리뷰 마감 12/20"></div>
-          <button class="btn block" id="btnAddSponsor">저장</button>
-        </div>
-      </details>
     </div>
 
     <!-- 지수 -->
@@ -499,11 +492,11 @@
       </div>
 
       <div class="card">
-        <div class="card-h"><h3>일 방문자</h3><span class="hint">목표 300명</span></div>
+        <div class="card-h"><h3>일 방문자</h3><span class="hint">목표 200명</span></div>
         <div class="chart-wrap"><svg class="chart" id="visitorChart" viewBox="0 0 640 240" aria-label="일 방문자 추이"></svg></div>
         <div class="legend">
           <span><i style="background:var(--point)"></i>방문자</span>
-          <span><i style="background:var(--blue)"></i>목표 300</span>
+          <span><i style="background:var(--blue)"></i>목표 200</span>
           <span><i style="background:var(--ink-3)"></i>7일 평균</span>
         </div>
         <div class="today-row">
@@ -623,12 +616,13 @@
   </div>
 </div>
 
-<script src="js/board.js?v=20261202-33"></script>
-<script src="js/data.js?v=20261202-33"></script>
-<script src="js/published.js?v=20261202-33"></script>
-<script src="js/queue.js?v=20261202-33"></script>
-<script src="js/queue-extra.js?v=20261202-33"></script>
-<script src="js/clip.js?v=20261202-33"></script>
-<script src="js/app.js?v=20261202-33"></script>
+<script src="js/board.js?v=20261202-34"></script>
+<script src="js/data.js?v=20261202-34"></script>
+<script src="js/published.js?v=20261202-34"></script>
+<script src="js/queue.js?v=20261202-34"></script>
+<script src="js/queue-extra.js?v=20261202-34"></script>
+<script src="js/clip.js?v=20261202-34"></script>
+<script src="js/daily.js?v=20261202-34"></script>
+<script src="js/app.js?v=20261202-34"></script>
 </body>
 </html>

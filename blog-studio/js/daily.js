@@ -1,0 +1,131 @@
+/* 챈카이브 블로그 스튜디오 — 업로드 기록 · 협찬 장부
+   홈의 '오늘 올린 글', '업로드·협찬 달력', '이번 달 협찬 금액'이 모두 이 파일 하나를 봅니다.
+   기본 데이터는 js/board.js(CS_BOARD.sponsorItems), 이 폰에서 추가·변경한 내용은 localStorage(cs_*)에 남습니다. */
+window.CS_DAILY = (function () {
+  'use strict';
+  const B = window.CS_BOARD || {};
+  const P = 'cs_';
+  const get = (k, d) => { try { const v = localStorage.getItem(P + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const set = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} };
+  const pad = n => String(n).padStart(2, '0');
+  const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const todayKey = () => keyOf(new Date());
+  const WON = ['당첨', '방문완료', '후기완료'];
+  const isWon = st => WON.indexOf(st) >= 0;
+
+  /* ── 업로드 글 (앱에서 직접 입력) ── */
+  function uploads() {
+    const v = get('uploads', []);
+    if (!Array.isArray(v)) return [];
+    return v.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+  function addUpload(o) {
+    const list = get('uploads', []);
+    list.unshift({
+      id: 'u' + Date.now() + Math.floor(Math.random() * 900 + 100),
+      date: o.date || todayKey(),
+      title: String(o.title || '').trim(),
+      url: String(o.url || '').trim(),
+      ts: Date.now()
+    });
+    set('uploads', list);
+    return list;
+  }
+  function delUpload(id) {
+    set('uploads', uploads().filter(x => x.id !== id));
+  }
+
+  /* ── 협찬 장부 ── */
+  function base() { return (B.sponsorItems || []).map(x => Object.assign({}, x)); }
+  function extras() { const v = get('sponsorExtra', []); return Array.isArray(v) ? v : []; }
+  function overrides() { const v = get('sponsorSt', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function list() {
+    const ov = overrides();
+    return base().concat(extras()).map(x => {
+      const y = Object.assign({}, x);
+      if (ov[y.id]) y.st = ov[y.id];
+      return y;
+    });
+  }
+  /* 지원 건의 발표일이 오늘보다 지났는데 당첨이 아니면 자동 '미선정'
+     (이 폰에서 상태를 직접 바꾼 건은 그 선택을 그대로 둡니다) */
+  function statusOf(it) {
+    const manual = !!overrides()[it.id];
+    if (isWon(it.st)) return it.st;
+    if (it.st === '취소' || it.st === '미선정') return '미선정';
+    if (!manual && it.announce && it.announce < todayKey()) return '미선정';
+    return '지원';
+  }
+  function groups() {
+    const all = list().map(x => Object.assign({}, x, { st: statusOf(x) }));
+    const byDate = (a, b) => String(a.visit || a.date || '') < String(b.visit || b.date || '') ? 1 : -1;
+    return {
+      all,
+      won: all.filter(x => isWon(x.st)).sort(byDate),
+      applied: all.filter(x => x.st === '지원').sort((a, b) => String(a.announce || '9999') < String(b.announce || '9999') ? -1 : 1),
+      missed: all.filter(x => !isWon(x.st) && x.st !== '지원').sort(byDate)
+    };
+  }
+  /* 이번 달 받은 금액 — 체험일(방문일, 없으면 당첨일)이 이 달인 받은 건만 */
+  function monthStats(mk) {
+    const t = todayKey();
+    mk = mk || t.slice(0, 7);
+    const won = groups().won.filter(x => String(x.visit || x.date || '').slice(0, 7) === mk);
+    const total = won.reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    const upcoming = won.filter(x => x.visit && x.visit > t).reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    return { mk, total, count: won.length, upcoming, confirmed: total - upcoming, items: won };
+  }
+  function addSponsor(o) {
+    const list = get('sponsorExtra', []);
+    list.unshift({
+      id: 'e' + Date.now() + Math.floor(Math.random() * 900 + 100),
+      n: String(o.n || '').trim(),
+      ch: String(o.ch || '').trim(),
+      amt: Math.max(0, Number(o.amt) || 0),
+      st: o.st || '지원',
+      date: o.date || todayKey(),
+      announce: o.announce || '',
+      visit: o.visit || '',
+      due: o.due || '',
+      url: String(o.url || '').trim(),
+      note: String(o.note || '').trim()
+    });
+    set('sponsorExtra', list);
+  }
+  function setStatus(id, st) {
+    const ov = overrides();
+    ov[id] = st;
+    set('sponsorSt', ov);
+  }
+  function restoreStatus(id) {
+    const ov = overrides();
+    delete ov[id];
+    set('sponsorSt', ov);
+  }
+
+  /* 앞으로 7일 안의 발표·방문·마감 */
+  function upcoming(days) {
+    const t = todayKey(), out = [];
+    list().forEach(it => {
+      const st = statusOf(it);
+      const add = (date, kind) => {
+        if (!date) return;
+        const gap = Math.round((new Date(date + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5);
+        if (gap >= 0 && gap <= (days || 7)) out.push({ date, kind, it, st });
+      };
+      if (isWon(st)) {
+        if (it.visit) add(it.visit, '방문');
+        if (it.due) add(it.due, '리뷰 마감');
+      } else if (st === '지원') {
+        if (it.announce) add(it.announce, '발표');
+        if (it.due) add(it.due, '마감');
+      }
+    });
+    return out.sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 8);
+  }
+
+  return {
+    todayKey, isWon, uploads, addUpload, delUpload,
+    list, statusOf, groups, monthStats, addSponsor, setStatus, restoreStatus, upcoming
+  };
+})();

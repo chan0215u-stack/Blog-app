@@ -1,57 +1,83 @@
-/* 챈카이브 블로그 스튜디오 — 대시보드 데이터 (방문자·협찬·일정)
-   2026-12-01 실데이터 기준. 날짜는 YYYY-MM-DD 로 두고 D-day는 화면에서 계산합니다.
-   · visitors : 요일별 방문자(마감 기준, 오늘은 점심 집계)
-   · sponsors : 월별 당첨·완료 / 예정·진행 협찬 (금액 단위 원)
-   · deadlines: 발표·신청마감·리뷰마감
-   · visits   : 확정 방문 일정
-   · checklist: 협찬 필수 체크리스트 기본값
-   · sponsoredKw : 협찬 글 자동 표시용 키워드 조각 */
+/* 챈카이브 블로그 스튜디오 — 대시보드 데이터 (방문자·협찬)
+   2026-12-02 실데이터 기준. 날짜는 YYYY-MM-DD 로 두고 D-day는 화면에서 계산합니다.
+   · visitors     : 일 방문자 (마감 기준, 오늘은 점심 집계 live)
+   · visitorGoal  : 일 방문자 목표 (200명)
+   · sponsorItems : 협찬 장부 — 지원/당첨/방문완료/후기완료
+                    announce(발표일)가 지났는데 당첨이 아니면 화면에서 자동 미선정
+   · checklist    : 협찬 필수 체크리스트 기본값
+   · sponsoredKw  : 협찬 글 자동 표시용 키워드 조각 */
 window.CS_BOARD = (function () {
   'use strict';
 
   const visitors = [
+    { d: '2026-11-18', v: 101, note: '' },
+    { d: '2026-11-19', v: 115, note: '' },
+    { d: '2026-11-20', v: 164, note: '' },
+    { d: '2026-11-21', v: 134, note: '' },
+    { d: '2026-11-22', v: 131, note: '일요일 휴식' },
+    { d: '2026-11-23', v: 144, note: '' },
     { d: '2026-11-24', v: 115, note: '' },
     { d: '2026-11-25', v: 146, note: '' },
     { d: '2026-11-26', v: 112, note: '' },
     { d: '2026-11-27', v: 113, note: '' },
-    { d: '2026-11-28', v: 100, note: '' },
+    { d: '2026-11-28', v: 100, note: '미발행' },
     { d: '2026-11-29', v: 132, note: '온수역 붕어빵 발행' },
     { d: '2026-11-30', v: 183, note: '고구마칩 발행 · 최고치' },
-    { d: '2026-12-01', v: 69, live: true, note: '점심 집계 중' }
+    { d: '2026-12-01', v: 181, note: '고향사랑기부제 발행' },
+    { d: '2026-12-02', v: 64, live: true, note: '젠브로우 발행 · 점심 집계' }
   ];
+  const visitorGoal = 200;
 
-  const sponsors = {
-    '2026-11': {
-      label: '11월',
-      caption: '당첨·완료 기준',
-      items: [
-        { n: '네일끌레아 (구로)', ch: '강남맛집', amt: 35000, st: '후기 완료', date: '2026-11-27', dateLabel: '11/27 후기', due: '2026-12-15', note: '지도 위치 링크 보완 남음' },
-        { n: '무신사 버블토너', ch: '무신사', amt: 25200, st: '후기 완료', date: '2026-11-20', dateLabel: '11/20 수령', due: '2026-12-04', note: '마이페이지 사진+텍스트 후기 완료' },
-        { n: '영통철학원 (광명)', ch: '강남맛집', amt: 50000, st: '당첨', date: '2026-11-30', dateLabel: '11/30 당첨', due: '2026-12-21', note: '12/3 방문 · 사주·운세 1회' }
-      ]
-    },
-    '2026-12': {
-      label: '12월',
-      caption: '예정·진행 기준',
-      items: [
-        { n: '젠브로우 (부천)', ch: '포블로그', amt: 90000, st: '후기 완료', date: '2026-12-01', dateLabel: '12/1 19:00', due: '2026-12-10', note: 'LED 연장 완료 · 12/2 후기 발행' },
-        { n: '영통철학원 (광명)', ch: '강남맛집', amt: 50000, st: '방문 예정', date: '2026-12-03', dateLabel: '12/3 18:00', due: '2026-12-21', note: '11월 당첨 건 · 2~3일 전 전화 예약' }
-      ]
-    }
-  };
-
-  const deadlines = [
-    { n: '듀이르 댄스아카데미', ch: '강남맛집', kind: '발표', date: '2026-12-01' },
-    { n: '자이로토닉 루마', ch: '리뷰노트', kind: '신청 마감', date: '2026-12-01', amt: 200000 },
-    { n: '닥터포헤어 (광명)', ch: '리뷰노트', kind: '신청 마감', date: '2026-12-01', amt: 130000 },
-    { n: '송윤숙상생약발 (부천)', ch: '리뷰노트', kind: '신청 마감', date: '2026-12-05' },
-    { n: '제이니뷰티 (신중동)', ch: '리뷰노트', kind: '신청 마감', date: '2026-12-06' },
-    { n: '그릭씨네요거트 (신중동)', ch: '리뷰노트', kind: '신청 마감', date: '2026-12-06', amt: 20000 },
-    { n: '쁘띠유에스테틱 (광명)', ch: '리뷰노트', kind: '발표', date: '2026-12-07', amt: 110000 }
-  ];
-
-  const visits = [
-    { n: '영통철학원 (광명)', date: '2026-12-03', time: '18:00', due: '2026-12-21', ch: '강남맛집' }
+  /* ── 협찬 장부 ──
+     st: 지원 | 당첨 | 방문완료 | 후기완료 (미선정은 announce 지나면 자동)
+     date: 당첨·확정일(지원이면 신청일) / announce: 발표일 / visit: 방문일 / due: 리뷰 마감 */
+  const sponsorItems = [
+    /* 받은 것 · 12월 */
+    { id: 'jeanbrow', n: '젠브로우 (부천)', ch: '포블로그', amt: 90000, st: '후기완료',
+      date: '2026-12-02', visit: '2026-12-01', due: '2026-12-10',
+      url: 'https://m.blog.naver.com/chan0_0u/224501076232', note: 'LED 연장 · 12/2 후기 발행 완료' },
+    { id: 'chandelle', n: '살롱더샹델 (부천 상동)', ch: '포포몬', amt: 150000, st: '당첨',
+      date: '2026-12-02', due: '2026-12-29', note: '펌·염색·클리닉 중 택1 · 예약 문의 중' },
+    { id: 'yeongtong', n: '영통철학원 (광명)', ch: '강남맛집', amt: 50000, st: '당첨',
+      date: '2026-11-30', visit: '2026-12-03', due: '2026-12-21', note: '사주·운세 1회 · 12/3 18:00 예약 확정' },
+    /* 받은 것 · 11월 */
+    { id: 'neil', n: '네일끌레아 (구로)', ch: '강남맛집', amt: 35000, st: '후기완료',
+      date: '2026-11-27', visit: '2026-11-27', due: '2026-12-15',
+      url: 'https://m.blog.naver.com/chan0_0u/224494564705', note: '6개 키워드 1~2위 · 지도 링크 보완 남음' },
+    { id: 'bubble', n: '무신사 버블토너', ch: '무신사', amt: 25200, st: '후기완료',
+      date: '2026-11-24', visit: '2026-11-20', due: '2026-12-04', note: '마이페이지 사진+텍스트 후기 완료' },
+    /* 지원중 · 발표 대기 */
+    { id: 'pettit', n: '쁘띠유에스테틱 (광명)', ch: '리뷰노트', amt: 110000, st: '지원',
+      date: '2026-11-29', announce: '2026-12-07', due: '2026-12-20', note: '1:1 피부관리 · 얼굴 노출 동의' },
+    { id: 'song', n: '송윤숙상생약발 (부천)', ch: '리뷰노트', amt: 0, st: '지원',
+      date: '2026-11-28', announce: '2026-12-05', due: '2026-12-19', note: '체형관리 30분 · 경쟁 약 5배' },
+    { id: 'jenny', n: '제이니뷰티 (신중동)', ch: '리뷰노트', amt: 0, st: '지원',
+      date: '2026-11-28', announce: '2026-12-06', due: '2026-12-20', note: '피부관리 · 20~30만 원 상당' },
+    { id: 'greek', n: '그릭씨네요거트 (신중동)', ch: '리뷰노트', amt: 20000, st: '지원',
+      date: '2026-11-28', announce: '2026-12-06', due: '2026-12-20', note: '2만 원 체험권 · 영수증 리뷰+클립' },
+    { id: 'kui', n: '쿠이헤어 (부천)', ch: '포블로그', amt: 0, st: '지원',
+      date: '2026-11-30', note: '붙임머리 · 신청 완료 미확인' },
+    { id: 'junoh', n: '준오헤어 (광명철산)', ch: '강남맛집', amt: 0, st: '지원',
+      date: '2026-12-01', note: '슬릭펌 · 신청 완료 미확인' },
+    /* 발표일 지남 · 자동 미선정 */
+    { id: 'duir', n: '듀이르 댄스아카데미', ch: '강남맛집', amt: 0, st: '지원',
+      date: '2026-11-27', announce: '2026-12-01', note: '발표 12/1 · 연락 없음' },
+    { id: 'gyro', n: '자이로토닉 루마', ch: '리뷰노트', amt: 200000, st: '지원',
+      date: '2026-11-28', announce: '2026-12-01', note: '1:1 레슨 2회 · 경쟁 약 9.3배' },
+    { id: 'drfor', n: '닥터포헤어 (광명)', ch: '리뷰노트', amt: 130000, st: '지원',
+      date: '2026-11-28', announce: '2026-12-01', note: '두피관리 90분' },
+    { id: 'makeup', n: '퍼스널 메이크업 클래스', ch: '구글폼', amt: 170000, st: '지원',
+      date: '2026-11-17', announce: '2026-11-30', note: '1:1 90~100분 · 결과 미확인' },
+    { id: 'raon', n: '라온제나 에스테틱', ch: '강남맛집', amt: 100000, st: '지원',
+      date: '2026-11-19', announce: '2026-11-26' },
+    { id: 'jungwoo', n: '정우성 샤브샤브', ch: '디너의여왕', amt: 80000, st: '지원',
+      date: '2026-11-19', announce: '2026-11-25' },
+    { id: 'patisserie', n: '파티세리 라피네 (부천)', ch: '디너의여왕', amt: 20000, st: '지원',
+      date: '2026-11-19', announce: '2026-11-25' },
+    { id: 'gomi', n: '고미베이커리카페 (계양)', ch: '디너의여왕', amt: 30000, st: '지원',
+      date: '2026-11-19', announce: '2026-11-25' },
+    { id: 'hwanggeum', n: '황금비책 (부천)', ch: '레뷰', amt: 0, st: '지원',
+      date: '2026-11-19', announce: '2026-11-27' }
   ];
 
   const checklist = [
@@ -67,7 +93,8 @@ window.CS_BOARD = (function () {
     '제출 마감일 확인'
   ];
 
-  const sponsoredKw = ['젠브로우', '영통철학원', '네일끌레아', '버블토너', '자이로토닉', '닥터포헤어', '쁘띠', '제이니', '송윤숙', '그릭씨네', '듀이르', '라온제나', '파티세리'];
+  const sponsoredKw = ['젠브로우', '영통철학원', '네일끌레아', '버블토너', '자이로토닉', '닥터포헤어',
+    '쁘띠', '제이니', '송윤숙', '그릭씨네', '듀이르', '라온제나', '파티세리', '샹델', '포포몬', '쿠이헤어', '준오헤어'];
 
   /* ── 날짜 도우미 ── */
   const pad = n => String(n).padStart(2, '0');
@@ -117,7 +144,6 @@ window.CS_BOARD = (function () {
       total: sum(arr),
       avg: arr.length ? Math.round(sum(arr) / arr.length) : 0
     });
-    /* 홈 막대그래프는 최대 7칸 — 최근 7일과 그 앞 7일 */
     const recent7 = visitors.slice(-7);
     const prev7 = visitors.slice(-14, -7);
     return {
@@ -144,20 +170,10 @@ window.CS_BOARD = (function () {
     const t = String(text || '');
     return sponsoredKw.some(n => t.indexOf(n) >= 0);
   }
-  function monthTotal(monthKey) {
-    const m = sponsors[monthKey];
-    if (!m) return { total: 0, count: 0, rangeOnly: [] };
-    const fixed = m.items.filter(x => Number(x.amt) > 0);
-    return {
-      total: fixed.reduce((a, x) => a + Number(x.amt), 0),
-      count: m.items.length,
-      rangeOnly: m.items.filter(x => !(Number(x.amt) > 0)).map(x => x.n)
-    };
-  }
 
   return {
-    visitors, sponsors, deadlines, visits, checklist, sponsoredKw,
+    visitors, visitorGoal, sponsorItems, checklist, sponsoredKw,
     key, todayKey, parse, dayDiff, dday, ddayLabel, ddayTone, md,
-    weekStats, monthDays, monthKeyOf, sponsorMatch, monthTotal
+    weekStats, monthDays, monthKeyOf, sponsorMatch
   };
 })();
