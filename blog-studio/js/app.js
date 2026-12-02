@@ -1669,7 +1669,7 @@ ${factRule}
       <div class="mini-stats">
         <div class="ms"><b>${wk.done}<i>/${wk.goal}</i></b><em>이번 주 업로드</em></div>
         <div class="ms"><b>${d.streak}<i>일</i></b><em>연속 업로드</em></div>
-        <div class="ms"><b>${num(lastV.v)}<i>명</i></b><em>${lastV.live ? '오늘 점심 방문' : '최근 방문자'}</em></div>
+        <div class="ms"><b>${num(lastV.v)}<i>명</i></b><em>${lastV.live ? '오늘 ' + (lastV.liveAt || '17:00') + ' 방문' : '최근 방문자'}</em></div>
       </div>
       <div class="week-dots">
         ${wk.slots.map(s => `<span class="wd ${s.on ? 'on' : ''}${s.today ? ' today' : ''}${s.future ? ' future' : ''}" title="${mdLabel(s.k)} (${s.label})${s.on ? ' · 업로드' : ''}"><i>${s.on ? '✓' : s.label}</i></span>`).join('')}
@@ -1901,7 +1901,7 @@ ${factRule}
         <div class="gh-left">${left ? `<b>${num(left)}</b>명 남았어요` : '목표 달성! 🎉'}</div>
       </div>
       <div class="gauge candy"><i style="width:${pct}%"></i></div>
-      <div class="goal-sub"><span>${mdLabel(last.d)} ${last.live ? '점심 집계' : '마감'} · 목표의 ${pct.toFixed(0)}%</span><span>${last.live ? '마감 뒤 한 번 더 볼게요' : ''}</span></div>
+      <div class="goal-sub"><span>${mdLabel(last.d)} ${last.live ? (last.liveAt || '17:00') + ' 집계' : '마감'} · 목표의 ${pct.toFixed(0)}%</span><span>${last.live ? '마감 뒤 한 번 더 볼게요' : ''}</span></div>
       <div class="goal-pair">
         <div><span class="k">어제 마감</span><b>${prev ? num(prev.v) + '명' : '—'}</b><em>${prev ? (prevLeft > 0 ? prevLeft + '명 남았어요' : '목표 달성 🎉') : ''}</em></div>
         <div><span class="k">7일 합계</span><b>${num(sum)}명</b><em>하루 평균 ${num(avg)}명</em></div>
@@ -1917,7 +1917,7 @@ ${factRule}
         <input class="input" id="homeTodayVisitors" type="number" inputmode="numeric" placeholder="오늘 방문자 넣기">
         <button class="btn sm point" id="homeSaveToday">저장</button>
       </div>
-      <div class="mini-note">최근 7일 막대 · 진한 막대가 오늘 점심 집계예요</div>`;
+      <div class="mini-note">최근 7일 막대 · 진한 막대가 오늘 ${last.liveAt || '17:00'} 집계예요</div>`;
     if (LS.get('todayVisitors', null) != null && $('#homeTodayVisitors')) $('#homeTodayVisitors').value = LS.get('todayVisitors', null);
   }
 
