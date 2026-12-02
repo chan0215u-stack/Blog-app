@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>diary · 390 검증</title>
+<style>
+  html,body{margin:0;background:#1B1A18}
+  #stage{padding:12px}
+  iframe{display:block;width:390px;height:844px;border:0;background:#F6F9FC;border-radius:8px}
+  #out{color:#8E887C;font:11px/1.4 ui-monospace,monospace;white-space:pre-wrap;padding:10px}
+</style>
+</head>
+<body>
+<div id="stage"><iframe id="app" src="index.html?debug=1"></iframe></div>
+<pre id="out">…</pre>
+<script>
+  var f = document.getElementById('app'), out = document.getElementById('out');
+  window.app = function () { return f.contentWindow; };
+  setInterval(function () {
+    try {
+      var w = f.contentWindow;
+      out.textContent = 'w=' + w.innerWidth + ' h=' + w.innerHeight + ' errors=' + JSON.stringify((w.__errs || []).slice(0, 6));
+    } catch (e) { out.textContent = 'ERR ' + e; }
+  }, 600);
+</script>
+</body>
+</html>
