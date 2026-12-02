@@ -798,6 +798,7 @@ details.card > summary::after,.sub-details > summary::after{color:#D9BCC9}
 .tag.wait{background:#FFF3C4;color:#B08A2E}
 .tag.miss{background:#F1E9ED;color:#B49AA6}
 .sp-card.miss .sp-n{color:#9C8A94;text-decoration:line-through}
+.sp-card.miss .sp-a{color:#B49AA6;text-decoration:line-through;font-weight:700}
 .sp-card.miss .tag.miss{transform:rotate(-7deg);border:1px dashed #D9C3CD;background:#fff}
 #spTabs{margin-top:12px}
 .add-box{margin-top:12px;border-top:1px dashed #F8DCE6;padding-top:10px}

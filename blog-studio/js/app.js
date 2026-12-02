@@ -1713,7 +1713,7 @@ ${factRule}
   })();
 
   /* ══════════ 업로드 · 협찬 · 달력 (2026-12-02 개편) ══════════ */
-  let spMonth = null, calMonth = null, spTab = 'all';
+  let spMonth = null, calMonth = null, spTab = 'won';
 
   function dstr2(d) { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function weekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); const w = x.getDay(); x.setDate(x.getDate() - (w === 0 ? 6 : w - 1)); return x; }
@@ -1739,7 +1739,9 @@ ${factRule}
       push({ date: dk, title: p.kw, kw: p.kw, url: p.id ? 'https://m.blog.naver.com/chan0_0u/' + p.id : '', rank: p.blog });
     });
     DL.uploads().forEach(u => push({ date: u.date, title: u.title, kw: '', url: u.url || '', mine: true, id: u.id }));
-    publishList().forEach(k => push({ date: k, title: '발행 완료', kw: '', url: '' }));
+    /* 발행 체크만 있고 글이 없는 날은 '발행 완료' 한 줄로 */
+    const have = new Set(out.map(e => e.date));
+    publishList().forEach(k => { if (!have.has(k)) push({ date: k, title: '발행 체크', kw: '', url: '' }); });
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
   function uploadDates() { return new Set(uploadEntries().map(e => e.date)); }
@@ -2029,7 +2031,9 @@ ${factRule}
       const key = it.id + '|' + x.kind;
       if (seenSp.has(key)) return '';
       seenSp.add(key);
-      const when = x.kind === 'got' ? (DL.isWon(st) ? '당첨·완료' : '') : x.kind === 'visit' ? '방문' : x.kind === 'apply' ? '발표 예정' : x.kind === 'miss' ? '발표' : '마감';
+      const when = x.kind === 'got'
+        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : '당첨')
+        : x.kind === 'visit' ? '방문' : x.kind === 'apply' ? '발표 예정' : x.kind === 'miss' ? '발표' : '마감';
       return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
         <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
         <div class="sr-b">
