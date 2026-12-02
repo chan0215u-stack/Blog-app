@@ -96,6 +96,12 @@ window.CS_BOARD = (function () {
       date: '2026-11-19', announce: '2026-11-27' }
   ];
 
+  /* ── 기프티콘·설문 당첨 (구글 시트 '설문·이벤트 기프티콘' 실제 수령액 기준) ── */
+  const giftWins = [
+    { date: '2026-11-25', org: '한국저작권위원회', item: '네이버 모바일 상품권 5,000원', amt: 5000 },
+    { date: '2026-11-26', org: '서울역사박물관', item: '기프티콘 4,700원', amt: 4700 }
+  ];
+
   const checklist = [
     '제목에 지정 키워드 포함',
     '사진 조건 충족 (업체 지정 장수)',
@@ -188,7 +194,7 @@ window.CS_BOARD = (function () {
   }
 
   return {
-    visitors, visitorGoal, sponsorItems, checklist, sponsoredKw,
+    visitors, visitorGoal, sponsorItems, giftWins, checklist, sponsoredKw,
     key, todayKey, parse, dayDiff, dday, ddayLabel, ddayTone, md,
     weekStats, monthDays, monthKeyOf, sponsorMatch
   };

@@ -1905,6 +1905,22 @@ ${factRule}
     return it.note || '';
   }
 
+  /* 달마다 협찬 · 절약 요약 (무신사 제외) */
+  function monthlyBlock() {
+    const cur = DL.todayKey().slice(0, 7);
+    const rows = (DL.monthly ? DL.monthly(6) : []).filter(x => x.spN || x.giftN || x.m === cur);
+    if (!rows.length) return '';
+    const tot = rows.reduce((a, x) => ({ sp: a.sp + x.sp, gift: a.gift + x.gift }), { sp: 0, gift: 0 });
+    const label = m => m.slice(0, 4) === cur.slice(0, 4) ? Number(m.slice(5, 7)) + '월' : m.slice(2, 4) + '.' + Number(m.slice(5, 7));
+    return `<div class="sec-label">달마다 협찬 · 절약</div>
+      <div class="mtable">
+        <div class="mrow mhead"><span>달</span><span>협찬</span><span>기프티콘</span><span>합계</span></div>
+        ${rows.map(x => `<div class="mrow${x.m === cur ? ' on' : ''}"><b>${label(x.m)}</b><span>${x.spN ? x.spN + '건 · ' + num(x.sp) + '원' : '—'}</span><span>${x.giftN ? x.giftN + '건 · ' + num(x.gift) + '원' : '—'}</span><strong>${num(x.sp + x.gift)}원</strong></div>`).join('')}
+        <div class="mrow mtot"><b>합계</b><span></span><span></span><strong>${num(tot.sp + tot.gift)}원</strong></div>
+      </div>
+      <div class="mini-note">무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요(12월 영통철학원 50,000원)</div>`;
+  }
+
   function renderHomeSponsor() {
     const el = $('#homeSponsor'); if (!el) return;
     const ms = DL.monthStats();
@@ -1935,6 +1951,7 @@ ${factRule}
         <button class="chip ${spTab === 'won' ? 'on' : ''}" data-spt="won">🎁 예약·후기 ${groups.won.length}</button>
         <button class="chip ${spTab === 'wait' ? 'on' : ''}" data-spt="wait">💌 발표 대기 ${groups.applied.length}</button>
       </div>
+      ${monthlyBlock()}
       <div class="sp-list3">${rows(view)}</div>
       <div class="mini-note">카드를 누르면 상태가 바뀌어요 (발표 대기 → 예약 완료 → 방문 완료 → 후기 완료)</div>
       <details class="add-box">
@@ -2678,6 +2695,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">체험일 기준</span></div>
       <div class="sp-total"><div class="num">${num(ms.total)}</div><div class="unit">원</div></div>
       <div class="mini-note">받음 ${groups.won.length}건 · 지원중 ${groups.applied.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
+      ${monthlyBlock()}
       <button class="btn soft block" style="margin-top:10px" data-goto-home="money">홈에서 협찬 추가 · 상태 바꾸기</button>`;
     $('#sponsorList').innerHTML = view.length ? view.map(x => {
       const st = x.st;

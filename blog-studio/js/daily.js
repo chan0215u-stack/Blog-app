@@ -105,6 +105,32 @@ window.CS_DAILY = (function () {
     set('sponsorSt', ov);
   }
 
+  /* 달마다 받은 협찬·기프티콘 — 체험일(없으면 당첨일) 달 기준, 이번 달 포함 최근 n개월 */
+  function monthly(n) {
+    const t = todayKey(), cur = t.slice(0, 7);
+    const map = {};
+    const bump = (m, k, amt) => {
+      if (!m) return;
+      const o = map[m] = map[m] || { m, sp: 0, spN: 0, gift: 0, giftN: 0 };
+      o[k] += amt; o[k + 'N'] += 1;
+    };
+    list().forEach(it => {
+      if (!isWon(statusOf(it))) return;
+      const d = it.visit || it.date;
+      if (!d) return;
+      bump(String(d).slice(0, 7), 'sp', Number(it.amt) || 0);
+    });
+    (B.giftWins || []).forEach(g => bump(String(g.date).slice(0, 7), 'gift', Number(g.amt) || 0));
+    const out = [];
+    const y = Number(cur.slice(0, 4)), mo = Number(cur.slice(5, 7));
+    for (let i = 0; i < (n || 6); i++) {
+      const d = new Date(y, mo - 1 - i, 1);
+      const m = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+      out.push(map[m] || { m, sp: 0, spN: 0, gift: 0, giftN: 0 });
+    }
+    return out;
+  }
+
   /* 앞으로 7일 안의 발표·방문·마감 */
   function upcoming(days) {
     const t = todayKey(), out = [];
@@ -128,6 +154,6 @@ window.CS_DAILY = (function () {
 
   return {
     todayKey, isWon, uploads, addUpload, delUpload,
-    list, statusOf, groups, monthStats, addSponsor, setStatus, restoreStatus, upcoming
+    list, statusOf, groups, monthStats, monthly, addSponsor, setStatus, restoreStatus, upcoming
   };
 })();

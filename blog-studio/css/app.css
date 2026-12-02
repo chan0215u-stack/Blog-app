@@ -757,6 +757,15 @@ details.card > summary::after,.sub-details > summary::after{color:#C3D2E0}
 .today-visit{margin-top:9px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#EAF3FF,#F6FAFF);border:1px solid #CFE2FB}
 .today-visit b{font-size:12.5px;color:#1F4F91;font-weight:800;letter-spacing:-.01em}
 .today-visit span{font-size:11px;color:#5B7590;font-weight:600;word-break:keep-all}
+.mtable{margin-top:8px;border:1px solid var(--rule);border-radius:11px;overflow:hidden}
+.mrow{display:grid;grid-template-columns:50px 1fr 1fr 1fr;gap:4px;align-items:center;padding:8px 10px;border-top:1px solid var(--rule-2);font-size:11.5px;color:var(--ink-2)}
+.mrow:first-child{border-top:0}
+.mrow.mhead{background:var(--surface-2);font-size:10.5px;font-weight:800;color:var(--ink-3)}
+.mrow b{font-weight:800;color:#2C3E50}
+.mrow span{text-align:right;word-break:keep-all}
+.mrow strong{text-align:right;font-weight:800;color:#3B76CB;word-break:keep-all}
+.mrow.on{background:#F4F9FF}
+.mrow.mtot{background:var(--surface-2);border-top:1px solid var(--rule)}
 
 /* ── 오늘 올린 글 ── */
 .up-form{display:grid;gap:7px}
