@@ -1851,6 +1851,7 @@ ${factRule}
     const state = st === '후기완료' ? '후기 완료'
       : st === '방문완료' ? '방문 완료'
       : (it.visit && it.visit > DL.todayKey()) ? '방문 예정'
+      : (!it.visit && st === '당첨') ? '선정 · 예약 전'
       : '예약 완료';
     return [dateLine, state].filter(Boolean).join(' · ');
   }
@@ -1927,8 +1928,10 @@ ${factRule}
   }
 
   /* ── 협찬 상태 뱃지 ── */
-  function spBadge(st) {
-    if (st === '당첨') return '<span class="tag won">🎁 예약 완료</span>';
+  function spBadge(st, it) {
+    if (st === '당첨') return (it && !it.visit)
+      ? '<span class="tag won">🎁 선정 · 예약 전</span>'
+      : '<span class="tag won">🎁 예약 완료</span>';
     if (st === '방문완료') return '<span class="tag won">🎁 방문 완료</span>';
     if (st === '후기완료') return '<span class="tag won">🎁 후기 완료</span>';
     if (st === '지원') return '<span class="tag wait">💌 발표 대기</span>';
@@ -1976,7 +1979,7 @@ ${factRule}
         </div>
         <div class="sp-r">
           <div class="sp-a">${Number(it.amt) ? num(it.amt) + '원' : '금액 미정'}</div>
-          ${spBadge(st)}${DL.isWon(st) && dueD != null && dueD >= 0 && dueD <= 14 ? ddayChip(dueD) : ''}
+          ${spBadge(st, it)}${DL.isWon(st) && dueD != null && dueD >= 0 && dueD <= 14 ? ddayChip(dueD) : ''}
         </div>
       </div>`;
     }).join('') : '<div class="empty">해당하는 협찬이 없어요</div>';
@@ -2106,14 +2109,14 @@ ${factRule}
       seenSp.add(key);
       const clock = it.time ? it.time + ' ' : '';
       const when = x.kind === 'got'
-        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : clock + '예약 완료')
+        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : (!it.visit && st === '당첨') ? '선정 · 예약 전' : clock + '예약 완료')
         : x.kind === 'visit'
           ? (st === '후기완료' ? '방문 · 후기 완료' : st === '방문완료' ? '방문 완료' : clock + '예약 완료 · 방문')
         : x.kind === 'apply' ? '발표 예정' : '마감';
       return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
         <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
         <div class="sr-b">
-          <b>${esc(it.n)} ${spBadge(st)}</b>
+          <b>${esc(it.n)} ${spBadge(st, it)}</b>
           <span class="sr-m">${esc(it.ch || '')} · ${when}${Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>
         </div>
         ${it.url ? `<a class="sr-go" href="${esc(it.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
@@ -2783,7 +2786,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       const st = x.st;
       return `<div class="sp-row">
         <div class="sp-main">
-          <div class="sp-name">${esc(x.n)} ${spBadge(st)}</div>
+          <div class="sp-name">${esc(x.n)} ${spBadge(st, x)}</div>
           <div class="sp-meta">${esc(x.ch || '')} · ${esc(spDateLine(x, st) || x.note || '')}</div>
         </div>
         <div class="sp-amt">${Number(x.amt) ? num(x.amt) + '원' : '금액 미정'}</div>
