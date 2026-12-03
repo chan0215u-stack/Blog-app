@@ -75,19 +75,26 @@ window.CS_TITLE = (function () {
   }
 
   /* 미니앱 백엔드 — JSON으로 답하면 그걸 믿고, JSON이 아니면(정적 호스팅) 없는 것으로 봐요 */
-  async function viaBackend(info) {
-    let r;
-    try {
-      r = await limit(fetch('api/title?url=' + encodeURIComponent(info.mobile), {
-        headers: { Accept: 'application/json' }, cache: 'no-store'
-      }), 9000);
-    } catch (e) {
-      const err = new Error('no-backend'); err.noBackend = true; throw err;
-    }
+  function noBackend() { const e = new Error('no-backend'); e.noBackend = true; return e; }
+
+  async function askBackend(path) {
+    const r = await limit(fetch(path, {
+      headers: { Accept: 'application/json' }, cache: 'no-store'
+    }), 9000);
     const ct = String((r.headers && r.headers.get('content-type')) || '');
-    if (!r.ok || ct.indexOf('json') < 0) { const err = new Error('no-backend'); err.noBackend = true; throw err; }
+    if (!r.ok || ct.indexOf('json') < 0) throw noBackend();
+    return r.json();
+  }
+
+  async function viaBackend(info) {
     let j = null;
-    try { j = await r.json(); } catch (e) { { const err = new Error('no-backend'); err.noBackend = true; throw err; } }
+    try {
+      j = await askBackend('api/title?url=' + encodeURIComponent(info.mobile));
+    } catch (e) {
+      if (e && e.noBackend) throw e;                 /* 이 화면엔 백엔드가 없어요 */
+      /* 쿼리 주소가 막힌 경우를 위해 경로 주소로 한 번 더 */
+      j = await askBackend('api/title/' + encodeURIComponent(info.blog) + '/' + encodeURIComponent(info.no));
+    }
     const t = clean(j && j.title);
     if (j && j.ok && t && EMPTY.indexOf(t) < 0) return { title: t, url: j.url || info.desktop, via: 'backend' };
     const err = new Error('backend-empty'); err.spoke = true; throw err;
