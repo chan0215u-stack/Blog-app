@@ -25,7 +25,8 @@ window.CS_BOARD = (function () {
     { d: '2026-11-30', v: 183, note: '고구마칩 발행 · 최고치' },
     { d: '2026-12-01', v: 181, note: '고향사랑기부제 발행' },
     { d: '2026-12-02', v: 167, note: '젠브로우 발행 · 마감' },
-    { d: '2026-12-03', v: 207, live: false, liveAt: '23:59', note: '살롱더샹델 발행 · 마감' }
+    { d: '2026-12-03', v: 207, live: false, liveAt: '23:59', note: '살롱더샹델 발행 · 마감' },
+    { d: '2026-12-04', v: 51, live: true, liveAt: '07:00', note: '07:00 집계' }
   ];
   const visitorGoal = 200;
 
