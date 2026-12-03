@@ -48,12 +48,13 @@ window.CS_DAILY = (function () {
     });
   }
   /* 지원 건의 발표일이 오늘보다 지났는데 당첨이 아니면 자동 '미선정'
-     (이 폰에서 상태를 직접 바꾼 건은 그 선택을 그대로 둡니다) */
+     (이 폰에서 상태를 직접 바꾼 건은 그 선택을 그대로 둡니다)
+     hold: true 인 건은 발표가 늦어지는 중이라 자동 미선정에서 빼고 그대로 보여줍니다 */
   function statusOf(it) {
     const manual = !!overrides()[it.id];
     if (isWon(it.st)) return it.st;
     if (it.st === '취소' || it.st === '미선정') return '미선정';
-    if (!manual && it.announce && it.announce < todayKey()) return '미선정';
+    if (!manual && !it.hold && it.announce && it.announce < todayKey()) return '미선정';
     return '지원';
   }
   /* 미선정은 화면에 보여주지 않아요 (홈·달력·협찬 탭 어디에도) — 그래서 all에도 넣지 않습니다 */
