@@ -274,7 +274,7 @@ main{max-width:760px;margin:0 auto;padding:0 16px 24px}
 svg.chart{width:100%;height:auto;display:block;overflow:visible}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--ink-3);margin-top:8px}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
-.rank-list{display:grid;gap:2px}
+.rank-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 .rank{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--rule-2)}
 .rank:last-child{border-bottom:0}
 .rank .rk{flex:0 0 40px;text-align:center;font-weight:900;font-size:13px;font-variant-numeric:tabular-nums}

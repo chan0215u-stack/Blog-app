@@ -63,15 +63,15 @@ window.CS_DATA = (function () {
     { k: 'USB 손난로', total: 910, comp: 37.9 }
   ];
 
-  /* ── 블스피 (2026-11-30 06:21 기준) ── */
+  /* ── 블스피 (2026-12-04 06:30 실측 · 12/3 최적3 85.6 → 준최6 80.7, -4.9) ── */
   const blspi = {
-    grade: '준최7', level: 'Lv.8', score: 81.1, prev: 80.7, top: '상위 23%',
-    nextGradeGap: 12, optimalGap: 2, optimal3: 83,
+    grade: '준최6', level: 'Lv.7', score: 80.7, prev: 85.6, top: '상위 25%',
+    nextGradeGap: 9.4, optimalGap: 9, optimal3: 76,
     weights: [
       { name: '정확매칭 색인률', w: 35, s: 100 },
-      { name: '통합검색 노출', w: 20, s: 100 },
+      { name: '통합검색 노출', w: 20, s: 75 },
       { name: '색인 지연', w: 15, s: 80 },
-      { name: '주제 일관성', w: 10, s: 40 },
+      { name: '주제 일관성', w: 10, s: 20 },
       { name: '콘텐츠 품질', w: 10, s: 40 },
       { name: '체인/참여', w: 10, s: 80 }
     ],
@@ -82,7 +82,7 @@ window.CS_DATA = (function () {
     ]
   };
 
-  const neighbors = { current: 622, goal: 1000 };
+  const neighbors = { current: 708, goal: 1000 };
 
   /* ── 일 방문자 (마감 기준 · 12/2는 17:00 집계 live) ── */
   const visitors = [

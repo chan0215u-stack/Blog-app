@@ -1140,7 +1140,7 @@ ${factRule}
   function renderIndex() {
     const b = D.blspi;
     $('#blspiScore').textContent = b.score.toFixed(1);
-    $('#blspiDelta').textContent = '+' + (b.score - b.prev).toFixed(1);
+    $('#blspiDelta').textContent = (b.score - b.prev >= 0 ? '+' : '') + (b.score - b.prev).toFixed(1);
     $('#blspiDelta').className = 'delta ' + (b.score >= b.prev ? 'up' : 'down');
     $('#blspiGrade').innerHTML = `${b.grade} · ${b.level}`;
     $('#blspiOpt3').textContent = b.optimal3;
@@ -1489,7 +1489,7 @@ ${factRule}
           <span class="lb"><b>내 저장 데이터 지우기</b><span>키워드·원고·체크 기록 초기화</span></span></button>
       </div>
       <p class="help" style="margin-top:14px">이 앱은 챈카이브의 <b>공개 지표만</b> 담아요. 이름·연락처·병원·주소 같은 개인정보는 코드에도 저장 데이터에도 넣지 않았어요. 모든 메모는 이 브라우저(localStorage)에만 남습니다.</p>
-      <p class="help">데이터 기준 2026-11-30 · 블스피 81.1 · 방문자 11/20~11/30</p>`);
+      <p class="help">데이터 기준 — 블스피·이웃 12/4 06:30 · 키워드 11/30 · 방문자 11/18~12/3</p>`);
     $('#mDrafts').onclick = () => { $('#sheetTitle').textContent = '임시저장'; $('#sheetBody').innerHTML = renderDrafts(); };
     $('#mReset').onclick = () => {
       if (!confirm('이 브라우저에 저장한 키워드·원고·체크 기록을 모두 지울까요?')) return;
