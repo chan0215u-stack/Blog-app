@@ -348,7 +348,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
 /* ── 토스트 ── */
 .toast{
-  position:fixed;left:50%;top:calc(var(--safe-t) + 62px);transform:translate(-50%,-8px);
+  position:fixed;left:50%;top:calc(var(--safe-t) + 106px);transform:translate(-50%,-8px);
   background:rgba(18,26,42,.94);color:#fff;font-size:13px;font-weight:700;letter-spacing:-.01em;
   padding:11px 16px;border-radius:12px;z-index:80;opacity:0;pointer-events:none;
   transition:opacity .2s,transform .2s;max-width:86vw;text-align:center;line-height:1.45;
@@ -1736,7 +1736,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
     var stream;
     try { stream = EX.canvas.captureStream(30); }
-    catch (e) { toast('화면 녹화를 시작할 수 없어요'); return; }
+    catch (e) { exportAbort('화면 녹화를 시작할 수 없어요'); return; }
     try {
       if (AudioBus.dest && AudioBus.dest.stream.getAudioTracks()[0]) {
         stream.addTrack(AudioBus.dest.stream.getAudioTracks()[0]);
@@ -1751,7 +1751,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     var rec;
     try { rec = new MediaRecorder(stream, opts); }
     catch (e) {
-      try { rec = new MediaRecorder(stream); } catch (e2) { toast('녹화기를 열 수 없어요'); return; }
+      try { rec = new MediaRecorder(stream); }
+      catch (e2) { exportAbort('녹화기를 열 수 없어요. 사파리를 최신으로 업데이트해 주세요'); return; }
     }
     EX.rec = rec;
     rec.ondataavailable = function (e) { if (e.data && e.data.size) EX.chunks.push(e.data); };
@@ -1760,7 +1761,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     P.exporting = true;
     EX.on = true;
     showBusy(true, '저장 준비 중…', 0, true);
-    try { rec.start(500); } catch (e) { toast('녹화를 시작하지 못했어요'); return; }
+    try { rec.start(500); }
+    catch (e) { exportAbort('녹화를 시작하지 못했어요. 다시 한 번 눌러 주세요'); return; }
 
     P.t = 0;
     P.playing = true; P.last = 0;
@@ -1779,6 +1781,20 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   function releaseWake() {
     try { if (wakeLock) wakeLock.release(); } catch (e) {}
     wakeLock = null;
+  }
+
+  function exportAbort(msg) {
+    EX.on = false;
+    P.exporting = false;
+    P.playing = false;
+    if (P.raf) cancelAnimationFrame(P.raf);
+    P.raf = 0;
+    setPlayIcon();
+    try { if (EX.stream) EX.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    EX.stream = null; EX.rec = null; EX.chunks = [];
+    showBusy(false);
+    if (EX.canvas && EX.canvas.parentNode) EX.canvas.parentNode.removeChild(EX.canvas);
+    if (msg) toast(msg);
   }
 
   function finishExport() {
