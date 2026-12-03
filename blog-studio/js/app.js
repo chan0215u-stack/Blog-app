@@ -1737,12 +1737,21 @@ ${factRule}
   /* 이 폰에 기록된 업로드 날짜·글 (발행 완료 + 순위 글 + 직접 입력 + 발행 체크) */
   function uploadEntries() {
     const out = [], seen = new Set();
+    /* 같은 글을 여러 출처(직접 입력 · 발행 기록 · 순위 보드)가 각자 들고 있어도 한 줄만 남겨요
+       — 날짜+제목이 같거나, 같은 글 링크(네이버 글 번호)면 같은 글로 봅니다 */
+    const postId = u => {
+      const s = String(u || '').toLowerCase();
+      const m = s.match(/blog\.naver\.com\/[^\/?#]+\/(\d{6,})/) || s.match(/[?&]logn(?:o|umber)=(\d{6,})/);
+      return m ? m[1] : '';
+    };
     const push = e => {
       if (!e.date) return;
-      /* 같은 날 같은 글은 한 줄로 — 제목이 같으면 같은 글로 봐요 */
-      const k = e.date + '|' + String(e.title || e.kw || '').trim();
-      if (seen.has(k)) return;
-      seen.add(k); out.push(e);
+      const k = 't|' + e.date + '|' + String(e.title || e.kw || '').trim();
+      const pid = postId(e.url);
+      const uk = pid ? 'u|' + pid : '';
+      if (seen.has(k) || (uk && seen.has(uk))) return;
+      seen.add(k); if (uk) seen.add(uk);
+      out.push(e);
     };
     /* 앱에서 직접 넣은 글을 먼저 (기본 데이터와 겹치면 직접 넣은 쪽이 남아요) */
     DL.uploads().forEach(u => push({ date: u.date, title: u.title, kw: '', url: u.url || '', mine: true, id: u.id }));
