@@ -2046,7 +2046,7 @@ ${factRule}
         ${rows.map(x => `<div class="mrow${x.m === cur ? ' on' : ''}"><b>${label(x.m)}</b><span>${x.spN ? x.spN + '건 · ' + num(x.sp) + '원' : '—'}</span><span>${x.giftN ? x.giftN + '건 · ' + num(x.gift) + '원' : '—'}</span><strong>${num(x.sp + x.gift)}원</strong></div>`).join('')}
         <div class="mrow mtot"><b>합계</b><span></span><span></span><strong>${num(tot.sp + tot.gift)}원</strong></div>
       </div>
-      <div class="mini-note">무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요(12월 영통철학원 50,000원)</div>`;
+      <div class="mini-note">무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요(12월 듀이르 75,000원)</div>`;
   }
 
   function renderHomeSponsor() {
