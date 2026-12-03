@@ -931,3 +931,35 @@ body,p,span,label,li,td,th,small,.help,.hint,.empty,.kw-sub,.sp-m,.sr-m,.muted,.
 
 /* 달력에 저장하면 달력으로 이동할 때 위쪽 헤더에 가리지 않게 */
 #homeCalendar{scroll-margin-top:calc(64px + env(safe-area-inset-top, 0px))}
+
+/* ══════════ 협찬 = 예약(📅) / 체험 완료(🎁) 구분 (2026-12-03) ══════════ */
+.tag.book{background:#E4F0FD;color:#3B76CB}
+.tag.got{background:#E1F4EA;color:#2E9E78}
+.sp-card.book{background:linear-gradient(135deg,#F5FAFF,#F8FBFF);border-color:#D6E5F6}
+.sp-st{display:inline-flex;align-items:center;gap:2px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.sp-st i{font-style:normal;font-size:8px;color:#8FA3B8;line-height:1}
+.sp-st .tag{font-weight:900;letter-spacing:-.01em}
+.sp-st:active .tag{transform:scale(.97)}
+.sp-sub{display:flex;align-items:center;gap:5px;margin-top:13px;font-size:10.5px;font-weight:800;color:#6F8194;letter-spacing:-.01em}
+.sp-sub b{font-size:9.5px;font-weight:900;color:#4B89DC;background:#E4F0FD;border-radius:999px;padding:1px 6px}
+.sp-sub + .sp-list3{margin-top:6px}
+#sponsorList .sp-sub{margin-top:12px}
+.stpick{display:grid;gap:7px}
+.stopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;border-radius:14px;border:1px solid #E2ECF5;background:#fff;cursor:pointer;font-family:inherit}
+.stopt.on{border-color:#4B89DC;background:#F2F8FF;box-shadow:0 0 0 1px #4B89DC inset}
+.stopt-i{font-size:16px;line-height:1}
+.stopt-b{flex:1;min-width:0}
+.stopt-b b{display:block;font-size:13px;font-weight:800;color:#2C3E50}
+.stopt-b i{display:block;font-style:normal;font-size:10.5px;font-weight:400;color:#8394A6;margin-top:2px;line-height:1.4}
+.stopt-ck{flex:0 0 14px;text-align:center;color:#4B89DC;font-weight:900;font-size:13px}
+.cmarks{height:14px;gap:3px}
+.cm.got,.cm.book{position:relative;width:13px;height:13px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:8px;line-height:1;font-style:normal;box-sizing:border-box}
+.cm.got{background:#DFF3E9;box-shadow:inset 0 0 0 1px #BFE5D2}
+.cm.book{background:#fff;box-shadow:inset 0 0 0 1.2px #A9CBE8}
+.cm.got b,.cm.book b{position:absolute;right:-4px;bottom:-4px;min-width:9px;height:9px;border-radius:999px;font-size:6.5px;font-weight:900;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal}
+.cm.got b{background:#2E9E78}
+.cm.book b{background:#4B89DC}
+.cal-cell.got{background:linear-gradient(160deg,#F2F8FF,#F3FAF5);border-color:#D5EBDE}
+.dp-body .sec-label.got{color:#2E9E78}
+.dp-body .sec-label.book{color:#3B76CB}
+.dp-body .sheet-row.sp.book .sr-b b{color:#2C3E50}

@@ -1717,7 +1717,7 @@ ${factRule}
   })();
 
   /* ══════════ 업로드 · 협찬 · 달력 (2026-12-02 개편) ══════════ */
-  let spMonth = null, calMonth = null, spTab = 'won', calSel = null;
+  let spMonth = null, calMonth = null, spTab = 'book', calSel = null;
 
   /* 오늘 방문하는 협찬 (예약 완료 · 방문일이 오늘) */
   function todayVisits() {
@@ -2021,12 +2021,15 @@ ${factRule}
   }
 
   /* ── 협찬 상태 뱃지 ── */
+  const ST_LABEL = { '지원': '발표 대기', '당첨': '예약 완료', '방문완료': '방문 완료', '후기완료': '후기 완료', '미선정': '미선정' };
+  const stLabel = st => ST_LABEL[st] || st;
+  /* 예약(가서야 할 일)은 📅 파란 뱃지, 체험 완료(다녀온 일)는 🎁 초록 뱃지로 나눠요 */
   function spBadge(st, it) {
     if (st === '당첨') return (it && !it.visit)
-      ? '<span class="tag won">🎁 선정 · 예약 전</span>'
-      : '<span class="tag won">🎁 예약 완료</span>';
-    if (st === '방문완료') return '<span class="tag won">🎁 방문 완료</span>';
-    if (st === '후기완료') return '<span class="tag won">🎁 후기 완료</span>';
+      ? '<span class="tag book">📅 예약 전</span>'
+      : '<span class="tag book">📅 예약 완료</span>';
+    if (st === '방문완료') return '<span class="tag got">🎁 방문 완료</span>';
+    if (st === '후기완료') return '<span class="tag got">🎁 후기 완료</span>';
     if (st === '지원') return '<span class="tag wait">💌 발표 대기</span>';
     return '<span class="tag miss">미선정</span>';
   }
@@ -2034,6 +2037,7 @@ ${factRule}
     if (DL.isWon(st)) {
       const parts = [];
       if (it.visit) parts.push('방문 ' + mdLabel(it.visit) + (it.time ? ' ' + it.time : '') + ((it.visits && it.visits.length > 1) ? ' 외 ' + (it.visits.length - 1) + '회' : ''));
+      else if (st === '당첨') parts.push((it.date ? mdLabel(it.date) + ' 선정' : '선정') + ' · 방문일 미정');
       if (it.due) parts.push('리뷰 마감 ' + mdLabel(it.due));
       return parts.join(' · ');
     }
@@ -2055,28 +2059,38 @@ ${factRule}
         ${rows.map(x => `<div class="mrow${x.m === cur ? ' on' : ''}"><b>${label(x.m)}</b><span>${x.spN ? x.spN + '건 · ' + num(x.sp) + '원' : '—'}</span><span>${x.giftN ? x.giftN + '건 · ' + num(x.gift) + '원' : '—'}</span><strong>${num(x.sp + x.gift)}원</strong></div>`).join('')}
         <div class="mrow mtot"><b>합계</b><span></span><span></span><strong>${num(tot.sp + tot.gift)}원</strong></div>
       </div>
-      <div class="mini-note">무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요(12월 듀이르 150,000원)</div>`;
+      <div class="mini-note">무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요</div>`;
   }
 
   function renderHomeSponsor() {
     const el = $('#homeSponsor'); if (!el) return;
     const ms = DL.monthStats();
-    const groups = DL.groups();
-    const rows = (list) => list.length ? list.map(it => {
+    const g = spSplit();
+    const card = it => {
       const st = DL.statusOf(it);
       const dueD = it.due ? B.dday(it.due) : null;
-      return `<div class="sp-card ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}" data-spid="${esc(it.id)}">
+      const visitD = (DL.isWon(st) && it.visit) ? B.dday(it.visit) : null;
+      return `<div class="sp-card ${st === '당첨' ? 'book' : DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}" data-spid="${esc(it.id)}" role="button" tabindex="0">
         <div class="sp-l">
           <div class="sp-n">${esc(it.n)}</div>
           <div class="sp-m">${esc(it.ch || '')}${spDateLine(it, st) ? ' · ' + esc(spDateLine(it, st)) : ''}</div>
         </div>
         <div class="sp-r">
           <div class="sp-a">${Number(it.amt) ? num(it.amt) + '원' : '금액 미정'}</div>
-          ${spBadge(st, it)}${DL.isWon(st) && dueD != null && dueD >= 0 && dueD <= 14 ? ddayChip(dueD) : ''}
+          <button class="sp-st" data-spst="${esc(it.id)}" aria-label="${esc(it.n)} 상태 바꾸기">${spBadge(st, it)}<i aria-hidden="true">▾</i></button>${visitD != null && visitD >= 0 && visitD <= 7
+            ? `<span class="dday">${visitD === 0 ? '오늘 방문' : visitD === 1 ? '내일 방문' : 'D-' + visitD + ' 방문'}</span>`
+            : (DL.isWon(st) && st !== '후기완료' && st !== '방문완료' && dueD != null && dueD >= 0 && dueD <= 14 ? ddayChip(dueD) : '')}
         </div>
       </div>`;
-    }).join('') : '<div class="empty">해당하는 협찬이 없어요</div>';
-    const view = spTab === 'won' ? groups.won : spTab === 'wait' ? groups.applied : groups.all;
+    };
+    const sec = (title, list) => list.length
+      ? `<div class="sp-sub">${title} <b>${list.length}</b></div><div class="sp-list3">${list.map(card).join('')}</div>`
+      : '';
+    const bookHtml = sec('💌 발표 대기', g.wait) + sec('📅 예약 전', g.before) + sec('📅 예약 완료', g.booked);
+    const reviewHtml = sec('🎁 방문 완료', g.visited) + sec('✅ 후기 완료', g.done);
+    const body = spTab === 'review' ? (reviewHtml || '<div class="empty">아직 다녀온 협찬이 없어요</div>')
+      : spTab === 'all' ? bookHtml + reviewHtml
+      : (bookHtml || '<div class="empty">예약 중인 협찬이 없어요</div>');
     el.innerHTML = `
       <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">${Number(ms.mk.slice(5, 7))}월 · 체험일 기준</span></div>
       <div class="money-hero">
@@ -2084,13 +2098,13 @@ ${factRule}
         <div class="mh-sub">받은 ${ms.count}건 · 확정 ${num(ms.confirmed)}원${ms.upcoming ? ' · 방문 예정 ' + num(ms.upcoming) + '원' : ''}</div>
       </div>
       <div class="chips candy" id="spTabs">
-        <button class="chip ${spTab === 'all' ? 'on' : ''}" data-spt="all">전체 ${groups.all.length}</button>
-        <button class="chip ${spTab === 'won' ? 'on' : ''}" data-spt="won">🎁 예약·후기 ${groups.won.length}</button>
-        <button class="chip ${spTab === 'wait' ? 'on' : ''}" data-spt="wait">💌 발표 대기 ${groups.applied.length}</button>
+        <button class="chip ${spTab === 'book' ? 'on' : ''}" data-spt="book">📅 예약 관리 ${g.book.length}</button>
+        <button class="chip ${spTab === 'review' ? 'on' : ''}" data-spt="review">🎁 후기 관리 ${g.review.length}</button>
+        <button class="chip ${spTab === 'all' ? 'on' : ''}" data-spt="all">전체 ${g.all.length}</button>
       </div>
       ${monthlyBlock()}
-      <div class="sp-list3">${rows(view)}</div>
-      <div class="mini-note">카드를 누르면 상태가 바뀌어요 (발표 대기 → 예약 완료 → 방문 완료 → 후기 완료)</div>
+      ${body}
+      <div class="mini-note">뱃지를 누르면 상태를 직접 고를 수 있어요 (카드를 눌러도 같은 창이 열려요)</div>
       <details class="add-box">
         <summary>＋ 협찬 직접 추가</summary>
         <div style="margin-top:12px">
@@ -2144,19 +2158,66 @@ ${factRule}
     toast('협찬을 저장했어요');
   }
 
-  function cycleSponsor(id) {
+  /* 협찬 목록을 예약 관리(발표 대기·예약 전·예약 완료)와 후기 관리(방문 완료·후기 완료)로 나눠요 */
+  function spSplit() {
+    const all = DL.groups().all;
+    const st = x => DL.statusOf(x);
+    const hasVisit = x => !!(x.visit || (x.visits || []).length);
+    const wait = all.filter(x => st(x) === '지원');
+    const before = all.filter(x => st(x) === '당첨' && !hasVisit(x));
+    const booked = all.filter(x => st(x) === '당첨' && hasVisit(x));
+    const visited = all.filter(x => st(x) === '방문완료');
+    const done = all.filter(x => st(x) === '후기완료');
+    const byVisit = (a, b) => String(a.visit || a.date || '') < String(b.visit || b.date || '') ? 1 : -1;
+    return {
+      all, wait, before, visited, done,
+      booked: booked.sort(byVisit),
+      book: wait.concat(before, booked.sort(byVisit)),
+      review: visited.concat(done).sort(byVisit)
+    };
+  }
+
+  /* 상태는 한 단계씩 돌리는 대신, 원하는 상태를 직접 고르게 해요 */
+  function openStatusSheet(id) {
     const it = DL.list().find(x => x.id === id); if (!it) return;
     const cur = DL.statusOf(it);
-    const order = ['지원', '당첨', '방문완료', '후기완료'];
-    const idx = order.indexOf(cur);
-    /* 미선정 카드를 누르면 곧바로 당첨(그 발표가 늦게 온 경우)으로 */
-    const next = order[(idx < 0 ? 1 : idx + 1) % order.length];
-    DL.setStatus(id, next);
-    renderHomeSponsor(); renderHomeCalendar(); renderHome();
-    toast(it.n + ' · ' + (next === '지원' ? '발표 대기' : next === '당첨' ? '예약 완료' : next));
+    const visitTx = it.visit ? '방문 ' + mdLabel(it.visit) + (it.time ? ' ' + it.time : '') : '방문일을 넣으면 달력에 예약으로 떠요';
+    const opts = [
+      ['지원', '💌', '발표 대기', '아직 결과를 기다리는 중'],
+      ['당첨', '📅', '예약 완료', visitTx],
+      ['방문완료', '🎁', '방문 완료', '다녀왔고 후기를 쓰기 전'],
+      ['후기완료', '✅', '후기 완료', '글까지 다 올렸어요']
+    ];
+    openSheet('상태 바꾸기', `
+      <p class="help" style="margin:0 0 10px"><b>${esc(it.n)}</b> · 지금은 <b>${stLabel(cur)}</b>이에요.</p>
+      <div class="stpick">${opts.map(o => `<button class="stopt${cur === o[0] ? ' on' : ''}" data-setst="${esc(it.id)}" data-to="${o[0]}">
+          <span class="stopt-i" aria-hidden="true">${o[1]}</span>
+          <span class="stopt-b"><b>${o[2]}</b><i>${o[3]}</i></span>
+          <span class="stopt-ck" aria-hidden="true">${cur === o[0] ? '✓' : ''}</span>
+        </button>`).join('')}</div>
+      <p class="help" style="margin:10px 0 0">고른 상태는 바로 저장돼요. 잘못 골라도 다시 눌러 되돌리면 돼요.</p>`);
+  }
+
+  function setSponsorStatus(id, st) {
+    const it = DL.list().find(x => x.id === id); if (!it) return;
+    const was = DL.statusOf(it);
+    DL.setStatus(id, st);
+    closeSheet();
+    renderHomeSponsor(); renderHomeCalendar(); renderHome(); renderSponsor();
+    toast((it.n || '') + ' · ' + stLabel(st) + (was === st ? ' (그대로)' : ''));
   }
 
   /* ── 업로드 · 협찬 달력 ── */
+  /* ── 업로드 · 협찬 달력 ──
+     달력에는 그날 실제로 있었던 일만 펼쳐요.
+     · got  = 그날 다녀온(체험한) 협찬 — 🎁 초록
+     · book = 그날 가서야 할 예약 — 📅 파랑
+     신청일·확정일(`date`)은 어느 날에도 찍지 않아요. */
+  const DONE_ST = ['방문완료', '후기완료'];
+  function spKindOf(st, d) {
+    if (DONE_ST.indexOf(st) >= 0) return 'got';
+    return d < DL.todayKey() ? 'got' : 'book';
+  }
   function dayMap() {
     const map = {};
     const add = (date, kind, item) => {
@@ -2168,10 +2229,10 @@ ${factRule}
     DL.list().forEach(it => {
       const st = DL.statusOf(it);
       if (DL.isWon(st)) {
-        add(it.date, 'sp', { it, st, kind: 'got' });
-        if (it.visit && it.visit !== it.date) add(it.visit, 'sp', { it, st, kind: 'visit' });
-        /* 여러 회차 일정(4주 8회 등)은 회차마다 표시 — 금액·마감은 대표 날짜에만 붙여요 */
-        (it.visits || []).forEach(v => { if (v !== it.visit) add(v, 'sp', { it, st, kind: 'class' }); });
+        const dates = [];
+        if (it.visit) dates.push(it.visit);
+        (it.visits || []).forEach(v => { if (dates.indexOf(v) < 0) dates.push(v); });
+        dates.forEach((v, i) => add(v, 'sp', { it, st, kind: spKindOf(st, v), round: dates.length > 1 ? (i + 1) + '/' + dates.length : '' }));
         if (it.due) add(it.due, 'sp', { it, st, kind: 'due' });
       } else if (st !== '미선정') {
         if (it.announce) add(it.announce, 'sp', { it, st, kind: 'apply' });
@@ -2203,24 +2264,28 @@ ${factRule}
       if (seenSp.has(key)) return '';
       seenSp.add(key);
       const clock = it.time ? it.time + ' ' : '';
-      const isClass = x.kind === 'class';
-      const when = x.kind === 'got'
-        ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : (!it.visit && st === '당첨') ? '선정 · 예약 전' : clock + '예약 완료')
-        : x.kind === 'visit'
-          ? (st === '후기완료' ? '방문 · 후기 완료' : st === '방문완료' ? '방문 완료' : clock + '예약 완료 · 방문')
-        : isClass ? clock + '수업'
-        : x.kind === 'apply' ? '발표 예정' : '마감';
-      return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
-        <span class="sr-i">${isClass ? '🎵' : DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
+      const isGot = x.kind === 'got';
+      const isBook = x.kind === 'book';
+      const icon = isGot ? '🎁' : isBook ? '📅' : x.kind === 'apply' ? '💌' : '⏰';
+      const when = isGot
+        ? (st === '후기완료' ? '체험 · 후기 완료' : st === '방문완료' ? '체험 완료' : '다녀온 날')
+        : isBook
+          ? clock + '예약 완료'
+          : x.kind === 'apply' ? '발표 예정' : '리뷰 마감';
+      const amt = (isGot || isBook) && Number(it.amt) ? ' · ' + num(it.amt) + '원' : '';
+      const round = x.round ? ' · ' + x.round + '회차' : '';
+      return `<div class="sheet-row sp ${isGot ? 'got' : isBook ? 'book' : st === '지원' ? 'wait' : 'miss'}">
+        <span class="sr-i" aria-hidden="true">${icon}</span>
         <div class="sr-b">
           <b>${esc(it.n)} ${spBadge(st, it)}</b>
-          <span class="sr-m">${esc(it.ch || '')} · ${when}${!isClass && Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${!isClass && it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${!isClass && it.note ? ' · ' + esc(it.note) : ''}</span>
+          <span class="sr-m">${esc(it.ch || '')} · ${when}${round}${amt}${!isGot && !isBook && it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}</span>
         </div>
         ${it.url ? `<a class="sr-go" href="${esc(it.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
       </div>`;
     };
-    const wonRows = day.sp.filter(x => x.kind !== 'due' && DL.isWon(x.st)).map(spRow).join('');
-    const waitRows = day.sp.filter(x => x.kind !== 'due' && x.st === '지원').map(spRow).join('');
+    const gotRows = day.sp.filter(x => x.kind === 'got').map(spRow).join('');
+    const bookRows = day.sp.filter(x => x.kind === 'book').map(spRow).join('');
+    const waitRows = day.sp.filter(x => x.kind === 'apply').map(spRow).join('');
     const dueRows = day.sp.filter(x => x.kind === 'due').map(spRow).join('');
 
     if (!day.up.length && !day.sp.length) {
@@ -2232,9 +2297,10 @@ ${factRule}
     return `<div class="day-panel" id="dayPanel" aria-live="polite">${top}
       <div class="dp-body">
         ${day.up.length ? '<div class="sec-label">올린 글</div>' + upHtml : ''}
-        ${wonRows ? '<div class="sec-label">협찬 받음</div>' + wonRows : ''}
+        ${gotRows ? '<div class="sec-label got">🎁 이 날 체험한 협찬</div>' + gotRows : ''}
+        ${bookRows ? '<div class="sec-label book">📅 이 날 예약 (방문 예정)</div>' + bookRows : ''}
         ${waitRows ? '<div class="sec-label">발표 대기</div>' + waitRows : ''}
-        ${dueRows ? '<div class="sec-label">마감</div>' + dueRows : ''}
+        ${dueRows ? '<div class="sec-label">리뷰 마감</div>' + dueRows : ''}
       </div>
     </div>`;
   }
@@ -2268,17 +2334,16 @@ ${factRule}
     for (let i = 0; i < mo.first.getDay(); i++) cells.push('<div class="cal-cell empty"></div>');
     mo.days.forEach(d => {
       const day = map[d] || { up: [], sp: [] };
-      const got = day.sp.some(x => x.kind === 'got' || x.kind === 'visit');
-      const klass = day.sp.some(x => x.kind === 'class' || (x.kind === 'visit' && (x.it.visits || []).indexOf(d) >= 0));
+      const gotN = day.sp.filter(x => x.kind === 'got').length;
+      const bookN = day.sp.filter(x => x.kind === 'book').length;
       const apply = day.sp.some(x => x.kind === 'apply');
       const due = day.sp.some(x => x.kind === 'due');
-      const cls = [d === tk ? 'today' : '', d === sel ? 'sel' : '', day.up.length ? 'has' : '', got ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
+      const cls = [d === tk ? 'today' : '', d === sel ? 'sel' : '', day.up.length ? 'has' : '', gotN ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
       cells.push(`<div class="cal-cell ${cls}" data-day="${d}" role="button" tabindex="0" aria-pressed="${d === sel}" aria-label="${mdLabel(d)}">
         <span class="cd">${Number(d.slice(8))}</span>
         <span class="cmarks">
           ${day.up.length ? '<i class="cm up"></i>' : ''}
-          ${got ? '<i class="cm got">🎁</i>' : ''}
-          ${klass ? '<i class="cm cls">🎵</i>' : ''}
+          ${gotN ? `<i class="cm got">🎁${gotN > 1 ? '<b>' + gotN + '</b>' : ''}</i>` : bookN ? `<i class="cm book">📅${bookN > 1 ? '<b>' + bookN + '</b>' : ''}</i>` : ''}
           ${apply ? '<i class="cm apply"></i>' : ''}
           ${due ? '<i class="cm due">⏰</i>' : ''}
         </span>
@@ -2290,16 +2355,16 @@ ${factRule}
         <div class="cal-nav"><button data-cal="-1" aria-label="지난 달">‹</button><span>${Number(mk.slice(5, 7))}월</span><button data-cal="1" aria-label="다음 달">›</button></div>
       </div>
       <div class="cal-grid">${['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells.join('')}</div>
-      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>예약 완료</span><span><i class="cm cls">🎵</i>수업</span><span><i class="cm apply"></i>발표 대기</span><span><i class="cm due">⏰</i>마감</span></div>
+      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>체험 완료</span><span><i class="cm book">📅</i>예약</span><span><i class="cm apply"></i>발표 대기</span><span><i class="cm due">⏰</i>마감</span></div>
       ${dayPanelHtml(sel)}
       ${dl.length ? `<div class="sec-label">이번 주 일정</div>${dl.map(x => {
         const gap = B.dday(x.date);
         const isVisit = x.kind === '방문';
         const isClass = x.kind === '수업';
         const when = isVisit
-          ? '<b class="tag won" style="margin-right:6px">🎁 예약 완료</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '') + ' 방문'
+          ? '<b class="tag book" style="margin-right:6px">📅 예약</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '') + ' 방문'
           : isClass
-          ? '<b class="tag won" style="margin-right:6px">🎵 수업</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '')
+          ? '<b class="tag book" style="margin-right:6px">📅 수업</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '')
           : mdLabel(x.date) + ' · ' + esc(x.kind);
         return `<div class="dl-row${isVisit || isClass ? ' sp-won' : ''}">${ddayChip(gap)}<b>${esc(x.it.n)}</b><span>${when}${!isClass && x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`;
       }).join('')}` : ''}
@@ -2873,28 +2938,34 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
   function sponsorState() {
     return DL.list().map(x => Object.assign({}, x, { st: DL.statusOf(x) }));
   }
-  let spFilter = 'all';
+  let spFilter = 'book';
   function renderSponsor() {
-    const groups = DL.groups();
+    const g = spSplit();
     const ms = DL.monthStats();
-    const view = spFilter === 'won' ? groups.won : spFilter === 'wait' ? groups.applied : groups.all;
     $('#sponsorSummary').innerHTML = `
       <div class="card-h"><h3>이번 달 협찬</h3><span class="hint">체험일 기준</span></div>
       <div class="sp-total"><div class="num">${num(ms.total)}</div><div class="unit">원</div></div>
-      <div class="mini-note">받음 ${groups.won.length}건 · 지원중 ${groups.applied.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
+      <div class="mini-note">예약 중 ${g.book.length}건 · 다녀온(후기) ${g.review.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
       ${monthlyBlock()}
       <button class="btn soft block" style="margin-top:10px" data-goto-home="money">홈에서 협찬 추가 · 상태 바꾸기</button>`;
-    $('#sponsorList').innerHTML = view.length ? view.map(x => {
+    const row = x => {
       const st = x.st;
       return `<div class="sp-row">
         <div class="sp-main">
-          <div class="sp-name">${esc(x.n)} ${spBadge(st, x)}</div>
+          <div class="sp-name">${esc(x.n)}</div>
           <div class="sp-meta">${esc(x.ch || '')} · ${esc(spDateLine(x, st) || x.note || '')}</div>
         </div>
         <div class="sp-amt">${Number(x.amt) ? num(x.amt) + '원' : '금액 미정'}</div>
-        <button class="st-chip ${DL.isWon(st) ? 'st-당첨' : 'st-신청'}" data-spid="${esc(x.id)}">${DL.isWon(st) ? '받음' : '지원중'}</button>
+        <button class="sp-st" data-spst="${esc(x.id)}" aria-label="${esc(x.n)} 상태 바꾸기">${spBadge(st, x)}<i aria-hidden="true">▾</i></button>
       </div>`;
-    }).join('') : '<div class="help">해당 상태가 없어요</div>';
+    };
+    const sec = (t, list) => list.length ? `<div class="sp-sub">${t} <b>${list.length}</b></div>${list.map(row).join('')}` : '';
+    const bookHtml = sec('💌 발표 대기', g.wait) + sec('📅 예약 전', g.before) + sec('📅 예약 완료', g.booked);
+    const reviewHtml = sec('🎁 방문 완료', g.visited) + sec('✅ 후기 완료', g.done);
+    $('#sponsorList').innerHTML = spFilter === 'review'
+      ? (reviewHtml || '<div class="help">아직 다녀온 협찬이 없어요</div>')
+      : spFilter === 'all' ? (bookHtml + reviewHtml)
+      : (bookHtml || '<div class="help">예약 중인 협찬이 없어요</div>');
   }
 
   /* ── 벤치마크 ── */
@@ -3052,8 +3123,12 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
         }
         return;
       }
+      const spst = e.target.closest('[data-setst]');
+      if (spst) { setSponsorStatus(spst.dataset.setst, spst.dataset.to); return; }
+      const spb = e.target.closest('[data-spst]');
+      if (spb) { openStatusSheet(spb.dataset.spst); return; }
       const spc = e.target.closest('[data-spid]');
-      if (spc) { cycleSponsor(spc.dataset.spid); return; }
+      if (spc) { openStatusSheet(spc.dataset.spid); return; }
       const gh = e.target.closest('[data-goto-home]');
       if (gh) { closeSheet(); goTab('home'); setHomePanel(gh.dataset.gotoHome); return; }
       if (e.target.closest('#btnAddUpload')) { addUpload(); return; }
