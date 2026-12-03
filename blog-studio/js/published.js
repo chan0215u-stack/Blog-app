@@ -26,5 +26,17 @@ window.CS_PUBLISHED = [
   "thread": "",
   "comment": "",
   "clip": null
+},
+{
+  "id": "chandelle-1203",
+  "title": "부천 미용실 상동역 살롱더샹델 여자 톤다운 염색 수진쌤 후기",
+  "kw": "부천 미용실",
+  "type": "cafe",
+  "chars": null,
+  "date": "2026-12-03",
+  "url": "https://m.blog.naver.com/chan0_0u/224502359031",
+  "thread": "",
+  "comment": "",
+  "clip": null
 }
 ];

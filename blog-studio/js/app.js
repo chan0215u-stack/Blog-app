@@ -31,7 +31,7 @@
      window.CS_PUBLISHED: 이미 발행된 글(기본 시드)
      cs_doneLog: 이 폰에서 ✅ 발행 완료를 누른 글 (localStorage 유지)
      cs_publishLog: 1일 1블로그 체크 날짜 */
-  const PUB_SEED = '2026-12-02a';
+  const PUB_SEED = '2026-12-03a';
   function seedDone() {
     let list = LS.get('doneLog', null);
     if (!Array.isArray(list)) list = [];
@@ -1739,10 +1739,13 @@ ${factRule}
     const out = [], seen = new Set();
     const push = e => {
       if (!e.date) return;
-      const k = e.date + '|' + String(e.kw || e.title || '').trim();
+      /* 같은 날 같은 글은 한 줄로 — 제목이 같으면 같은 글로 봐요 */
+      const k = e.date + '|' + String(e.title || e.kw || '').trim();
       if (seen.has(k)) return;
       seen.add(k); out.push(e);
     };
+    /* 앱에서 직접 넣은 글을 먼저 (기본 데이터와 겹치면 직접 넣은 쪽이 남아요) */
+    DL.uploads().forEach(u => push({ date: u.date, title: u.title, kw: '', url: u.url || '', mine: true, id: u.id }));
     seedDone().forEach(x => push({ date: x.date, title: x.title, kw: x.kw || '', url: x.url || '' }));
     (D.posts || []).forEach(p => {
       const q = String(p.date || '').split('/');
@@ -1750,7 +1753,6 @@ ${factRule}
       const dk = '2026-' + String(q[0]).padStart(2, '0') + '-' + String(q[1]).padStart(2, '0');
       push({ date: dk, title: p.kw, kw: p.kw, url: p.id ? 'https://m.blog.naver.com/chan0_0u/' + p.id : '', rank: p.blog });
     });
-    DL.uploads().forEach(u => push({ date: u.date, title: u.title, kw: '', url: u.url || '', mine: true, id: u.id }));
     /* 발행 체크만 있고 글이 없는 날은 '발행 완료' 한 줄로 */
     const have = new Set(out.map(e => e.date));
     publishList().forEach(k => { if (!have.has(k)) push({ date: k, title: '발행 체크', kw: '', url: '' }); });
@@ -1826,15 +1828,96 @@ ${factRule}
       </div>`).join('');
   }
 
-  function addUpload() {
+  /* ── 링크만 넣으면 글 제목이 따라와요 ──
+     제목이 비어 있을 때만 링크에서 읽어 채우고, 직접 고친 제목은 건드리지 않아요. */
+  let upAutoTitle = '', upFetching = false, upSeq = 0, upPending = null;
+
+  function upStatus(msg, tone) {
+    const el = $('#upStatus');
+    if (!el || !el.classList) return;
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    el.className = 'up-status' + (tone ? ' ' + tone : '');
+  }
+
+  function titleFromLink(force) {
+    const p = runTitleFromLink(force);
+    upPending = p;
+    const done = () => { if (upPending === p) upPending = null; };
+    p.then(done, done);
+    return p;
+  }
+
+  async function runTitleFromLink(force) {
+    const urlEl = $('#upUrl'), titleEl = $('#upTitle');
+    if (!urlEl || !titleEl) return '';
+    const typed = (titleEl.value || '').trim();
+    if (typed && typed !== upAutoTitle && !force) return typed;
+    if (!urlEl.value || !urlEl.value.trim()) return '';
+    const info = window.CS_TITLE ? window.CS_TITLE.parse(urlEl.value) : null;
+    if (!info) { upStatus('네이버 블로그 글 링크를 넣어 주세요', 'err'); return ''; }
+    const seq = ++upSeq;
+    upFetching = true;
+    const ph = titleEl.placeholder;
+    const btn = $('#btnAddUpload');
+    titleEl.placeholder = '제목 불러오는 중…';
+    titleEl.classList.add('fetching');
+    if (btn && btn.classList) btn.classList.add('fetching');
+    upStatus('링크에서 글 제목을 가져오는 중이에요…', 'busy');
+    try {
+      let got = null;
+      try { got = await window.CS_TITLE.fetchTitle(info); } catch (e) { got = null; }
+      if (seq !== upSeq) return '';             /* 그사이 링크가 또 바뀌었어요 */
+      if (got && got.title) {
+        titleEl.value = got.title;
+        upAutoTitle = got.title;
+        upStatus('제목을 채웠어요 · 다르면 고쳐 주세요', 'ok');
+        return got.title;
+      }
+      upStatus('제목을 못 가져왔어요. 직접 넣어 주세요', 'warn');
+      return '';
+    } finally {
+      if (seq === upSeq) {
+        upFetching = false;
+        titleEl.placeholder = ph;
+        titleEl.classList.remove('fetching');
+        if (btn && btn.classList) btn.classList.remove('fetching');
+      }
+    }
+  }
+
+  (function bindLinkTitle() {
+    const urlEl = $('#upUrl'), titleEl = $('#upTitle');
+    if (!urlEl || !titleEl || !urlEl.addEventListener) return;
+    let timer = null;
+    const kick = () => { clearTimeout(timer); timer = setTimeout(() => titleFromLink(false), 500); };
+    urlEl.addEventListener('input', kick);
+    urlEl.addEventListener('change', kick);
+    urlEl.addEventListener('paste', () => setTimeout(kick, 30));
+    urlEl.addEventListener('blur', () => { clearTimeout(timer); titleFromLink(false); });
+    /* 직접 고치면 자동으로 채운 제목으로 덮어쓰지 않아요 */
+    titleEl.addEventListener('input', () => { upAutoTitle = ''; });
+  })();
+
+  async function addUpload() {
     const date = ($('#upDate') && $('#upDate').value) || dateKey();
-    const title = ($('#upTitle') || {}).value ? $('#upTitle').value.trim() : '';
-    let url = ($('#upUrl') || {}).value ? $('#upUrl').value.trim() : '';
-    if (!title) { toast('글 제목을 넣어 주세요'); if ($('#upTitle')) $('#upTitle').focus(); return; }
+    const titleEl = $('#upTitle'), urlEl = $('#upUrl');
+    let title = titleEl && titleEl.value ? titleEl.value.trim() : '';
+    let url = urlEl && urlEl.value ? urlEl.value.trim() : '';
     if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+    /* 링크에서 제목을 가져오는 중이면 먼저 끝까지 기다려요 */
+    if (upPending) { try { await upPending; } catch (e) {} }
+    title = titleEl && titleEl.value ? titleEl.value.trim() : title;
+    if (!title && url) title = await titleFromLink(true);
+    if (!title) {
+      toast(url ? '제목을 못 가져왔어요. 직접 넣어 주세요' : '글 제목이나 글 링크를 넣어 주세요');
+      if (titleEl) titleEl.focus();
+      return;
+    }
     DL.addUpload({ date, title, url });
-    if ($('#upTitle')) $('#upTitle').value = '';
-    if ($('#upUrl')) $('#upUrl').value = '';
+    upAutoTitle = ''; upStatus('');
+    if (titleEl) titleEl.value = '';
+    if (urlEl) urlEl.value = '';
     /* 방금 올린 날짜를 달력에서 바로 보여 줘요 */
     calMonth = date.slice(0, 7); calSel = date;
     renderUploadBox(); renderHomeWeek(); renderHomeCalendar(); renderDayBadge();
@@ -1872,11 +1955,12 @@ ${factRule}
         <b class="sr-amt">${Number(it.amt) ? num(it.amt) + '원' : '금액 미정'}</b>
       </div>`;
     }).join('');
+    const preBook = ms.items.filter(x => !x.visit).length;
     const body = items.length
       ? `<div class="money-sum">
           <span>${mm}월 · 체험일 기준 ${ms.count}건</span>
           <b>${num(ms.total)}원</b>
-          <em>${ms.upcoming ? '방문 전 ' + num(ms.upcoming) + '원 · 확정 ' + num(ms.confirmed) + '원' : '모두 다녀온 금액이에요'}</em>
+          <em>${ms.upcoming ? '방문 전 ' + num(ms.upcoming) + '원 · 확정 ' + num(ms.confirmed) + '원' : preBook ? '예약 전 ' + preBook + '건 포함 · 확정 ' + num(ms.confirmed) + '원' : '모두 다녀온 금액이에요'}</em>
         </div>
         ${rows}
         <div class="amt-total"><span>합계</span><b>${num(ms.total)}원</b></div>`
