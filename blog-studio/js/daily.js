@@ -144,13 +144,22 @@ window.CS_DAILY = (function () {
       };
       if (isWon(st)) {
         if (it.visit) add(it.visit, '방문');
+        /* 여러 회차 일정은 회차마다 따로 — 금액은 대표 방문일에만 */
+        (it.visits || []).forEach(v => { if (v !== it.visit) add(v, '수업'); });
         if (it.due) add(it.due, '리뷰 마감');
       } else if (st === '지원') {
         if (it.announce) add(it.announce, '발표');
         if (it.due) add(it.due, '마감');
       }
     });
-    return out.sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 8);
+    /* 확정된 방문·수업을 먼저 채우고, 발표 대기로 남는 자리를 메꿉니다 */
+    const sorted = out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const cap = 8;
+    const fixed = sorted.filter(x => x.kind !== '발표');
+    const wait = sorted.filter(x => x.kind === '발표');
+    const keep = new Set(fixed.slice(0, cap));
+    wait.slice(0, Math.max(0, cap - keep.size)).forEach(x => keep.add(x));
+    return sorted.filter(x => keep.has(x)).slice(0, cap);
   }
 
   return {

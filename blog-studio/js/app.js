@@ -2024,7 +2024,7 @@ ${factRule}
   function spDateLine(it, st) {
     if (DL.isWon(st)) {
       const parts = [];
-      if (it.visit) parts.push('방문 ' + mdLabel(it.visit) + (it.time ? ' ' + it.time : ''));
+      if (it.visit) parts.push('방문 ' + mdLabel(it.visit) + (it.time ? ' ' + it.time : '') + ((it.visits && it.visits.length > 1) ? ' 외 ' + (it.visits.length - 1) + '회' : ''));
       if (it.due) parts.push('리뷰 마감 ' + mdLabel(it.due));
       return parts.join(' · ');
     }
@@ -2161,6 +2161,8 @@ ${factRule}
       if (DL.isWon(st)) {
         add(it.date, 'sp', { it, st, kind: 'got' });
         if (it.visit && it.visit !== it.date) add(it.visit, 'sp', { it, st, kind: 'visit' });
+        /* 여러 회차 일정(4주 8회 등)은 회차마다 표시 — 금액·마감은 대표 날짜에만 붙여요 */
+        (it.visits || []).forEach(v => { if (v !== it.visit) add(v, 'sp', { it, st, kind: 'class' }); });
         if (it.due) add(it.due, 'sp', { it, st, kind: 'due' });
       } else if (st !== '미선정') {
         if (it.announce) add(it.announce, 'sp', { it, st, kind: 'apply' });
@@ -2192,16 +2194,18 @@ ${factRule}
       if (seenSp.has(key)) return '';
       seenSp.add(key);
       const clock = it.time ? it.time + ' ' : '';
+      const isClass = x.kind === 'class';
       const when = x.kind === 'got'
         ? (st === '방문완료' ? '방문 완료' : st === '후기완료' ? '후기 완료' : (!it.visit && st === '당첨') ? '선정 · 예약 전' : clock + '예약 완료')
         : x.kind === 'visit'
           ? (st === '후기완료' ? '방문 · 후기 완료' : st === '방문완료' ? '방문 완료' : clock + '예약 완료 · 방문')
+        : isClass ? clock + '수업'
         : x.kind === 'apply' ? '발표 예정' : '마감';
       return `<div class="sheet-row sp ${DL.isWon(st) ? 'won' : st === '지원' ? 'wait' : 'miss'}">
-        <span class="sr-i">${DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
+        <span class="sr-i">${isClass ? '🎵' : DL.isWon(st) ? '🎁' : st === '지원' ? '💌' : '✕'}</span>
         <div class="sr-b">
           <b>${esc(it.n)} ${spBadge(st, it)}</b>
-          <span class="sr-m">${esc(it.ch || '')} · ${when}${Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>
+          <span class="sr-m">${esc(it.ch || '')} · ${when}${!isClass && Number(it.amt) && x.kind !== 'due' ? ' · ' + num(it.amt) + '원' : ''}${!isClass && it.due ? ' · 리뷰 마감 ' + mdLabel(it.due) : ''}${!isClass && it.note ? ' · ' + esc(it.note) : ''}</span>
         </div>
         ${it.url ? `<a class="sr-go" href="${esc(it.url)}" target="_blank" rel="noopener">글 열기 ↗</a>` : ''}
       </div>`;
@@ -2256,6 +2260,7 @@ ${factRule}
     mo.days.forEach(d => {
       const day = map[d] || { up: [], sp: [] };
       const got = day.sp.some(x => x.kind === 'got' || x.kind === 'visit');
+      const klass = day.sp.some(x => x.kind === 'class' || (x.kind === 'visit' && (x.it.visits || []).indexOf(d) >= 0));
       const apply = day.sp.some(x => x.kind === 'apply');
       const due = day.sp.some(x => x.kind === 'due');
       const cls = [d === tk ? 'today' : '', d === sel ? 'sel' : '', day.up.length ? 'has' : '', got ? 'got' : '', d < tk ? 'past' : ''].filter(Boolean).join(' ');
@@ -2264,6 +2269,7 @@ ${factRule}
         <span class="cmarks">
           ${day.up.length ? '<i class="cm up"></i>' : ''}
           ${got ? '<i class="cm got">🎁</i>' : ''}
+          ${klass ? '<i class="cm cls">🎵</i>' : ''}
           ${apply ? '<i class="cm apply"></i>' : ''}
           ${due ? '<i class="cm due">⏰</i>' : ''}
         </span>
@@ -2275,15 +2281,18 @@ ${factRule}
         <div class="cal-nav"><button data-cal="-1" aria-label="지난 달">‹</button><span>${Number(mk.slice(5, 7))}월</span><button data-cal="1" aria-label="다음 달">›</button></div>
       </div>
       <div class="cal-grid">${['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="cal-dow">${d}</div>`).join('')}${cells.join('')}</div>
-      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>예약 완료</span><span><i class="cm apply"></i>발표 대기</span><span><i class="cm due">⏰</i>마감</span></div>
+      <div class="cal-legend"><span><i class="cm up"></i>업로드</span><span><i class="cm got">🎁</i>예약 완료</span><span><i class="cm cls">🎵</i>수업</span><span><i class="cm apply"></i>발표 대기</span><span><i class="cm due">⏰</i>마감</span></div>
       ${dayPanelHtml(sel)}
       ${dl.length ? `<div class="sec-label">이번 주 일정</div>${dl.map(x => {
         const gap = B.dday(x.date);
         const isVisit = x.kind === '방문';
+        const isClass = x.kind === '수업';
         const when = isVisit
           ? '<b class="tag won" style="margin-right:6px">🎁 예약 완료</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '') + ' 방문'
+          : isClass
+          ? '<b class="tag won" style="margin-right:6px">🎵 수업</b> ' + (gap === 0 ? '오늘' : gap === 1 ? '내일' : mdLabel(x.date)) + (x.it.time ? ' ' + x.it.time : '')
           : mdLabel(x.date) + ' · ' + esc(x.kind);
-        return `<div class="dl-row${isVisit ? ' sp-won' : ''}">${ddayChip(gap)}<b>${esc(x.it.n)}</b><span>${when}${x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`;
+        return `<div class="dl-row${isVisit || isClass ? ' sp-won' : ''}">${ddayChip(gap)}<b>${esc(x.it.n)}</b><span>${when}${!isClass && x.it.amt ? ' · ' + num(x.it.amt) + '원' : ''}</span></div>`;
       }).join('')}` : ''}
       <div class="mini-note">날짜를 누르면 그날 올린 글 링크와 협찬 내역이 달력 아래에 바로 보여요</div>`;
     $$('#homeCalendar .cal-nav button').forEach(b => b.addEventListener('click', e => {
