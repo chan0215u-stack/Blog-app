@@ -1,5 +1,5 @@
 /* 챈카이브 블로그 스튜디오 — 대시보드 데이터 (방문자·협찬)
-   2026-12-05 실데이터 기준. 날짜는 YYYY-MM-DD 로 두고 D-day는 화면에서 계산합니다.
+   2026-12-06 실데이터 기준. 날짜는 YYYY-MM-DD 로 두고 D-day는 화면에서 계산합니다.
    · visitors     : 일 방문자 (마감 기준, 오늘은 조회 시각 집계 live)
    · visitorGoal  : 일 방문자 목표 (200명)
    · sponsorItems : 협찬 장부 — 지원/당첨/방문완료/후기완료
@@ -27,7 +27,8 @@ window.CS_BOARD = (function () {
     { d: '2026-12-02', v: 167, note: '젠브로우 발행 · 마감' },
     { d: '2026-12-03', v: 207, live: false, liveAt: '23:59', note: '살롱더샹델 발행 · 마감' },
     { d: '2026-12-04', v: 201, live: false, liveAt: '23:59', note: '미닉스 더 플렌더 프로 발행 · 마감' },
-    { d: '2026-12-05', v: 136, live: false, liveAt: '23:59', note: '토요일 출근 · 마감' }
+    { d: '2026-12-05', v: 136, live: false, liveAt: '23:59', note: '토요일 출근 · 마감' },
+    { d: '2026-12-06', v: 14, live: true, liveAt: '07:00', note: '일요일 휴식 · 집계 중' }
   ];
   const visitorGoal = 200;
 
