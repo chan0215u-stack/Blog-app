@@ -94,7 +94,8 @@ window.CS_DATA = (function () {
     { d: '2026-12-03', v: 207, live: false, liveAt: '23:59' },
     { d: '2026-12-04', v: 201, live: false, liveAt: '23:59' },
     { d: '2026-12-05', v: 136, live: false, liveAt: '23:59' },
-    { d: '2026-12-06', v: 167, live: false, liveAt: '23:59' }
+    { d: '2026-12-06', v: 167, live: false, liveAt: '23:59' },
+    { d: '2026-12-07', v: 13, live: true, liveAt: '07:00' }
   ];
   const visitorGoal = 200;
 
