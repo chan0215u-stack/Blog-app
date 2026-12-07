@@ -29,7 +29,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-04', v: 201, live: false, liveAt: '23:59', note: '미닉스 더 플렌더 프로 발행 · 마감' },
     { d: '2026-12-05', v: 136, live: false, liveAt: '23:59', note: '토요일 출근 · 마감' },
     { d: '2026-12-06', v: 167, live: false, liveAt: '23:59', note: '일요일 휴식 · 마감' },
-    { d: '2026-12-07', v: 52, live: true, liveAt: '12:30', note: '월요일 출근 · 집계 중' }
+    { d: '2026-12-07', v: 157, live: false, liveAt: '23:59', note: '월요일 출근 · 영통철학원 후기 발행 · 마감' }
   ];
   const visitorGoal = 200;
 
