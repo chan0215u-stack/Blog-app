@@ -31,7 +31,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-06', v: 167, live: false, liveAt: '23:59', note: '일요일 휴식 · 마감' },
     { d: '2026-12-07', v: 157, live: false, liveAt: '23:59', note: '월요일 출근 · 영통철학원 후기 발행 · 마감' },
     { d: '2026-12-08', v: 166, live: false, liveAt: '23:59', note: '화요일 출근 · 다리마티 BR-001 발행 · 마감' },
-    { d: '2026-12-09', v: 13, live: true, liveAt: '06:22', note: '수요일 출근 · 06:22 집계' }
+    { d: '2026-12-09', v: 16, live: true, liveAt: '07:00', note: '수요일 출근 · 07:00 집계' }
   ];
   const visitorGoal = 200;
 
