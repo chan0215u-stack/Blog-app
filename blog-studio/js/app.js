@@ -1239,7 +1239,7 @@ ${factRule}
   }
   function rankBadge(p) {
     const s = rankSeries(p), cur = s.cur, prev = s.prev;
-    if (cur.blog == null) return { cls: '', txt: '' };
+    if (cur.blog == null) return p.pending ? { cls: 'new', txt: 'NEW' } : { cls: '', txt: '' };
     if (cur.blog === 1) {
       if (!prev) return { cls: '', txt: '' };
       if (prev.blog === 1) return { cls: 'stay', txt: '유지' };
@@ -1261,7 +1261,7 @@ ${factRule}
       if (cur.blog === 1) firsts++;
       if (b.cls === 'up') ups++;
       const rk = cur.blog == null
-        ? '<span class="rk none">권외</span>'
+        ? `<span class="rk none">${p.pending ? '측정 전' : '권외'}</span>`
         : `<div class="rk ${cur.blog === 1 ? 'first' : ''}">${cur.blog}위</div>`;
       const url = p.url || (p.id ? ('https://m.blog.naver.com/chan0_0u/' + p.id) : '');
       const totalTxt = cur.total
