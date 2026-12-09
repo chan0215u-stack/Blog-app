@@ -31,7 +31,7 @@
      window.CS_PUBLISHED: 이미 발행된 글(기본 시드)
      cs_doneLog: 이 폰에서 ✅ 발행 완료를 누른 글 (localStorage 유지)
      cs_publishLog: 1일 1블로그 체크 날짜 */
-  const PUB_SEED = '2026-12-03a';
+  const PUB_SEED = '2026-12-09a';
   function seedDone() {
     let list = LS.get('doneLog', null);
     if (!Array.isArray(list)) list = [];
@@ -1261,7 +1261,7 @@ ${factRule}
       if (cur.blog === 1) firsts++;
       if (b.cls === 'up') ups++;
       const rk = cur.blog == null
-        ? `<span class="rk none">${p.pending ? '측정 전' : '권외'}</span>`
+        ? `<span class="rk none">${p.pending ? '미측정' : '권외'}</span>`
         : `<div class="rk ${cur.blog === 1 ? 'first' : ''}">${cur.blog}위</div>`;
       const url = p.url || (p.id ? ('https://m.blog.naver.com/chan0_0u/' + p.id) : '');
       const totalTxt = cur.total
@@ -1277,7 +1277,7 @@ ${factRule}
         ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">글</a>` : '<span class="go" style="color:var(--ink-3)">메모</span>'}
       </div>`;
     }).join('') || '<div class="help">기록이 없어요</div>';
-    $('#rankCount').textContent = list.length + '건 · 1위 ' + firsts + (ups ? ' · 상승 ' + ups : '') + ' · 12/8 06:35 실측';
+    $('#rankCount').textContent = list.length + '건 · 1위 ' + firsts + (ups ? ' · 상승 ' + ups : '') + ' · 12/9 실측';
     const dl = $('#rankKwList');
     if (dl) dl.innerHTML = list.map(p => `<option value="${esc(p.kw)}">`).join('');
   }

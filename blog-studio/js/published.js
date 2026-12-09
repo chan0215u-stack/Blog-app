@@ -4,6 +4,18 @@
    (원고 본문은 로컬 documents/ 와 드라이브에 그대로 두고 여기엔 옮기지 않아요) */
 window.CS_PUBLISHED = [
 {
+  "id": "jeonggwanjang-1209",
+  "title": "정관장 활기력 부스터 20병 카카오톡 선물하기 솔직 후기",
+  "kw": "정관장 활기력 부스터",
+  "type": "info",
+  "chars": 1546,
+  "date": "2026-12-09",
+  "url": "https://m.blog.naver.com/chan0_0u/224509680171",
+  "thread": "",
+  "comment": "",
+  "clip": null
+},
+{
   "id": "q6-3325",
   "title": "2026 고향사랑기부제 20만원 세액공제, 신청방법부터 12월 답례품 추천까지",
   "kw": "고향사랑기부제",
