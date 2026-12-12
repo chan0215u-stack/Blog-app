@@ -101,7 +101,7 @@ window.CS_DATA = (function () {
     { d: '2026-12-09', v: 151, live: false, liveAt: '23:59' },
     { d: '2026-12-10', v: 118, live: false, liveAt: '23:59' },
     { d: '2026-12-11', v: 151, live: false, liveAt: '23:59' },
-    { d: '2026-12-12', v: 16, live: true, liveAt: '07:00' }
+    { d: '2026-12-12', v: 38, live: true, liveAt: '12:00' }
   ];
   const visitorGoal = 200;
 
