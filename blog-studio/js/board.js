@@ -35,7 +35,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-10', v: 118, live: false, liveAt: '23:59', note: '목요일 출근 · 23:59 마감' },
     { d: '2026-12-11', v: 151, live: false, liveAt: '23:59', note: '금요일 출근 · 유명환 닭강정 발행 · 마감 151' },
     { d: '2026-12-12', v: 119, live: false, liveAt: '23:59', note: '토요일 · 23:59 마감 119' },
-    { d: '2026-12-13', v: 88, live: true, liveAt: '17:00', note: '일요일 휴식 · 17:00 집계' }
+    { d: '2026-12-13', v: 143, live: false, liveAt: '23:59', note: '일요일 휴식 · 23:59 마감 143' }
   ];
   const visitorGoal = 200;
 
