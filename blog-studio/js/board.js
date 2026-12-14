@@ -36,7 +36,8 @@ window.CS_BOARD = (function () {
     { d: '2026-12-11', v: 151, live: false, liveAt: '23:59', note: '금요일 출근 · 유명환 닭강정 발행 · 마감 151' },
     { d: '2026-12-12', v: 119, live: false, liveAt: '23:59', note: '토요일 · 23:59 마감 119' },
     { d: '2026-12-13', v: 143, live: false, liveAt: '23:59', note: '일요일 휴식 · 23:59 마감 143' },
-    { d: '2026-12-14', v: 152, live: false, liveAt: '23:59', note: '월요일 출근 · 듀이르 댄스 1주차 발행 · 23:59 마감 152' }
+    { d: '2026-12-14', v: 152, live: false, liveAt: '23:59', note: '월요일 출근 · 듀이르 댄스 1주차 발행 · 23:59 마감 152' },
+    { d: '2026-12-15', v: 20, live: true, liveAt: '07:00', note: '화요일 출근 · 07:00 집계 중 20' }
   ];
   const visitorGoal = 200;
 

@@ -1277,7 +1277,7 @@ ${factRule}
         ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">글</a>` : '<span class="go" style="color:var(--ink-3)">메모</span>'}
       </div>`;
     }).join('') || '<div class="help">기록이 없어요</div>';
-    $('#rankCount').textContent = list.length + '건 · 1위 ' + firsts + (ups ? ' · 상승 ' + ups : '') + ' · 12/10 실측';
+    $('#rankCount').textContent = list.length + '건 · 1위 ' + firsts + (ups ? ' · 상승 ' + ups : '') + ' · 12/15 실측';
     const dl = $('#rankKwList');
     if (dl) dl.innerHTML = list.map(p => `<option value="${esc(p.kw)}">`).join('');
   }
