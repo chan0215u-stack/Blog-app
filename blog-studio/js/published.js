@@ -4,6 +4,18 @@
    (원고 본문은 로컬 documents/ 와 드라이브에 그대로 두고 여기엔 옮기지 않아요) */
 window.CS_PUBLISHED = [
 {
+  "id": "duir-1214",
+  "title": "부천댄스학원 듀이르 왕초보 방송댄스 1주차 후기",
+  "kw": "부천댄스학원",
+  "type": "fit",
+  "chars": null,
+  "date": "2026-12-14",
+  "url": "https://m.blog.naver.com/chan0_0u/224515626616",
+  "thread": "",
+  "comment": "",
+  "clip": null
+},
+{
   "id": "yumyeonghwan-1211",
   "title": "유명환 닭강정 내돈내산, 광명시장 양념 닭강정 중 사이즈 후기",
   "kw": "유명환 닭강정",
