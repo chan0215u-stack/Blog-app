@@ -37,7 +37,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-12', v: 119, live: false, liveAt: '23:59', note: '토요일 · 23:59 마감 119' },
     { d: '2026-12-13', v: 143, live: false, liveAt: '23:59', note: '일요일 휴식 · 23:59 마감 143' },
     { d: '2026-12-14', v: 152, live: false, liveAt: '23:59', note: '월요일 출근 · 듀이르 댄스 1주차 발행 · 23:59 마감 152' },
-    { d: '2026-12-15', v: 57, live: true, liveAt: '12:30', note: '화요일 출근 · 12:30 집계 57' }
+    { d: '2026-12-15', v: 89, live: true, liveAt: '17:00', note: '화요일 출근 · 17:00 집계 89' }
   ];
   const visitorGoal = 200;
 
