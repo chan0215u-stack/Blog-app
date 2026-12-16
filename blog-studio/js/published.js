@@ -4,6 +4,30 @@
    (원고 본문은 로컬 documents/ 와 드라이브에 그대로 두고 여기엔 옮기지 않아요) */
 window.CS_PUBLISHED = [
 {
+  "id": "anione-1216",
+  "title": "부천 바레 역곡 요가 애니원요가 역곡점 바레핏 55분 후기",
+  "kw": "부천 바레",
+  "type": "fit",
+  "chars": null,
+  "date": "2026-12-16",
+  "url": "https://m.blog.naver.com/chan0_0u/224518885107",
+  "thread": "",
+  "comment": "",
+  "clip": null
+},
+{
+  "id": "soundbody-1215",
+  "title": "사운드바디 사운드스킨 부천점, 부천상동마사지 상동피부관리 골드링 후기",
+  "kw": "부천상동마사지",
+  "type": "cafe",
+  "chars": null,
+  "date": "2026-12-15",
+  "url": "https://m.blog.naver.com/chan0_0u/224516879405",
+  "thread": "",
+  "comment": "",
+  "clip": null
+},
+{
   "id": "duir-1214",
   "title": "부천댄스학원 듀이르 왕초보 방송댄스 1주차 후기",
   "kw": "부천댄스학원",
