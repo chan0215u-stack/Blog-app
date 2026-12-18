@@ -31,7 +31,7 @@
      window.CS_PUBLISHED: 이미 발행된 글(기본 시드)
      cs_doneLog: 이 폰에서 ✅ 발행 완료를 누른 글 (localStorage 유지)
      cs_publishLog: 1일 1블로그 체크 날짜 */
-  const PUB_SEED = '2026-12-17a';
+  const PUB_SEED = '2026-12-19a';
   function seedDone() {
     let list = LS.get('doneLog', null);
     if (!Array.isArray(list)) list = [];

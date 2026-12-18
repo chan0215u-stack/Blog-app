@@ -4,6 +4,30 @@
    (원고 본문은 로컬 documents/ 와 드라이브에 그대로 두고 여기엔 옮기지 않아요) */
 window.CS_PUBLISHED = [
 {
+  "id": "fitpeople-1218",
+  "title": "광명사거리역 헬스 휘트니스피플 우먼 광명점 천왕역여성헬스 후기",
+  "kw": "광명사거리역 헬스",
+  "type": "fit",
+  "chars": null,
+  "date": "2026-12-18",
+  "url": "https://m.blog.naver.com/chan0_0u/224521921003",
+  "thread": "",
+  "comment": "",
+  "clip": null
+},
+{
+  "id": "pettit-1218",
+  "title": "철산피부관리 쁘띠유 에스테틱 1대1 수분맞춤관리 60분 후기",
+  "kw": "철산피부관리",
+  "type": "cafe",
+  "chars": null,
+  "date": "2026-12-18",
+  "url": "https://m.blog.naver.com/chan0_0u/224521566040",
+  "thread": "",
+  "comment": "",
+  "clip": null
+},
+{
   "id": "anione-1216",
   "title": "부천 바레 역곡 요가 애니원요가 역곡점 바레핏 55분 후기",
   "kw": "부천 바레",
