@@ -40,7 +40,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-15', v: 141, live: false, liveAt: '23:59', note: '화요일 출근 · 사운드바디 후기 발행 · 23:59 마감 141' },
     { d: '2026-12-16', v: 151, live: false, liveAt: '23:59', note: '수요일 출근 · 23:59 마감 151' },
     { d: '2026-12-17', v: 120, live: false, liveAt: '23:59', note: '목요일 출근 · 23:59 마감 120' },
-    { d: '2026-12-18', v: 31, live: true, liveAt: '12:00', note: '금요일 출근 · 12:00 집계 중 31' }
+    { d: '2026-12-18', v: 36, live: true, liveAt: '12:30', note: '금요일 출근 · 12:30 집계 중 36' }
   ];
   const visitorGoal = 200;
 
