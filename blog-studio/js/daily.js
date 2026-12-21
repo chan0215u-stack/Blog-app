@@ -106,13 +106,59 @@ window.CS_DAILY = (function () {
     set('sponsorSt', ov);
   }
 
-  /* 달마다 받은 협찬·기프티콘 — 체험일(없으면 당첨일) 달 기준, 이번 달 포함 최근 n개월 */
+  /* ── 네이버 클립 수익 장부 (협찬과 별도 키 cs_clipIncome) ──
+     { id, date: 'YYYY-MM-DD', amt: 원, memo, ts } — 블로그 협찬과 따로 쌓고 합계에는 함께 더해요 */
+  function clipList() {
+    const v = get('clipIncome', []);
+    if (!Array.isArray(v)) return [];
+    return v.slice().sort((a, b) => {
+      const da = String(a.date || ''), db = String(b.date || '');
+      if (da !== db) return da < db ? 1 : -1;
+      return (Number(b.ts) || 0) - (Number(a.ts) || 0);
+    });
+  }
+  function clipMonth(mk) {
+    mk = mk || todayKey().slice(0, 7);
+    const items = clipList().filter(x => String(x.date || '').slice(0, 7) === mk);
+    const total = items.reduce((a, x) => a + (Number(x.amt) || 0), 0);
+    return { mk, total, count: items.length, items };
+  }
+  function addClip(o) {
+    const list = get('clipIncome', []);
+    const it = {
+      id: 'c' + Date.now() + Math.floor(Math.random() * 900 + 100),
+      date: o.date || todayKey(),
+      amt: Math.max(0, Math.round(Number(o.amt) || 0)),
+      memo: String(o.memo || '').trim(),
+      ts: Date.now()
+    };
+    list.push(it);
+    set('clipIncome', list);
+    return it;
+  }
+  function editClip(id, o) {
+    const list = get('clipIncome', []);
+    const it = list.find(x => x.id === id);
+    if (!it) return false;
+    if (o.date != null && o.date) it.date = o.date;
+    if (o.amt != null) it.amt = Math.max(0, Math.round(Number(o.amt) || 0));
+    if (o.memo != null) it.memo = String(o.memo || '').trim();
+    if (!it.ts) it.ts = Date.now();
+    set('clipIncome', list);
+    return true;
+  }
+  function delClip(id) {
+    set('clipIncome', get('clipIncome', []).filter(x => x.id !== id));
+  }
+
+  /* 달마다 받은 협찬·클립·기프티콘 — 체험일(없으면 당첨일) 달 기준, 이번 달 포함 최근 n개월 */
   function monthly(n) {
     const t = todayKey(), cur = t.slice(0, 7);
     const map = {};
+    const zero = m => ({ m, sp: 0, spN: 0, clip: 0, clipN: 0, gift: 0, giftN: 0 });
     const bump = (m, k, amt) => {
       if (!m) return;
-      const o = map[m] = map[m] || { m, sp: 0, spN: 0, gift: 0, giftN: 0 };
+      const o = map[m] = map[m] || zero(m);
       o[k] += amt; o[k + 'N'] += 1;
     };
     list().forEach(it => {
@@ -121,13 +167,14 @@ window.CS_DAILY = (function () {
       if (!d) return;
       bump(String(d).slice(0, 7), 'sp', Number(it.amt) || 0);
     });
+    clipList().forEach(c => bump(String(c.date || '').slice(0, 7), 'clip', Number(c.amt) || 0));
     (B.giftWins || []).forEach(g => bump(String(g.date).slice(0, 7), 'gift', Number(g.amt) || 0));
     const out = [];
     const y = Number(cur.slice(0, 4)), mo = Number(cur.slice(5, 7));
     for (let i = 0; i < (n || 6); i++) {
       const d = new Date(y, mo - 1 - i, 1);
       const m = d.getFullYear() + '-' + pad(d.getMonth() + 1);
-      out.push(map[m] || { m, sp: 0, spN: 0, gift: 0, giftN: 0 });
+      out.push(map[m] || zero(m));
     }
     return out;
   }
@@ -164,6 +211,7 @@ window.CS_DAILY = (function () {
 
   return {
     todayKey, isWon, uploads, addUpload, delUpload,
-    list, statusOf, groups, monthStats, monthly, addSponsor, setStatus, restoreStatus, upcoming
+    list, statusOf, groups, monthStats, monthly, addSponsor, setStatus, restoreStatus, upcoming,
+    clipList, clipMonth, addClip, editClip, delClip
   };
 })();

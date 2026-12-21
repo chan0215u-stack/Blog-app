@@ -1650,20 +1650,32 @@ ${factRule}
     const d = dayInfo();
     const wk = weekGoal();
     const ms = DL.monthStats();
+    const cms = DL.clipMonth();
     const all = visitorsData();
     const lastV = all[all.length - 1] || { v: 0 };
     $('#homeDate').textContent = (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + dow[dt.getDay()] + '요일 · ' +
       (d.sunday ? '휴식일이에요 ❄️' : (d.published ? '오늘 업로드 완료' : '오늘 글 하나 올려볼까요?'));
 
     $('#homeToday').innerHTML = `
-      <button class="money-hero" type="button" data-money="1" aria-haspopup="dialog" aria-label="이번 달 협찬 받은 금액 내역 보기">
-        <div class="mh-head">
-          <div class="mh-k">이번 달 협찬 받은 금액</div>
-          <span class="mh-more">내역 보기 ›</span>
-        </div>
-        <div class="mh-num">${num(ms.total)}<i>원</i></div>
-        <div class="mh-sub">받은 ${ms.count}건 · 확정 ${num(ms.confirmed)}원${ms.upcoming ? ' · 방문 예정 ' + num(ms.upcoming) + '원' : ''}</div>
-      </button>
+      <div class="money-pair">
+        <button class="money-hero" type="button" data-money="1" aria-haspopup="dialog" aria-label="이번 달 협찬 받은 금액 내역 보기">
+          <div class="mh-head">
+            <div class="mh-k">이번 달 협찬</div>
+            <span class="mh-more">내역 ›</span>
+          </div>
+          <div class="mh-num">${num(ms.total)}<i>원</i></div>
+          <div class="mh-sub">받은 ${ms.count}건${ms.upcoming ? ' · 방문 전 ' + num(ms.upcoming) + '원' : ''}</div>
+        </button>
+        <button class="money-hero clip" type="button" data-clipmoney="1" aria-haspopup="dialog" aria-label="이번 달 네이버 클립 수익 내역 보기">
+          <div class="mh-head">
+            <div class="mh-k">네이버 클립 수익</div>
+            <span class="mh-more">내역 ›</span>
+          </div>
+          <div class="mh-num">${num(cms.total)}<i>원</i></div>
+          <div class="mh-sub">이번 달 ${cms.count}건</div>
+        </button>
+      </div>
+      <div class="money-combo">이번 달 협찬 + 클립 <b>${num(ms.total + cms.total)}원</b></div>
       <div class="mini-stats">
         <div class="ms"><b>${wk.done}<i>/${wk.goal}</i></b><em>이번 주 업로드</em></div>
         <div class="ms"><b>${d.streak}<i>일</i></b><em>연속 업로드</em></div>
@@ -1973,7 +1985,7 @@ ${factRule}
         <div class="amt-total"><span>합계</span><b>${num(ms.total)}원</b></div>`
       : `<div class="day-empty"><b>${mm}월에 받은 협찬이 아직 없어요</b><span>예약·방문이 잡히면 금액이 여기에 쌓여요</span></div>`;
     openSheet(mm + '월 협찬 받은 내역 ❄️', `${body}
-      <p class="help" style="margin-top:10px">체험일(방문일)이 이번 달인 건만 넣었어요. 방문 전 건도 받은 달에 넣습니다.</p>
+      <p class="help" style="margin-top:10px">체험일(방문일)이 이번 달인 건만 넣었어요. 방문 전 건도 받은 달에 넣습니다.${DL.clipMonth().total ? ' · 네이버 클립 수익 ' + num(DL.clipMonth().total) + '원은 따로 집계해요(합치면 ' + num(ms.total + DL.clipMonth().total) + '원).' : ''}</p>
       <button class="btn soft block" style="margin-top:8px" data-money-sponsor="1">협찬·성장 탭에서 전체 보기</button>`);
   }
 
@@ -2044,20 +2056,119 @@ ${factRule}
     return it.note || '';
   }
 
-  /* 달마다 협찬 · 절약 요약 (무신사 제외) */
+  /* 달마다 협찬 · 클립 · 절약 요약 (무신사 제외) */
   function monthlyBlock() {
     const cur = DL.todayKey().slice(0, 7);
-    const rows = (DL.monthly ? DL.monthly(6) : []).filter(x => x.spN || x.giftN || x.m === cur);
+    const rows = (DL.monthly ? DL.monthly(6) : []).filter(x => x.spN || x.clipN || x.giftN || x.m === cur);
     if (!rows.length) return '';
-    const tot = rows.reduce((a, x) => ({ sp: a.sp + x.sp, gift: a.gift + x.gift }), { sp: 0, gift: 0 });
+    const tot = rows.reduce((a, x) => ({ sp: a.sp + x.sp, clip: a.clip + (x.clip || 0), gift: a.gift + x.gift }), { sp: 0, clip: 0, gift: 0 });
     const label = m => m.slice(0, 4) === cur.slice(0, 4) ? Number(m.slice(5, 7)) + '월' : m.slice(2, 4) + '.' + Number(m.slice(5, 7));
-    return `<div class="sec-label">달마다 협찬 · 절약</div>
-      <div class="mtable">
-        <div class="mrow mhead"><span>달</span><span>협찬</span><span>기프티콘</span><span>합계</span></div>
-        ${rows.map(x => `<div class="mrow${x.m === cur ? ' on' : ''}"><b>${label(x.m)}</b><span>${x.spN ? x.spN + '건 · ' + num(x.sp) + '원' : '—'}</span><span>${x.giftN ? x.giftN + '건 · ' + num(x.gift) + '원' : '—'}</span><strong>${num(x.sp + x.gift)}원</strong></div>`).join('')}
-        <div class="mrow mtot"><b>합계</b><span></span><span></span><strong>${num(tot.sp + tot.gift)}원</strong></div>
+    return `<div class="sec-label">달마다 협찬 · 클립 · 절약</div>
+      <div class="mtable mtable-5">
+        <div class="mrow mhead"><span>달</span><span>협찬</span><span>클립</span><span>기프티콘</span><span>합계</span></div>
+        ${rows.map(x => `<div class="mrow${x.m === cur ? ' on' : ''}"><b>${label(x.m)}</b><span>${x.sp ? num(x.sp) : '—'}</span><span class="clip">${x.clip ? num(x.clip) : '—'}</span><span>${x.gift ? num(x.gift) : '—'}</span><strong>${num(x.sp + (x.clip || 0) + x.gift)}</strong></div>`).join('')}
+        <div class="mrow mtot"><b>합계</b><span>${tot.sp ? num(tot.sp) : '—'}</span><span class="clip">${tot.clip ? num(tot.clip) : '—'}</span><span>${tot.gift ? num(tot.gift) : '—'}</span><strong>${num(tot.sp + tot.clip + tot.gift)}</strong></div>
       </div>
-      <div class="mini-note">무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요</div>`;
+      <div class="mini-note">단위 원 · 클립은 네이버 클립 정산 수익이에요 · 무신사 쇼핑 후기 25,200원은 협찬 합계에서 빼고 봐요 · 예약만 하고 아직 방문 전인 건도 받은 달에 넣었어요</div>`;
+  }
+
+  /* ── 네이버 클립 수익 칸 (블로그 협찬과 따로 기록 · 합계에는 함께) ── */
+  function clipRowHtml(c) {
+    return `<div class="clip-row" data-clipedit="${esc(c.id)}" role="button" tabindex="0">
+      <span class="clip-d">${mdLabel(c.date)}</span>
+      <div class="clip-b">
+        <b>${esc(c.memo || '네이버 클립 수익')}</b>
+        <span>${esc(c.date || '')} · 탭해서 수정</span>
+      </div>
+      <b class="clip-a">${num(c.amt)}원</b>
+      <button class="clip-x" data-clipdel="${esc(c.id)}" aria-label="이 기록 삭제">✕</button>
+    </div>`;
+  }
+  function clipBlock() {
+    const cur = DL.todayKey().slice(0, 7);
+    const mm = Number(cur.slice(5, 7));
+    const cs = DL.clipMonth(cur);
+    const all = DL.clipList();
+    return `<div class="clip-sec">
+      <div class="sec-label">네이버 클립 수익</div>
+      <div class="clip-head">
+        <div class="clip-total"><span>${mm}월</span><b>${num(cs.total)}<i>원</i></b></div>
+        <span class="clip-cnt">이번 달 ${cs.count}건 · 전체 ${all.length}건</span>
+      </div>
+      ${all.length ? `<div class="clip-list">${all.map(clipRowHtml).join('')}</div>` : '<div class="empty">아직 기록한 클립 수익이 없어요 · 아래 ＋ 로 추가해 보세요</div>'}
+      <details class="add-box clip-add">
+        <summary>＋ 클립 수익 기록</summary>
+        <div style="margin-top:12px">
+          <div class="row">
+            <div class="field"><label>날짜</label><input class="input" data-clipf="date" type="date" value="${DL.todayKey()}"></div>
+            <div class="field"><label>금액(원)</label><input class="input" data-clipf="amt" type="number" inputmode="numeric" placeholder="예: 12300"></div>
+          </div>
+          <div class="field"><label>메모</label><input class="input" data-clipf="memo" maxlength="60" placeholder="예: 11월 클립 정산 · 쇼핑커넥트 수수료"></div>
+          <button class="btn point block" data-clipadd="1">네이버 클립 수익 저장</button>
+        </div>
+      </details>
+    </div>`;
+  }
+  function addClipFrom(btn) {
+    const box = btn.closest('.clip-sec') || document;
+    const val = k => { const el = box.querySelector('[data-clipf="' + k + '"]'); return el ? el.value : ''; };
+    const amt = Math.round(Number(String(val('amt')).replace(/[^0-9.-]/g, '')) || 0);
+    if (amt <= 0) { toast('금액을 넣어 주세요'); const el = box.querySelector('[data-clipf="amt"]'); if (el) el.focus(); return; }
+    DL.addClip({ date: val('date') || DL.todayKey(), amt, memo: val('memo') });
+    refreshMoney();
+    toast('네이버 클립 수익을 기록했어요');
+  }
+  function openClipEdit(id) {
+    const it = DL.clipList().find(x => x.id === id); if (!it) return;
+    openSheet('네이버 클립 수익 수정', `
+      <p class="help" style="margin:0 0 10px">고친 뒤 저장하면 이 기록만 바뀌어요.</p>
+      <div class="row">
+        <div class="field"><label>날짜</label><input class="input" id="clipEditDate" type="date" value="${esc(it.date || '')}"></div>
+        <div class="field"><label>금액(원)</label><input class="input" id="clipEditAmt" type="number" inputmode="numeric" value="${Number(it.amt) || ''}"></div>
+      </div>
+      <div class="field"><label>메모</label><input class="input" id="clipEditMemo" maxlength="60" value="${esc(it.memo || '')}" placeholder="예: 11월 클립 정산"></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn point" data-clipsave="${esc(it.id)}">저장</button>
+        <button class="btn ghost" data-clipclose="1">닫기</button>
+      </div>
+      <button class="btn soft block" style="margin-top:8px" data-clipdel="${esc(it.id)}">이 기록 삭제</button>`);
+  }
+  function saveClipEdit(id) {
+    const amt = Math.round(Number(($('#clipEditAmt') || {}).value) || 0);
+    if (amt <= 0) { toast('금액을 넣어 주세요'); return; }
+    DL.editClip(id, { date: ($('#clipEditDate') || {}).value || DL.todayKey(), amt, memo: ($('#clipEditMemo') || {}).value || '' });
+    closeSheet(); refreshMoney(); toast('클립 수익 기록을 고쳤어요');
+  }
+  function removeClip(id) {
+    const it = DL.clipList().find(x => x.id === id); if (!it) return;
+    const doDel = () => { DL.delClip(id); closeSheet(); refreshMoney(); toast('클립 수익 기록을 지웠어요'); };
+    if (window.confirm('이 클립 수익 기록을 지울까요? (' + num(it.amt) + '원 · ' + mdLabel(it.date) + ')')) doDel();
+  }
+  function openClipMoneySheet() {
+    const cur = DL.todayKey().slice(0, 7);
+    const mm = Number(cur.slice(5, 7));
+    const cs = DL.clipMonth(cur);
+    const ms = DL.monthStats();
+    const rows = cs.items.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(c =>
+      `<div class="sheet-row clip">
+        <span class="sr-i">🎬</span>
+        <div class="sr-b"><b>${esc(c.memo || '네이버 클립 수익')}</b><span class="sr-m">${esc(c.date || '')} · 네이버 클립</span></div>
+        <b class="sr-amt">${num(c.amt)}원</b>
+      </div>`).join('');
+    const body = cs.count
+      ? `<div class="money-sum clip"><span>${mm}월 · 네이버 클립 수익 ${cs.count}건</span><b>${num(cs.total)}원</b><em>블로그 협찬과 따로 쌓이는 클립 수익이에요</em></div>
+        ${rows}
+        <div class="amt-total"><span>합계</span><b>${num(cs.total)}원</b></div>`
+      : `<div class="day-empty"><b>${mm}월에 기록한 클립 수익이 아직 없어요</b><span>클립 정산이 들어오면 협찬 탭에서 기록해요</span></div>`;
+    openSheet(mm + '월 네이버 클립 수익 🎬', `${body}
+      <p class="help" style="margin-top:10px">네이버 클립(쇼핑커넥트 수수료·클립 정산)으로 받은 금액이에요. 이번 달 협찬 ${num(ms.total)}원과 합치면 ${num(ms.total + cs.total)}원이에요.</p>
+      <button class="btn soft block" style="margin-top:8px" data-clipsponsor="1">협찬·성장 탭에서 클립 수익 기록하기</button>`);
+  }
+  function refreshMoney() {
+    renderHome();
+    if (document.getElementById('monthCard')) renderMonthCard();
+    if (document.getElementById('sponsorSummary')) renderSponsor();
+    if (window.CS_CHII_REFRESH) window.CS_CHII_REFRESH();
   }
 
   function renderHomeSponsor() {
@@ -2095,12 +2206,13 @@ ${factRule}
         <div class="mh-num">${num(ms.total)}<i>원</i></div>
         <div class="mh-sub">받은 ${ms.count}건 · 확정 ${num(ms.confirmed)}원${ms.upcoming ? ' · 방문 예정 ' + num(ms.upcoming) + '원' : ''}</div>
       </div>
+      ${monthlyBlock()}
+      ${clipBlock()}
       <div class="chips candy" id="spTabs">
         <button class="chip ${spTab === 'book' ? 'on' : ''}" data-spt="book">📅 예약 관리 ${g.book.length}</button>
         <button class="chip ${spTab === 'review' ? 'on' : ''}" data-spt="review">🎁 후기 관리 ${g.review.length}</button>
         <button class="chip ${spTab === 'all' ? 'on' : ''}" data-spt="all">전체 ${g.all.length}</button>
       </div>
-      ${monthlyBlock()}
       ${body}
       <div class="mini-note">뱃지를 누르면 상태를 직접 고를 수 있어요 (카드를 눌러도 같은 창이 열려요)</div>
       <details class="add-box">
@@ -2823,8 +2935,10 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
     const ads = Number(latest.v) || 0;
     const won = sponsorState().filter(x => DL.isWon(x.st));
     const sp = DL.monthStats().total;
+    const cms = DL.clipMonth();
+    const clip = cms.total;
     const etc = Number(st.etc) || 0;
-    const total = ads + sp + etc;
+    const total = ads + sp + clip + etc;
     const maxV = Math.max.apply(null, months.map(x => Number(x.v) || 0).concat([1]));
     const bars = months.map((x, i) => {
       const v = Number(x.v) || 0;
@@ -2843,10 +2957,11 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       <div class="earn-grid">
         <div class="earn"><div class="k">애드포스트</div><div class="v">${num(ads)}</div><div class="s">${esc(latest.m)} 정산</div></div>
         <div class="earn"><div class="k">협찬</div><div class="v">${num(sp)}</div><div class="s">이번 달 받은 ${DL.monthStats().count}건</div></div>
+        <div class="earn clip"><div class="k">네이버 클립</div><div class="v">${num(clip)}</div><div class="s">이번 달 ${cms.count}건</div></div>
         <div class="earn"><div class="k">설문·기타</div><div class="v">${num(etc)}</div><div class="s">기프티콘 등</div></div>
       </div>
       <div class="mchart">${bars}</div>
-      <div class="mini-note">애드포스트는 정산된 달만 넣으면 최근 값으로 잡혀요 · 협찬은 업체 단위 금액(제품·서비스 포함)이라 현금 수입과는 달라요 · 순위 1위 ${firsts}건</div>
+      <div class="mini-note">애드포스트는 정산된 달만 넣으면 최근 값으로 잡혀요 · 협찬은 업체 단위 금액(제품·서비스 포함)이라 현금 수입과는 달라요 · 네이버 클립은 클립 수익 칸의 이번 달 합계를 그대로 써요 · 순위 1위 ${firsts}건</div>
       <details class="sub-details">
         <summary>금액 수정 (원)</summary>
         <div class="row-3" style="margin-top:10px">${monthInputs([0, 1, 2])}</div>
@@ -2945,6 +3060,7 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       <div class="sp-total"><div class="num">${num(ms.total)}</div><div class="unit">원</div></div>
       <div class="mini-note">예약 중 ${g.book.length}건 · 다녀온(후기) ${g.review.length}건 · 금액은 체험일이 이번 달인 건만 합산해요</div>
       ${monthlyBlock()}
+      ${clipBlock()}
       <button class="btn soft block" style="margin-top:10px" data-goto-home="money">홈에서 협찬 추가 · 상태 바꾸기</button>`;
     const row = x => {
       const st = x.st;
@@ -3145,6 +3261,20 @@ ${guide ? '6) 협찬 필수 조건을 본문에 자연스럽게 다 넣고, 마�
       }
       const mon = e.target.closest('[data-money-sponsor]');
       if (mon) { closeSheet(); goTab('sponsor'); return; }
+      const cdel = e.target.closest('[data-clipdel]');
+      if (cdel) { removeClip(cdel.dataset.clipdel); return; }
+      const cadd = e.target.closest('[data-clipadd]');
+      if (cadd) { addClipFrom(cadd); return; }
+      const cedit = e.target.closest('[data-clipedit]');
+      if (cedit) { openClipEdit(cedit.dataset.clipedit); return; }
+      const csave = e.target.closest('[data-clipsave]');
+      if (csave) { saveClipEdit(csave.dataset.clipsave); return; }
+      const cclose = e.target.closest('[data-clipclose]');
+      if (cclose) { closeSheet(); return; }
+      const cmoney = e.target.closest('[data-clipmoney]');
+      if (cmoney) { openClipMoneySheet(); return; }
+      const cgo = e.target.closest('[data-clipsponsor]');
+      if (cgo) { closeSheet(); goTab('sponsor'); return; }
       const mmoney = e.target.closest('[data-money]');
       if (mmoney) { openMoneySheet(); return; }
       if (e.target.closest('#btnAddSponsor')) { addSponsor(); return; }

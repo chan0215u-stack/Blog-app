@@ -963,3 +963,52 @@ body,p,span,label,li,td,th,small,.help,.hint,.empty,.kw-sub,.sp-m,.sr-m,.muted,.
 .dp-body .sec-label.got{color:#2E9E78}
 .dp-body .sec-label.book{color:#3B76CB}
 .dp-body .sheet-row.sp.book .sr-b b{color:#2C3E50}
+
+/* ══════════ 네이버 클립 수익 칸 (2026-12-21) ══════════ */
+.money-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.money-pair .money-hero{padding:11px 12px;border-radius:16px;background:#fff;border:1px solid #E2ECF5;box-shadow:0 4px 10px -9px rgba(86,118,158,.9);min-width:0}
+.money-pair .money-hero .mh-head{min-width:0}
+.money-pair .money-hero .mh-k{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.money-pair .money-hero .mh-more{padding:2px 7px;font-size:9.5px;flex:0 0 auto}
+.money-pair .money-hero .mh-num{font-size:22px;margin-top:4px;white-space:nowrap}
+.money-pair .money-hero .mh-num i{font-size:11px;margin-left:2px}
+.money-pair .money-hero .mh-sub{font-size:10px;margin-top:4px}
+.money-pair .money-hero.clip .mh-num{color:#2E9E78}
+.money-pair .money-hero.clip .mh-more{color:#2E9E78;background:#E1F4EA;border-color:#C6EBDA}
+@media(min-width:420px){.money-pair .money-hero .mh-num{font-size:25px}}
+.money-combo{display:flex;align-items:baseline;justify-content:center;gap:6px;margin-top:9px;font-size:11px;font-weight:700;color:#7B8C9F;flex-wrap:wrap}
+.money-combo b{font-size:13.5px;font-weight:800;color:#3B76CB;font-variant-numeric:tabular-nums}
+.clip-sec{margin-top:14px;padding-top:12px;border-top:1px dashed #D6E5F6}
+.clip-sec .sec-label{margin-top:0;color:#2E9E78}
+.clip-sec .sec-label::after{background:#DDF1E8}
+.clip-sec + #spTabs{margin-top:14px}
+.clip-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:6px}
+.clip-total{display:flex;align-items:baseline;gap:6px;min-width:0}
+.clip-total span{font-size:11px;font-weight:800;color:#7E90A2}
+.clip-total b{font-size:26px;font-weight:800;color:#2E9E78;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.clip-total b i{font-style:normal;font-size:12px;font-weight:800;color:#8FA1B3;margin-left:2px}
+.clip-cnt{font-size:10.5px;font-weight:700;color:#7C8EA0;padding-bottom:3px;white-space:nowrap}
+.clip-list{display:grid;gap:6px;margin-top:9px}
+.clip-row{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;border:1px solid #DDF1E8;background:#F4FAF7;cursor:pointer;min-width:0}
+.clip-row:active{transform:scale(.99)}
+.clip-d{flex:0 0 auto;min-width:34px;font-size:11px;font-weight:800;color:#2E9E78;font-variant-numeric:tabular-nums}
+.clip-b{flex:1;min-width:0}
+.clip-b b{display:block;font-size:12.5px;font-weight:800;color:#2C3E50;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip-b span{display:block;font-size:10px;font-weight:600;color:#8A9AAB;margin-top:1px}
+.clip-a{flex:0 0 auto;font-size:12.5px;font-weight:900;color:#2E9E78;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clip-x{flex:0 0 auto;width:28px;height:28px;border-radius:9px;background:#fff;border:1px solid #DDF1E8;color:#9AAAB9;font-size:11px;line-height:1}
+.clip-add{border-top-color:#DDF1E8}
+.clip-add > summary{color:#2E9E78}
+.money-sum.clip{background:linear-gradient(140deg,#E9F8F1,#F8FDFA);border-color:#C6EBDA}
+.money-sum.clip b{color:#2E9E78}
+.sheet-row.clip .sr-amt{color:#2E9E78}
+.mtable.mtable-5 .mrow{grid-template-columns:26px 1fr .9fr .9fr 1.05fr;gap:3px;padding:8px 7px;font-size:10.5px}
+.mtable.mtable-5 .mrow span,.mtable.mtable-5 .mrow strong{white-space:nowrap}
+.mtable.mtable-5 .mrow .clip{color:#2E9E78;font-weight:800}
+.earn-grid{grid-template-columns:repeat(2,1fr)}
+.earn.clip{background:#EEF9F3}
+.earn.clip .v{color:#2E9E78}
+@media(max-width:400px){
+  .mtable.mtable-5 .mrow{font-size:9.5px;padding:7px 6px}
+  .clip-total b{font-size:23px}
+}
