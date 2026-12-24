@@ -46,7 +46,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-21', v: 105, live: false, liveAt: '23:59', note: '월요일 출근 · 23:59 마감 105' },
     { d: '2026-12-22', v: 151, live: false, liveAt: '23:59', note: '화요일 출근 · 포르투 ALE-HOP 발행 · 23:59 마감 151' },
     { d: '2026-12-23', v: 136, live: false, liveAt: '23:59', note: '수요일 출근 · 23:59 마감 136' },
-    { d: '2026-12-24', v: 40, live: true, liveAt: '12:00', note: '목요일 출근 · 12:00 집계 중 40' }
+    { d: '2026-12-24', v: 46, live: true, liveAt: '12:31', note: '목요일 출근 · 12:31 집계 중 46' }
   ];
   const visitorGoal = 200;
 
