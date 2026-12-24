@@ -85,7 +85,7 @@ window.CS_DATA = (function () {
 
   const neighbors = { current: 900, goal: 1000 };
 
-  /* ── 일 방문자 (12/24 07:00 집계 · 12/23 23:59 마감 136) ── */
+  /* ── 일 방문자 (12/24 12:00 집계 · 12/23 23:59 마감 136) ── */
   const visitors = [
     { d: '2026-11-18', v: 101 }, { d: '2026-11-19', v: 115 }, { d: '2026-11-20', v: 164 },
     { d: '2026-11-21', v: 134 }, { d: '2026-11-22', v: 131 }, { d: '2026-11-23', v: 144 },
@@ -113,7 +113,7 @@ window.CS_DATA = (function () {
     { d: '2026-12-21', v: 105, live: false, liveAt: '23:59' },
     { d: '2026-12-22', v: 151, live: false, liveAt: '23:59' },
     { d: '2026-12-23', v: 136, live: false, liveAt: '23:59' },
-    { d: '2026-12-24', v: 20, live: true, liveAt: '07:00' }
+    { d: '2026-12-24', v: 40, live: true, liveAt: '12:00' }
   ];
   const visitorGoal = 200;
 
