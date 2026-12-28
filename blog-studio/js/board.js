@@ -50,7 +50,7 @@ window.CS_BOARD = (function () {
     { d: '2026-12-25', v: 111, live: false, liveAt: '23:59', note: '금요일 출근 · 23:59 마감 111' },
     { d: '2026-12-26', v: 96, live: false, liveAt: '23:59', note: '토요일 휴무 · 23:59 마감 96' },
     { d: '2026-12-27', v: 124, live: false, liveAt: '23:59', note: '일요일 휴식 · 23:59 마감 124' },
-    { d: '2026-12-28', v: 17, live: true, liveAt: '07:00', note: '월요일 출근 · 07:00 실시간 17' }
+    { d: '2026-12-28', v: 28, live: true, liveAt: '12:00', note: '월요일 출근 · 12:00 실시간 28' }
   ];
   const visitorGoal = 200;
 
